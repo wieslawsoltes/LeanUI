@@ -4,10 +4,11 @@ import {
   formatContrastRatio,
   getNodesByKind,
   getResourceMissingLocales,
+  lowerSpecGraphToGraphIr,
   sanitizeIdent,
   type ProofNotationMode
 } from '@leanui/core';
-import type { StudioCallbacks, StudioState } from '../state.js';
+import { toSpecGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import { bindMathUtilityEvents, renderFormulaBlock } from './math-render-helpers.js';
 import {
   bindProofVisualizerEvents,
@@ -42,6 +43,7 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
 
   const hasErrorCode = (prefixes: string[]) =>
     errorDiags.some((d) => prefixes.some((p) => d.code.startsWith(p)));
+  const graphIrSummary = lowerSpecGraphToGraphIr(toSpecGraph(state));
 
   const builtInTheorems: Array<{
     name: string;
@@ -50,6 +52,13 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
     ok: boolean;
     visible: boolean;
   }> = [
+    {
+      name: 'graph_ir_well_formed',
+      scope: `Self-Verifying SSA GraphIR (${graphIrSummary.stats.nodeCount} nodes · max DAG rank ${graphIrSummary.stats.maxTopoRank} · ${graphIrSummary.stats.allocSlotCount} owned slots)`,
+      formula: `UniqueIds G ∧ EndpointsClosed G ∧ PortTypesSound G ∧ AcyclicByRank G ∧ SsaUnique G ∧ OwnershipSafe G`,
+      ok: graphIrSummary.allValid,
+      visible: true
+    },
     {
       name: 'init_preserves_inv',
       scope: 'Init Safety',

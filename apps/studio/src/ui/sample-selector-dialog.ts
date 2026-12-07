@@ -464,6 +464,20 @@ const SAMPLE_META: Record<PresetKey, SampleMetaInfo> = {
     color: '#059669',
     summary: 'Osprey-inspired Verified Math & Escrow Proof Lab pairing Lean 4 conservation laws and piecewise safety margins with typeset math notation and zero-boilerplate Osprey verification.',
     tags: ['osprey', 'math', 'proofs', 'lean4', 'escrow', 'formal-verification', 'hoare']
+  },
+  ir_to_lean_ownership_verifier: {
+    category: 'Testing & E2E Proofs',
+    icon: 'λ',
+    color: '#0284c7',
+    summary: 'Osprey IrToLean-style LLVM IR → Lean 4 Memory Ownership Verifier proving zero Use-After-Free (LLVM008), zero Double-Free (LLVM009), and zero Heap Leaks (LLVM010) with an Allocation-Ledger model.',
+    tags: ['llvm', 'ir-to-lean', 'osprey', 'ownership', 'memory-safety', 'lean4', 'proofs']
+  },
+  graph_ir_self_verifier: {
+    category: 'Testing & E2E Proofs',
+    icon: '⬡',
+    color: '#10b981',
+    summary: 'Self-Verifying SSA Node Graph IR compiler lowering SpecGraph → typed GraphIR → Lean 4 with Kahn topological DAG rank witnesses, port-type soundness, and SSA single-assignment proofs.',
+    tags: ['graph-ir', 'ssa', 'dag', 'llvm', 'lean4', 'self-verification', 'compiler']
   }
 };
 

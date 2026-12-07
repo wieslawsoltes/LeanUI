@@ -1,3 +1,5 @@
+export * from './ir-to-lean.js';
+export * from './graph-ir.js';
 import { escapeHtml } from '../utils.js';
 
 /* =========================================================================

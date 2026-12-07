@@ -1,22 +1,28 @@
 import {
   defaultCodegenRegistry,
   generateStandaloneHtml,
+  highlightLeanLine,
   highlightLlvmIrLine
 } from '@leanui/codegen';
 import {
+  ARBITRARY_LLVM_IR_SAMPLES,
   ExprEngine,
   TUI_FRAMEWORK_CHROME,
   TUI_THEMES,
   applyActionToState,
   cloneGraph,
+  convertGraphIrToLean,
+  convertLlvmIrToLean,
   escapeHtml,
   evaluateFullEnv,
   findModuleInSolution,
   getCollectionSchemas,
   getNodesByKind,
+  lowerSpecGraphToGraphIr,
   parseAndAnalyzeLlvmIr,
   renderGraphToTuiBuffer,
   renderLlvmCfgSvg,
+  renderMathML,
   renderTuiBufferToHtml,
   resolveModuleGraph,
   runLlvmIrPasses,
@@ -30,6 +36,7 @@ import {
 } from '@leanui/core';
 import { recordRuntimeStep, syncRuntimeStateSchema, toRuntimeGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import { downloadFile, showToast } from './dom.js';
+import { verifyWithLeanKernel } from './lean-bridge.js';
 import { evaluateModuleSummary, renderLiveModuleUi } from './module-live-renderer.js';
 import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 
@@ -587,23 +594,25 @@ previewRendererRegistry.register({
   }
 });
 
-// 7. Interactive Raw LLVM IR, Optimization Pass Pipeline & Control-Flow Graph (CFG) Workbench
+// 7. Interactive Raw LLVM IR, IrToLean (Osprey-style), GraphIR Self-Verifier & CFG Workbench
 interface LlvmWorkbenchPaneState {
-  subTab: 'ir' | 'cfg' | 'sandbox';
+  subTab: 'ir' | 'cfg' | 'ir_to_lean' | 'graph_ir' | 'sandbox';
   selectedFn: string;
   passes: LlvmOptPassId[];
   customIr: string | null;
   simd: 'off' | 'simd_4xi32' | 'simd_4xf64';
+  irLeanVerdict?: { status: 'idle' | 'running' | 'proved' | 'failed'; message: string };
+  graphIrVerdict?: { status: 'idle' | 'running' | 'proved' | 'failed'; message: string };
 }
 const llvmPaneState = new Map<string, LlvmWorkbenchPaneState>();
 
 previewRendererRegistry.register({
   id: 'llvm_ir_workbench',
-  label: 'Raw LLVM IR & CFG Workbench',
-  shortLabel: 'LLVM IR / CFG',
+  label: 'Raw LLVM IR, IrToLean & GraphIR Workbench',
+  shortLabel: 'LLVM IR / Lean',
   category: 'formal',
   icon: '⚙',
-  description: 'Live raw LLVM 18+/21 IR (.ll) compiler, SSA/CFG verifier, interactive pass pipeline (mem2reg/constprop/dce/simplifycfg) & SVG CFG viewer',
+  description: 'Live raw LLVM 18+/21 IR (.ll) compiler, Osprey-style IrToLean converter, Allocation-Ledger memory verifier (LLVM008-LLVM012), Self-Verifying SSA GraphIR & CFG viewer',
   variants: [
     { id: 'native_auto', label: 'Native Auto' },
     { id: 'x86_64-unknown-linux-gnu', label: 'x86_64 Linux' },
@@ -624,7 +633,13 @@ previewRendererRegistry.register({
     const key = ctx.pane.paneId;
     let st = llvmPaneState.get(key);
     if (!st) {
-      st = { subTab: 'ir', selectedFn: '', passes: ['verify', 'mem2reg', 'constprop', 'dce', 'simplifycfg'], customIr: null, simd: 'off' };
+      st = {
+        subTab: 'ir',
+        selectedFn: '',
+        passes: ['verify', 'mem2reg', 'constprop', 'dce', 'simplifycfg'],
+        customIr: null,
+        simd: 'off'
+      };
       llvmPaneState.set(key, st);
     }
     const triple = ctx.pane.variant || 'native_auto';
@@ -647,34 +662,166 @@ previewRendererRegistry.register({
     }
     const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
     const cfgSvg = renderLlvmCfgSvg(analysis, st.selectedFn, theme);
+
+    const irToLeanRes = convertLlvmIrToLean(pipe.outputIr, {
+      moduleName: st.customIr !== null ? undefined : ctx.graph.title,
+      graphRefinement:
+        st.customIr === null
+          ? {
+              graphTitle: ctx.graph.title || 'App',
+              nodeCount: ctx.graph.nodes.length,
+              edgeCount: ctx.graph.edges.length,
+              stateFieldCount: getNodesByKind(ctx.graph.nodes, 'state').length,
+              invariantCount: getNodesByKind(ctx.graph.nodes, 'invariant').length
+            }
+          : undefined
+    });
+    const own = irToLeanRes.ownership;
+    const graphIrRes = convertGraphIrToLean(lowerSpecGraphToGraphIr(ctx.graph));
+
     const highlightedIr = pipe.outputIr
       .split('\n')
       .map((line, idx) => `<div style="display:flex;gap:10px;line-height:1.45"><span style="opacity:.45;user-select:none;min-width:28px;text-align:right">${idx + 1}</span><span>${highlightLlvmIrLine(line)}</span></div>`)
       .join('');
 
+    const renderHighlightedLean = (code: string) =>
+      code
+        .split('\n')
+        .map((line, idx) => `<div style="display:flex;gap:10px;line-height:1.42"><span style="opacity:.45;user-select:none;min-width:28px;text-align:right">${idx + 1}</span><span>${highlightLeanLine(line)}</span></div>`)
+        .join('');
+
+    const allDiags = [
+      ...analysis.diagnostics,
+      ...own.diagnostics.map((d) => ({
+        severity: d.severity,
+        code: d.code,
+        line: d.line,
+        message: d.message
+      }))
+    ];
+
     const diagHtml =
-      analysis.diagnostics.length > 0
-        ? analysis.diagnostics
+      allDiags.length > 0
+        ? allDiags
             .slice(0, 6)
             .map(
               (d) =>
                 `<div style="font-size:11px;padding:3px 6px;border-radius:4px;background:${d.severity === 'error' ? 'rgba(239,68,68,.16)' : d.severity === 'warning' ? 'rgba(245,158,11,.15)' : 'rgba(59,130,246,.14)'};margin-bottom:3px"><strong>[${d.code}]</strong> L${d.line}: ${escapeHtml(d.message)}</div>`
             )
             .join('')
-        : '<div style="font-size:11px;color:#10b981;padding:2px 0">✓ SSA & CFG Verified — 0 errors, 0 warnings</div>';
+        : '<div style="font-size:11px;color:#10b981;padding:2px 0">✓ SSA, CFG &amp; Allocation-Ledger Memory Ownership Verified — 0 errors, 0 UAF, 0 Double-Free, 0 Leaks</div>';
+
+    const renderVerdictBadge = (v?: { status: 'idle' | 'running' | 'proved' | 'failed'; message: string }) => {
+      if (!v || v.status === 'idle') return '';
+      const bg =
+        v.status === 'proved'
+          ? 'rgba(16,185,129,.2);color:#10b981'
+          : v.status === 'failed'
+            ? 'rgba(239,68,68,.2);color:#ef4444'
+            : 'rgba(59,130,246,.2);color:#60a5fa';
+      return `<span style="padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;background:${bg}">${escapeHtml(v.message)}</span>`;
+    };
+
+    let bodyHtml = '';
+    if (st.subTab === 'ir') {
+      bodyHtml = `<pre style="margin:0;font-family:var(--font-mono,ui-monospace,monospace);font-size:11.5px;white-space:pre">${highlightedIr}</pre>`;
+    } else if (st.subTab === 'cfg') {
+      bodyHtml = `<div style="display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;align-items:center;gap:6px;font-size:11px">
+          <span>Function CFG:</span>
+          <select data-llvm-fn class="mprev-sel">${fnNames.map((fn) => `<option value="${escapeHtml(fn)}"${fn === st!.selectedFn ? ' selected' : ''}>${escapeHtml(fn)}</option>`).join('')}</select>
+        </div>
+        ${cfgSvg}
+      </div>`;
+    } else if (st.subTab === 'ir_to_lean') {
+      const thmsHtml = irToLeanRes.theorems
+        .map(
+          (t) =>
+            `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 7px;border:1px solid rgba(148,163,184,.2);border-radius:5px;background:rgba(15,23,42,.45);font-size:11px">
+              <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+                <code style="font-weight:700;color:${t.ok ? '#34d399' : '#f87171'}">${t.ok ? '✓' : '✗'} ${escapeHtml(t.name)}</code>
+                <span style="opacity:.7;font-size:10px">${escapeHtml(t.scope)}</span>
+                <div>${renderMathML(t.formula, { display: 'inline' })}</div>
+              </div>
+              <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:${t.ok ? 'rgba(16,185,129,.18);color:#10b981' : 'rgba(239,68,68,.18);color:#ef4444'}">${t.ok ? 'Proved' : 'Refuted'}</span>
+            </div>`
+        )
+        .join('');
+      bodyHtml = `<div style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px">
+          <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:11px">
+            <strong style="color:#e2e8f0">Osprey-Style IrToLean (LlvmSubset + Allocation Ledger)</strong>
+            <span style="padding:1px 6px;border-radius:999px;background:${own.memorySafe ? 'rgba(16,185,129,.18);color:#10b981' : 'rgba(239,68,68,.18);color:#ef4444'};font-weight:700">${own.memorySafe ? `✓ 0 UAF · 0 Double-Free · 0 Leaks (${own.allocs.length} allocs)` : `✗ ${own.uafCount} UAF · ${own.doubleFreeCount} DF · ${own.leakCount} Leaks`}</span>
+            ${renderVerdictBadge(st.irLeanVerdict)}
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap">
+            <button type="button" class="mprev-mini-btn accent" data-llvm-prove-ir-lean>λ Prove in Real Lean 4</button>
+            <button type="button" class="mprev-mini-btn" data-llvm-dl-ir-lean>⬇ .lean</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px">${thmsHtml}</div>
+        <pre style="margin:0;padding:6px;border-radius:5px;border:1px solid rgba(148,163,184,.18);background:#070c18;font-family:var(--font-mono,ui-monospace,monospace);font-size:11px;white-space:pre;overflow:auto;max-height:360px">${renderHighlightedLean(irToLeanRes.leanCode)}</pre>
+      </div>`;
+    } else if (st.subTab === 'graph_ir') {
+      const gir = graphIrRes.graphIr;
+      const checksHtml = gir.checks
+        .map(
+          (c) =>
+            `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 7px;border:1px solid rgba(148,163,184,.2);border-radius:5px;background:rgba(15,23,42,.45);font-size:11px">
+              <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+                <code style="font-weight:700;color:${c.ok ? '#34d399' : '#f87171'}">${c.ok ? '✓' : '✗'} ${escapeHtml(c.id)}</code>
+                <span style="opacity:.72;font-size:10px">${escapeHtml(c.detail)}</span>
+                <div>${renderMathML(c.formula, { display: 'inline' })}</div>
+              </div>
+              <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:${c.ok ? 'rgba(16,185,129,.18);color:#10b981' : 'rgba(239,68,68,.18);color:#ef4444'}">${c.ok ? 'Valid' : 'Failed'}</span>
+            </div>`
+        )
+        .join('');
+      bodyHtml = `<div style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px">
+          <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:11px">
+            <strong style="color:#e2e8f0">Self-Verifying SSA Node Graph IR (${gir.stats.nodeCount} nodes · ${gir.stats.edgeCount} edges · max DAG rank ${gir.stats.maxTopoRank})</strong>
+            ${renderVerdictBadge(st.graphIrVerdict)}
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap">
+            <button type="button" class="mprev-mini-btn accent" data-llvm-prove-graph-ir>λ Prove GraphIR in Real Lean 4</button>
+            <button type="button" class="mprev-mini-btn" data-llvm-dl-graph-ir>⬇ graph_ir.lean</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px">${checksHtml}</div>
+        <pre style="margin:0;padding:6px;border-radius:5px;border:1px solid rgba(148,163,184,.18);background:#070c18;font-family:var(--font-mono,ui-monospace,monospace);font-size:11px;white-space:pre;overflow:auto;max-height:360px">${renderHighlightedLean(graphIrRes.leanCode)}</pre>
+      </div>`;
+    } else {
+      bodyHtml = `<div style="display:flex;flex-direction:column;gap:6px;height:100%">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:11px">
+          <span style="opacity:.8">Load arbitrary LLVM IR (.ll) to verify with IrToLean:</span>
+          ${ARBITRARY_LLVM_IR_SAMPLES.map(
+            (s) =>
+              `<button type="button" class="mprev-mini-btn" data-llvm-sample="${escapeHtml(s.id)}" title="${escapeHtml(s.description)}">${s.expectedSafe ? '✓' : '✗'} ${escapeHtml(s.label)}</button>`
+          ).join('')}
+        </div>
+        <textarea data-llvm-editor spellcheck="false" style="flex:1;min-height:200px;width:100%;box-sizing:border-box;font-family:var(--font-mono,ui-monospace,monospace);font-size:11.5px;background:#0b1020;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:8px">${escapeHtml(baseIr)}</textarea>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="mprev-mini-btn accent" data-llvm-apply-raw>▶ Verify &amp; Run Passes</button>
+          <button type="button" class="mprev-mini-btn accent" data-llvm-apply-to-lean>λ Convert to Lean 4 (IrToLean)</button>
+        </div>
+      </div>`;
+    }
 
     ctx.hostEl.innerHTML = `
       <div style="display:flex;flex-direction:column;height:100%;min-height:0;gap:6px;padding:8px;box-sizing:border-box;font-family:var(--font-sans,system-ui)">
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between">
           <div style="display:flex;flex-wrap:wrap;gap:4px;font-size:11px">
-            <span style="padding:2px 7px;border-radius:999px;font-weight:700;background:${m.isValid ? 'rgba(16,185,129,.18);color:#10b981' : 'rgba(239,68,68,.18);color:#ef4444'}">${m.isValid ? '✓ SSA Valid' : `✗ ${m.errorCount} Err`}</span>
+            <span style="padding:2px 7px;border-radius:999px;font-weight:700;background:${m.isValid && own.memorySafe ? 'rgba(16,185,129,.18);color:#10b981' : 'rgba(239,68,68,.18);color:#ef4444'}">${m.isValid && own.memorySafe ? '✓ SSA &amp; Mem Safe' : `✗ ${m.errorCount + own.uafCount + own.doubleFreeCount + own.leakCount} Fault(s)`}</span>
             <span style="padding:2px 7px;border-radius:999px;background:rgba(148,163,184,.15)">${m.functionCount} fn · ${m.basicBlockCount} bb · ${m.instructionCount} ops</span>
-            <span style="padding:2px 7px;border-radius:999px;background:rgba(59,130,246,.15)">CC=${m.cyclomaticComplexity} · ~${m.estimatedCodeBytes}B</span>
+            <span style="padding:2px 7px;border-radius:999px;background:rgba(59,130,246,.15)">CC=${m.cyclomaticComplexity} · ${own.allocs.length} allocs</span>
             ${pipe.instructionDelta > 0 ? `<span style="padding:2px 7px;border-radius:999px;background:rgba(16,185,129,.16);color:#10b981">-${pipe.instructionDelta} ops (-${pipe.reductionPct}%)</span>` : ''}
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap">
-            <button type="button" class="mprev-mini-btn${st.subTab === 'ir' ? ' accent' : ''}" data-llvm-tab="ir">⚙ Raw IR (.ll)</button>
-            <button type="button" class="mprev-mini-btn${st.subTab === 'cfg' ? ' accent' : ''}" data-llvm-tab="cfg">🔀 CFG Graph</button>
+            <button type="button" class="mprev-mini-btn${st.subTab === 'ir' ? ' accent' : ''}" data-llvm-tab="ir">⚙ Raw IR</button>
+            <button type="button" class="mprev-mini-btn${st.subTab === 'cfg' ? ' accent' : ''}" data-llvm-tab="cfg">🔀 CFG</button>
+            <button type="button" class="mprev-mini-btn${st.subTab === 'ir_to_lean' ? ' accent' : ''}" data-llvm-tab="ir_to_lean">λ IR → Lean 4</button>
+            <button type="button" class="mprev-mini-btn${st.subTab === 'graph_ir' ? ' accent' : ''}" data-llvm-tab="graph_ir">⬡ Graph IR Verify</button>
             <button type="button" class="mprev-mini-btn${st.subTab === 'sandbox' ? ' accent' : ''}" data-llvm-tab="sandbox">✎ Edit Raw IR</button>
             <button type="button" class="mprev-mini-btn" data-llvm-dl>⬇ .ll</button>
           </div>
@@ -697,23 +844,7 @@ previewRendererRegistry.register({
         </div>
 
         <div style="flex:1;min-height:0;overflow:auto;border:1px solid rgba(148,163,184,.2);border-radius:6px;padding:8px;background:rgba(2,6,23,.55)">
-          ${
-            st.subTab === 'ir'
-              ? `<pre style="margin:0;font-family:var(--font-mono,ui-monospace,monospace);font-size:11.5px;white-space:pre">${highlightedIr}</pre>`
-              : st.subTab === 'cfg'
-                ? `<div style="display:flex;flex-direction:column;gap:6px">
-                    <div style="display:flex;align-items:center;gap:6px;font-size:11px">
-                      <span>Function CFG:</span>
-                      <select data-llvm-fn class="mprev-sel">${fnNames.map((fn) => `<option value="${escapeHtml(fn)}"${fn === st!.selectedFn ? ' selected' : ''}>${escapeHtml(fn)}</option>`).join('')}</select>
-                    </div>
-                    ${cfgSvg}
-                  </div>`
-                : `<div style="display:flex;flex-direction:column;gap:6px;height:100%">
-                    <div style="font-size:11px;opacity:.8">Edit raw LLVM IR below — SSA verifier, optimization passes &amp; CFG update live:</div>
-                    <textarea data-llvm-editor spellcheck="false" style="flex:1;min-height:220px;width:100%;box-sizing:border-box;font-family:var(--font-mono,ui-monospace,monospace);font-size:11.5px;background:#0b1020;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:8px">${escapeHtml(baseIr)}</textarea>
-                    <div><button type="button" class="mprev-mini-btn accent" data-llvm-apply-raw>▶ Verify &amp; Run Passes</button></div>
-                  </div>`
-          }
+          ${bodyHtml}
         </div>
 
         <div style="max-height:76px;overflow:auto">${diagHtml}</div>
@@ -744,20 +875,86 @@ previewRendererRegistry.register({
     });
     ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-reset]')?.addEventListener('click', () => {
       st!.customIr = null;
+      st!.irLeanVerdict = undefined;
       ctx.requestRerender();
+    });
+    ctx.hostEl.querySelectorAll<HTMLButtonElement>('[data-llvm-sample]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const sample = ARBITRARY_LLVM_IR_SAMPLES.find((s) => s.id === b.dataset.llvmSample);
+        if (sample) {
+          st!.customIr = sample.ir;
+          st!.irLeanVerdict = undefined;
+          ctx.requestRerender();
+          showToast(`Loaded LLVM IR sample: ${sample.label}`);
+        }
+      });
     });
     ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-apply-raw]')?.addEventListener('click', () => {
       const ta = ctx.hostEl.querySelector<HTMLTextAreaElement>('[data-llvm-editor]');
       if (ta) {
         st!.customIr = ta.value;
+        st!.irLeanVerdict = undefined;
         st!.subTab = 'ir';
         ctx.requestRerender();
       }
+    });
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-apply-to-lean]')?.addEventListener('click', () => {
+      const ta = ctx.hostEl.querySelector<HTMLTextAreaElement>('[data-llvm-editor]');
+      if (ta) {
+        st!.customIr = ta.value;
+        st!.irLeanVerdict = undefined;
+        st!.subTab = 'ir_to_lean';
+        ctx.requestRerender();
+      }
+    });
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-prove-ir-lean]')?.addEventListener('click', async () => {
+      st!.irLeanVerdict = { status: 'running', message: '⟳ Proving in Lean 4…' };
+      ctx.requestRerender();
+      try {
+        const res = await verifyWithLeanKernel({
+          backend: ctx.state.leanProof.backend,
+          lakeCode: irToLeanRes.leanCode,
+          standaloneCode: irToLeanRes.leanCode
+        });
+        st!.irLeanVerdict = res.ok
+          ? { status: 'proved', message: `✓ Lean 4 Kernel QED (${res.backend}, ${res.durationMs}ms)` }
+          : { status: 'failed', message: `✗ ${res.errorMessage || res.diagnostics[0]?.message || 'Kernel rejected'}` };
+      } catch (err) {
+        st!.irLeanVerdict = { status: 'failed', message: `✗ ${err instanceof Error ? err.message : String(err)}` };
+      }
+      ctx.requestRerender();
+    });
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-prove-graph-ir]')?.addEventListener('click', async () => {
+      st!.graphIrVerdict = { status: 'running', message: '⟳ Proving GraphIR in Lean 4…' };
+      ctx.requestRerender();
+      try {
+        const res = await verifyWithLeanKernel({
+          backend: ctx.state.leanProof.backend,
+          lakeCode: graphIrRes.leanCode,
+          standaloneCode: graphIrRes.leanCode
+        });
+        st!.graphIrVerdict = res.ok
+          ? { status: 'proved', message: `✓ GraphIR Proved (${res.backend}, ${res.durationMs}ms)` }
+          : { status: 'failed', message: `✗ ${res.errorMessage || res.diagnostics[0]?.message || 'Kernel rejected'}` };
+      } catch (err) {
+        st!.graphIrVerdict = { status: 'failed', message: `✗ ${err instanceof Error ? err.message : String(err)}` };
+      }
+      ctx.requestRerender();
     });
     ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-dl]')?.addEventListener('click', () => {
       const fname = `${sanitizeIdent(ctx.graph.title || 'App', 'App').toLowerCase()}.ll`;
       downloadFile(fname, pipe.outputIr, 'text/plain');
       showToast(`Downloaded raw LLVM IR: ${fname}`);
+    });
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-dl-ir-lean]')?.addEventListener('click', () => {
+      const fname = `${irToLeanRes.moduleName}_ir_proof.lean`;
+      downloadFile(fname, irToLeanRes.leanCode, 'text/plain');
+      showToast(`Downloaded IrToLean proof: ${fname}`);
+    });
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-dl-graph-ir]')?.addEventListener('click', () => {
+      const fname = `${graphIrRes.moduleName}_graph_ir_verify.lean`;
+      downloadFile(fname, graphIrRes.leanCode, 'text/plain');
+      showToast(`Downloaded GraphIR proof: ${fname}`);
     });
   }
 });

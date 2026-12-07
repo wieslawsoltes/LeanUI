@@ -30,6 +30,9 @@ import {
   importFigmaToGraph,
   importSketchToGraph,
   inspectDesignFile,
+  convertGraphIrToLean,
+  convertLlvmIrToLean,
+  lowerSpecGraphToGraphIr,
   parseAndAnalyzeLlvmIr,
   renderLlvmCfgAscii,
   runLlvmIrPasses,
@@ -699,6 +702,29 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
         passes: { type: 'array', items: { type: 'string' } },
         rawIr: { type: 'string' }
       }
+    }
+  },
+  {
+    name: 'convert_llvm_ir_to_lean',
+    description:
+      'Osprey-inspired IrToLean converter: translates ANY arbitrary raw LLVM IR (.ll) program (or the active graph compiled to LLVM IR) into an executable Lean 4 LlvmSubset verification module with Allocation-Ledger memory ownership checking (LLVM008 UAF, LLVM009 Double-Free, LLVM010 Leak, LLVM011 Undef SSA, LLVM012 Arithmetic Hazards).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        rawIr: { type: 'string' },
+        moduleName: { type: 'string' },
+        targetTriple: { type: 'string' },
+        optLevel: { type: 'string' }
+      }
+    }
+  },
+  {
+    name: 'verify_graph_ir',
+    description:
+      'Lowers the active LeanUI SpecGraph into canonical typed SSA GraphIR (topological DAG ranks, port-type witnesses, SSA single-assignment, allocation ledger) and compiles a standalone zero-sorry Lean 4 self-verification proof module.',
+    inputSchema: {
+      type: 'object',
+      properties: {}
     }
   }
 ];
@@ -2629,6 +2655,50 @@ export async function handleExtraMcpTool(
         })),
         cfgAscii: renderLlvmCfgAscii(pipe.analysis),
         llvmIr: pipe.outputIr
+      });
+    }
+
+    case 'convert_llvm_ir_to_lean': {
+      const g = ctx.getGraph();
+      const usingCustom = typeof args.rawIr === 'string' && args.rawIr.trim().length > 0;
+      const rawIr = usingCustom
+        ? String(args.rawIr)
+        : defaultCodegenRegistry.generateSingle('llvm_ir', g, {
+            targetTriple: typeof args.targetTriple === 'string' ? args.targetTriple : 'native_auto',
+            optLevel: typeof args.optLevel === 'string' ? args.optLevel : 'O2'
+          });
+      const conv = convertLlvmIrToLean(rawIr, {
+        moduleName: typeof args.moduleName === 'string' ? args.moduleName : usingCustom ? undefined : g.title,
+        graphRefinement: !usingCustom
+          ? {
+              graphTitle: g.title || 'App',
+              nodeCount: g.nodes.length,
+              edgeCount: g.edges.length,
+              stateFieldCount: g.nodes.filter((n) => n.kind === 'state').length,
+              invariantCount: g.nodes.filter((n) => n.kind === 'invariant').length
+            }
+          : undefined
+      });
+      return toolJsonResult({
+        moduleName: conv.moduleName,
+        stats: conv.stats,
+        ownership: conv.ownership,
+        theorems: conv.theorems,
+        leanCode: conv.leanCode
+      });
+    }
+
+    case 'verify_graph_ir': {
+      const g = ctx.getGraph();
+      const graphIr = lowerSpecGraphToGraphIr(g);
+      const res = convertGraphIrToLean(graphIr);
+      return toolJsonResult({
+        moduleName: res.moduleName,
+        allValid: graphIr.allValid,
+        stats: graphIr.stats,
+        checks: graphIr.checks,
+        allocLedger: graphIr.allocLedger,
+        leanCode: res.leanCode
       });
     }
 

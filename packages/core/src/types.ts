@@ -5734,7 +5734,9 @@ export type PresetKey =
   | 'llvm_ir_compiler_workbench'
   | 'llvm_ir_wasm_native_kernel'
   | 'math_proof_workbench'
-  | 'osprey_verified_math_lab';
+  | 'osprey_verified_math_lab'
+  | 'ir_to_lean_ownership_verifier'
+  | 'graph_ir_self_verifier';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;

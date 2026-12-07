@@ -245,6 +245,8 @@ const LATEX_SYMBOL_COMMANDS: Record<string, { op: string; latex: string; spoken:
   cdots: { op: '⋯', latex: '\\cdots', spoken: 'ellipsis' },
   qed: { op: '∎', latex: '\\blacksquare', spoken: 'Q.E.D.' },
   blacksquare: { op: '∎', latex: '\\blacksquare', spoken: 'Q.E.D.' },
+  langle: { op: '⟨', latex: '\\langle', spoken: 'left angle' },
+  rangle: { op: '⟩', latex: '\\rangle', spoken: 'right angle' },
   quad: { op: ' ', latex: '\\quad', spoken: '' },
   qquad: { op: ' ', latex: '\\qquad', spoken: '' }
 };
@@ -1229,6 +1231,13 @@ class MathParser {
       const body = this.parseBraceGroup();
       const accent = cmd === 'bar' ? 'overline' : cmd;
       return { kind: 'accent', accent, body };
+    }
+
+    // \xrightarrow{label}
+    if (cmd === 'xrightarrow' || cmd === 'xleftarrow') {
+      const lbl = this.parseBraceGroup();
+      const arrow = cmd === 'xleftarrow' ? '←' : '→';
+      return { kind: 'sup', base: { kind: 'symbol', op: arrow, latex: `\\${cmd}`, spoken: 'maps via' }, sup: lbl };
     }
 
     // \lfloor ... \rfloor, \lceil ... \rceil

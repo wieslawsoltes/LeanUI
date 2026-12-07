@@ -32,6 +32,8 @@ import {
   commitChanges,
   computeInitialStateMap,
   computeWorkingTreeStatus,
+  convertGraphIrToLean,
+  convertLlvmIrToLean,
   createBranch,
   createModuleFromGraph,
   createModuleFromTemplate,
@@ -907,7 +909,7 @@ export class LeanUIShellEngine {
       '  leanui trace list | jump <step> | clear',
       '',
       ansi.bold('Version Control (VCS / Git), TUI Engine, Raw LLVM IR & Multi-Preview:'),
-      '  leanui llvm emit|verify|opt|cfg|build [--triple <t>] [--opt O0..Oz] [--passes mem2reg,constprop,dce,simplifycfg]',
+      '  leanui llvm emit|verify|opt|cfg|build|to-lean|verify-graph [--triple <t>] [--opt O0..Oz] [--passes mem2reg,constprop,dce,simplifycfg]',
       '  leanui git status | log | diff | branch [name] | checkout <branch> | commit -m "<msg>"',
       '  leanui tui run [module] [--target ratatui|bubbletea|ncurses|textual|ink|blessed|terminal_gui] [--theme dracula|nord|amber_crt|green_phosphor|dark_ansi|solarized_light]',
       '  leanui preview list | open <renderer> | split <r1,r2,...>   (e.g. preview split web_live,tui_live,mobile_frame)',
@@ -2075,10 +2077,53 @@ export class LeanUIShellEngine {
       };
     }
 
+    if (sub === 'to-lean') {
+      const src = loadIrFromArgOrModule(args[1]);
+      if (!src) return { exitCode: 1, stdout: '', stderr: ansi.red('No LLVM IR file or active module to convert via IrToLean.') };
+      const res = convertLlvmIrToLean(src.ir, {
+        moduleName: mod ? mod.module.name : undefined
+      });
+      const outPath = outIdx >= 0 ? args[outIdx + 1] : `/workspace/proofs/${res.moduleName}_ir_proof.lean`;
+      this.vfs.writeFile(outPath, res.leanCode, { cwd: '/', meta: { kind: 'generated', targetId: 'lean' } });
+      const own = res.ownership;
+      const thmLines = res.theorems.map(
+        (t) => `  ${t.ok ? ansi.green('✓') : ansi.red('✗')} ${ansi.cyan(t.name)} — ${t.scope}`
+      );
+      return {
+        exitCode: own.overallSafe ? 0 : 1,
+        stdout: [
+          ansi.bold(own.overallSafe ? ansi.green(`λ IrToLean Converted & Ownership-Verified (${src.sourceLabel}) -> ${outPath}`) : ansi.red(`λ IrToLean Ownership Violations Detected (${src.sourceLabel}) -> ${outPath}`)),
+          `  Functions: ${res.stats.functionsLowered} | Blocks: ${res.stats.blocksLowered} | Ops: ${res.stats.instrsLowered} | Allocs Tracked: ${res.stats.allocsTracked} | Lean Lines: ${res.stats.leanLines}`,
+          `  Ownership Ledger: UAF=${own.uafCount} · Double-Free=${own.doubleFreeCount} · Leaks=${own.leakCount} · UndefSSA=${own.undefRegCount}`,
+          ...thmLines
+        ].join('\n'),
+        stderr: ''
+      };
+    }
+
+    if (sub === 'verify-graph') {
+      if (!mod) return { exitCode: 1, stdout: '', stderr: ansi.red('No active module to lower into GraphIR.') };
+      const res = convertGraphIrToLean(mod.resolved);
+      const outPath = outIdx >= 0 ? args[outIdx + 1] : `/workspace/proofs/${res.moduleName}_graph_ir_verify.lean`;
+      this.vfs.writeFile(outPath, res.leanCode, { cwd: '/', meta: { kind: 'generated', targetId: 'lean' } });
+      const checkLines = res.theorems.map(
+        (c) => `  ${c.ok ? ansi.green('✓') : ansi.red('✗')} ${ansi.cyan(c.id)} — ${c.detail}`
+      );
+      return {
+        exitCode: res.graphIr.allValid ? 0 : 1,
+        stdout: [
+          ansi.bold(res.graphIr.allValid ? ansi.green(`⬡ GraphIR Self-Verified (${mod.module.name}) -> ${outPath}`) : ansi.red(`⬡ GraphIR Verification Failed (${mod.module.name}) -> ${outPath}`)),
+          `  Nodes: ${res.graphIr.stats.nodeCount} | Edges: ${res.graphIr.stats.edgeCount} | Max DAG Rank: ${res.graphIr.stats.maxTopoRank} | Owned Slots: ${res.graphIr.stats.allocSlotCount}`,
+          ...checkLines
+        ].join('\n'),
+        stderr: ''
+      };
+    }
+
     return {
       exitCode: 1,
       stdout: '',
-      stderr: ansi.red(`Unknown llvm subcommand '${sub}'. Use: leanui llvm emit | verify | opt | cfg | build`)
+      stderr: ansi.red(`Unknown llvm subcommand '${sub}'. Use: leanui llvm emit | verify | opt | cfg | build | to-lean | verify-graph`)
     };
   }
 

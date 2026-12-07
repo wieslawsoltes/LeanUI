@@ -77,6 +77,7 @@ AI agents connected to `@leanui/mcp-server` can invoke **`inspect_llvm_ir`** to 
 
 ## 5. Related References
 
+- [LLVM IR → Lean 4 (`IrToLean`) & Self-Verifying SSA Graph IR Guide](./guide-ir-to-lean-and-graph-verification.md)
 - [Target #45 · Raw LLVM IR Export Reference](./export/target-llvm-ir.md)
 - [LLVM IR Testing Guide (`llvm-lit` · `FileCheck` · Clang FFI)](./testing/testing-llvm-ir.md)
 - [6-Part Series · Lean 4 Proof Verification in Automated Testing & E2E](./testing-proofs/01-why-formal-proofs-plus-e2e-testing.md)

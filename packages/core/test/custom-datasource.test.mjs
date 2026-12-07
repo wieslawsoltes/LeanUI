@@ -166,7 +166,7 @@ test('Extensible DataSourceRegistry: Register Custom Runtime Driver Plugin (Duck
 });
 
 test('Exact Catalog Counts: 44 Presets, 29 Solution Templates, 16 Project Templates, 49 Item Templates', () => {
-  assert.equal(PRESET_LIST.length, 59);
+  assert.equal(PRESET_LIST.length, 61);
   assert.equal(SOLUTION_TEMPLATES.length, 41);
   assert.equal(PROJECT_TEMPLATES.length, 19);
   assert.equal(MODULE_TEMPLATES.length, 55);

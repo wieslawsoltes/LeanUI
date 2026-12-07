@@ -3372,7 +3372,9 @@ function loadPreset(key: PresetKey): void {
     llvm_ir_compiler_workbench: 'mod_llvm_ir_compiler_workbench',
     llvm_ir_wasm_native_kernel: 'mod_llvm_ir_wasm_native_kernel',
     math_proof_workbench: 'mod_math_proof_workbench',
-    osprey_verified_math_lab: 'mod_osprey_verified_math_lab'
+    osprey_verified_math_lab: 'mod_osprey_verified_math_lab',
+    ir_to_lean_ownership_verifier: 'mod_ir_to_lean_ownership_verifier',
+    graph_ir_self_verifier: 'mod_graph_ir_self_verifier'
   };
   const presetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
   if (presetSel) presetSel.value = key;

@@ -65,6 +65,10 @@ import {
   MATH_PROOF_WORKBENCH_PRESET,
   OSPREY_VERIFIED_MATH_LAB_PRESET
 } from './math-proof-samples.js';
+import {
+  IR_TO_LEAN_OWNERSHIP_VERIFIER_PRESET,
+  GRAPH_IR_SELF_VERIFIER_PRESET
+} from './ir-to-lean-samples.js';
 
 export {
   COUNTER_PRESET,
@@ -125,7 +129,9 @@ export {
   LLVM_IR_COMPILER_WORKBENCH_PRESET,
   LLVM_IR_WASM_NATIVE_KERNEL_PRESET,
   MATH_PROOF_WORKBENCH_PRESET,
-  OSPREY_VERIFIED_MATH_LAB_PRESET
+  OSPREY_VERIFIED_MATH_LAB_PRESET,
+  IR_TO_LEAN_OWNERSHIP_VERIFIER_PRESET,
+  GRAPH_IR_SELF_VERIFIER_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -187,7 +193,9 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   llvm_ir_compiler_workbench: LLVM_IR_COMPILER_WORKBENCH_PRESET,
   llvm_ir_wasm_native_kernel: LLVM_IR_WASM_NATIVE_KERNEL_PRESET,
   math_proof_workbench: MATH_PROOF_WORKBENCH_PRESET,
-  osprey_verified_math_lab: OSPREY_VERIFIED_MATH_LAB_PRESET
+  osprey_verified_math_lab: OSPREY_VERIFIED_MATH_LAB_PRESET,
+  ir_to_lean_ownership_verifier: IR_TO_LEAN_OWNERSHIP_VERIFIER_PRESET,
+  graph_ir_self_verifier: GRAPH_IR_SELF_VERIFIER_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -249,7 +257,9 @@ export const PRESET_LIST: PresetDefinition[] = [
   LLVM_IR_COMPILER_WORKBENCH_PRESET,
   LLVM_IR_WASM_NATIVE_KERNEL_PRESET,
   MATH_PROOF_WORKBENCH_PRESET,
-  OSPREY_VERIFIED_MATH_LAB_PRESET
+  OSPREY_VERIFIED_MATH_LAB_PRESET,
+  IR_TO_LEAN_OWNERSHIP_VERIFIER_PRESET,
+  GRAPH_IR_SELF_VERIFIER_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {
