@@ -45,11 +45,22 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 
 ---
 
-## Granular Curriculum Map (15 Tracks · 199 Pages · 100% Visual Annotated Coverage)
+## Granular Curriculum Map (16 Tracks · 209 Pages · 100% Visual Annotated Coverage)
 
-### λ LeanUI Graph Language (`.lui`), Verified Compiler, LSP 3.17 & Formal Proofs
-- **[Guide · LeanUI Graph Language (`.lui`) & Lean 4 Verified Compiler](./guide-leanui-language-and-compiler.md)** — Complete EBNF grammar covering all 246 NodeKinds, 100% lossless `SpecGraph ⇄ .lui` bijection, `LUI001`–`LUI012` diagnostics, and 8 machine-checked Lean 4 compiler & round-trip theorems (`0 sorry`).
-- **[Guide · Reusable LSP 3.17 Server (`@leanui/lsp-server`) & External Editor Setup](./guide-lui-lsp-and-editor-integration.md)** — Full LSP 3.17 capabilities over STDIO JSON-RPC (`leanui-lsp`) plus drop-in setups for VS Code / Cursor, Neovim, Helix, and Zed.
+### λ LeanUI Graph Language (`.lui`) Handbook (10 Chapters), Verified Compiler, LSP 3.17 & Formal Proofs
+- **Complete 10-Chapter `.lui` Language Handbook** (with live `.lui` syntax highlighting & 6 Light/Dark SVG architecture diagrams):
+  0. [Ch 0 · Overview & 5-Minute Quickstart](./lui/00-overview-and-quickstart.md)
+  1. [Ch 1 · Lexical Structure, Tokens & Complete EBNF Grammar](./lui/01-lexical-structure-and-grammar.md)
+  2. [Ch 2 · Declarations, Annotations & All 246 NodeKinds](./lui/02-declarations-annotations-and-all-246-nodes.md)
+  3. [Ch 3 · Typed Wires, Port Compatibility & Expressions](./lui/03-typed-wires-ports-and-expressions.md)
+  4. [Ch 4 · Embedded Lean 4 Proofs, 8 Compiler Self-Proofs & GraphIR](./lui/04-embedded-lean4-proofs-and-compiler-verification.md)
+  5. [Ch 5 · Complete Diagnostics Reference (`LUI001`–`LUI012`) & Quick Fixes](./lui/05-diagnostics-and-troubleshooting.md)
+  6. [Ch 6 · Studio Bidirectional `λ .lui` Editor & Split Workflows](./lui/06-studio-bidirectional-editor-and-workflows.md)
+  7. [Ch 7 · Reusable LSP 3.17 Server (`@leanui/lsp-server`) & External Editors](./lui/07-lsp-protocol-and-external-editors.md)
+  8. [Ch 8 · CLI (`leanui lang`), MCP AI Tools & TypeScript SDK](./lui/08-cli-mcp-and-programmatic-api.md)
+  9. [Ch 9 · Cookbook: 8 Verified Production & Domain `.lui` Examples](./lui/09-cookbook-real-world-examples.md)
+- **[Quick Guide · LeanUI Graph Language (`.lui`) & Lean 4 Verified Compiler](./guide-leanui-language-and-compiler.md)** — Compact single-page specification overview.
+- **[Quick Guide · Reusable LSP 3.17 Server (`@leanui/lsp-server`) & External Editor Setup](./guide-lui-lsp-and-editor-integration.md)** — Compact single-page editor quickstart.
 - **[Guide · Mathematical Notation (MathML, Gentzen, Fitch, LaTeX) & Proof Workbench](./guide-math-notation-and-proof-workbench.md)** — Native W3C MathML Core typography, Gentzen inference trees, Fitch natural deduction, and publication LaTeX export.
 - **[Guide · Native Formal Verification CodeGen (Osprey, Rust Kani, .NET, C++, LLVM)](./export/06-native-formal-verification-codegen.md)** — Zero-boilerplate native formal contract emission across 18 verifiable targets.
 - **[Guide · Versioned Full IDE State & Snapshot Manager](./guide-ide-state-manager.md)** — Work Projects, versioned snapshots, selective restore, live diffing, and portable state archives.

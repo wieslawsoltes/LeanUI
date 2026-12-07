@@ -13,6 +13,7 @@ import {
   clonePreset,
   createDefaultNode,
   createDefaultSolution,
+  highlightLuiLine,
   renderLatex,
   renderMathML
 } from '../packages/core/dist/index.js';
@@ -21,6 +22,7 @@ import { generateTutorialStepDiagrams } from './doc-tutorial-diagrams.mjs';
 import { generateStudioGranularSnapshots } from './doc-studio-snapshots.mjs';
 import { generateArchitectureDiagrams } from './doc-architecture-diagrams.mjs';
 import { generateExportDiagrams } from './doc-export-diagrams.mjs';
+import { generateLuiDiagrams } from './doc-lui-diagrams.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const repoRoot = resolve(__dirname, '..');
@@ -68,6 +70,25 @@ const DOC_SECTIONS = [
       { file: 'how-it-works/05-multi-target-codegen-and-gpu-compute.md', slug: 'how-it-works-05-multi-target-codegen-and-gpu-compute', label: '05 · 45-Target CodeGen, WGSL & GPU/SIMD', badge: 'Arch' },
       { file: 'how-it-works/06-how-studio-ide-is-built.md', slug: 'how-it-works-06-how-studio-ide-is-built', label: '06 · Inside Studio IDE & 10k Scale', badge: 'Arch' },
       { file: 'how-it-works/07-capabilities-and-real-world-domains.md', slug: 'how-it-works-07-capabilities-and-real-world-domains', label: '07 · Capabilities Panorama (10 Domains)', badge: 'Map' }
+    ]
+  },
+  {
+    id: 'lui',
+    domain: 'lui',
+    icon: 'λ',
+    title: 'LeanUI Language (.lui) Handbook (10 Chapters)',
+    summary: 'Complete textual graph language specification: EBNF grammar, all 246 NodeKinds, typed wires, 8 Lean 4 compiler proofs, diagnostics, Studio editor, LSP 3.17, CLI/MCP & 8 cookbook recipes.',
+    pages: [
+      { file: 'lui/00-overview-and-quickstart.md', slug: 'lui-00-overview-and-quickstart', label: 'Ch 0 · Overview & 5-Min Quickstart', badge: 'Hub' },
+      { file: 'lui/01-lexical-structure-and-grammar.md', slug: 'lui-01-lexical-structure-and-grammar', label: 'Ch 1 · Lexical Structure & EBNF Grammar', badge: 'Spec' },
+      { file: 'lui/02-declarations-annotations-and-all-246-nodes.md', slug: 'lui-02-declarations-annotations-and-all-246-nodes', label: 'Ch 2 · Declarations, Annotations & 246 Kinds', badge: 'Ref' },
+      { file: 'lui/03-typed-wires-ports-and-expressions.md', slug: 'lui-03-typed-wires-ports-and-expressions', label: 'Ch 3 · Typed Wires, Ports & Expressions', badge: 'Types' },
+      { file: 'lui/04-embedded-lean4-proofs-and-compiler-verification.md', slug: 'lui-04-embedded-lean4-proofs-and-compiler-verification', label: 'Ch 4 · Lean 4 Proofs, Compiler Certs & GraphIR', badge: 'Proof' },
+      { file: 'lui/05-diagnostics-and-troubleshooting.md', slug: 'lui-05-diagnostics-and-troubleshooting', label: 'Ch 5 · Diagnostics (LUI001–012) & Quick Fixes', badge: 'Ref' },
+      { file: 'lui/06-studio-bidirectional-editor-and-workflows.md', slug: 'lui-06-studio-bidirectional-editor-and-workflows', label: 'Ch 6 · Studio Bidirectional λ .lui Editor', badge: 'IDE' },
+      { file: 'lui/07-lsp-protocol-and-external-editors.md', slug: 'lui-07-lsp-protocol-and-external-editors', label: 'Ch 7 · LSP 3.17 Server & External Editors', badge: 'LSP' },
+      { file: 'lui/08-cli-mcp-and-programmatic-api.md', slug: 'lui-08-cli-mcp-and-programmatic-api', label: 'Ch 8 · CLI (leanui lang), MCP & TS SDK', badge: 'CLI' },
+      { file: 'lui/09-cookbook-real-world-examples.md', slug: 'lui-09-cookbook-real-world-examples', label: 'Ch 9 · Cookbook: 8 Verified .lui Recipes', badge: 'Cookbook' }
     ]
   },
   {
@@ -363,7 +384,8 @@ const DOC_SECTIONS = [
 const TOP_DOMAINS = [
   { id: 'start', label: 'Start', href: './index.html' },
   { id: 'how-it-works', label: 'How It Works', href: './how-it-works-01-how-leanui-works.html' },
-  { id: 'export', label: 'Export (44)', href: './export-00-export-overview.html' },
+  { id: 'lui', label: 'λ .lui', href: './lui-00-overview-and-quickstart.html' },
+  { id: 'export', label: 'Export (45)', href: './export-00-export-overview.html' },
   { id: 'testing', label: 'Testing (44)', href: './testing-00-testing-overview.html' },
   { id: 'studio', label: 'Studio', href: './guide-studio-modes.html' },
   { id: 'controls', label: 'Controls', href: './guide-office-ribbon-control.html' },
@@ -405,6 +427,8 @@ function rewriteHref(rawHref) {
     target = target.replace(/^(\.\.\/|\.\/)?nodes\/(.+)\.md$/, './nodes-$2.html');
   } else if (/^(\.\.\/|\.\/)?how-it-works\/(.+)\.md$/.test(target)) {
     target = target.replace(/^(\.\.\/|\.\/)?how-it-works\/(.+)\.md$/, './how-it-works-$2.html');
+  } else if (/^(\.\.\/|\.\/)?lui\/(.+)\.md$/.test(target)) {
+    target = target.replace(/^(\.\.\/|\.\/)?lui\/(.+)\.md$/, './lui-$2.html');
   } else if (/^(\.\.\/|\.\/)?export\/(.+)\.md$/.test(target)) {
     target = target.replace(/^(\.\.\/|\.\/)?export\/(.+)\.md$/, './export-$2.html');
   } else if (/^(\.\.\/|\.\/)?testing\/(.+)\.md$/.test(target)) {
@@ -532,6 +556,11 @@ function renderMarkdown(md) {
       continue;
     }
 
+    if (/^<!--[\s\S]*-->$/.test(line.trim())) {
+      i++;
+      continue;
+    }
+
     // Display math block: $$ ... $$ (single-line or multi-line)
     if (line.trim().startsWith('$$')) {
       const trimmed = line.trim();
@@ -586,6 +615,11 @@ function renderMarkdown(md) {
         const rendered = exprs.map((e) => renderMathML(e, { display: 'block' })).join('');
         html.push(
           `<div class="doc-math-wrap"><div class="doc-math-bar"><span class="doc-math-lang">Typeset MathML Block</span><button type="button" class="copy-code-btn" data-copy-math-tex="${escapeHtml(tex)}">Copy LaTeX</button></div><div class="doc-math-display">${rendered}</div></div>`
+        );
+      } else if (lang.toLowerCase() === 'lui') {
+        const highlighted = rawCode.split('\n').map((ln) => highlightLuiLine(ln)).join('\n');
+        html.push(
+          `<div class="code-wrap"><div class="code-bar"><span class="code-lang">LeanUI (.lui)</span><button type="button" class="copy-code-btn">Copy</button></div><pre><code class="lang-lui">${highlighted}</code></pre></div>`
         );
       } else {
         html.push(
@@ -690,6 +724,8 @@ function renderMarkdown(md) {
           if (nextIndent > indent && /^\s*([-*+]|\d+\.)\s+/.test(lines[i])) {
             subItems.push(lines[i].replace(/^\s*([-*+]|\d+\.)\s+/, ''));
             i++;
+          } else if (nextIndent >= indent + 2 && /^<!--[\s\S]*-->$/.test(lines[i].trim())) {
+            i++;
           } else if (nextIndent >= indent + 2 && lines[i].trim().startsWith('```')) {
             const lang = lines[i].trim().slice(3) || 'text';
             const codeLines = [];
@@ -699,7 +735,12 @@ function renderMarkdown(md) {
               i++;
             }
             i++;
-            extraHtml += `<div class="code-wrap"><div class="code-bar"><span class="code-lang">${escapeHtml(lang)}</span><button type="button" class="copy-code-btn">Copy</button></div><pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre></div>`;
+            if (lang.toLowerCase() === 'lui') {
+              const highlighted = codeLines.map((ln) => highlightLuiLine(ln)).join('\n');
+              extraHtml += `<div class="code-wrap"><div class="code-bar"><span class="code-lang">LeanUI (.lui)</span><button type="button" class="copy-code-btn">Copy</button></div><pre><code class="lang-lui">${highlighted}</code></pre></div>`;
+            } else {
+              extraHtml += `<div class="code-wrap"><div class="code-bar"><span class="code-lang">${escapeHtml(lang)}</span><button type="button" class="copy-code-btn">Copy</button></div><pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre></div>`;
+            }
           } else if (nextIndent >= indent + 2 && !/^\s*([-*+]|\d+\.)\s+/.test(lines[i])) {
             extraHtml += ` ${renderInline(lines[i].trim())}`;
             i++;
@@ -738,6 +779,11 @@ function renderMarkdown(md) {
 
 const HOME_QUICKSTART_CARDS = `
 <div class="hero-cards">
+  <a class="hero-card" href="./lui-00-overview-and-quickstart.html">
+    <span class="hero-card-kicker">λ 10-Chapter Handbook</span>
+    <strong>LeanUI Graph Language (.lui) &amp; LSP 3.17</strong>
+    <span>Author verified 246-node graphs in text with 100% lossless Graph ⇄ .lui ⇄ UI sync, 8 Lean 4 compiler proofs, reusable LSP server, CLI, MCP &amp; 8 verified recipes.</span>
+  </a>
   <a class="hero-card" href="./export-00-export-overview.html">
     <span class="hero-card-kicker">📦 44 CodeGen Targets</span>
     <strong>Export Hub &amp; All 44 Target Guides</strong>
@@ -1104,6 +1150,16 @@ h2:focus .h-anchor, h3:focus .h-anchor { opacity: 1; }
 .copy-code-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
 .code-wrap pre { margin: 0; padding: 14px 16px; overflow-x: auto; font-size: 13px; line-height: 1.55; color: var(--code-fg); }
 .code-wrap pre code { background: transparent; color: inherit; padding: 0; font-size: inherit; }
+.code-wrap pre code.lang-lui .lui-tok-kw { color: #c084fc; font-weight: 600; }
+.code-wrap pre code.lang-lui .lui-tok-ty { color: #38bdf8; font-weight: 600; }
+.code-wrap pre code.lang-lui .lui-tok-fn { color: #93c5fd; }
+.code-wrap pre code.lang-lui .lui-tok-prop { color: #7dd3fc; }
+.code-wrap pre code.lang-lui .lui-tok-str { color: #86efac; }
+.code-wrap pre code.lang-lui .lui-tok-num { color: #fbbf24; }
+.code-wrap pre code.lang-lui .lui-tok-dec { color: #34d399; font-weight: 600; }
+.code-wrap pre code.lang-lui .lui-tok-op { color: #f59e0b; font-weight: 700; }
+.code-wrap pre code.lang-lui .lui-tok-cm { color: #94a3b8; font-style: italic; }
+.code-wrap pre code.lang-lui .lui-tok-id { color: #e2e8f0; }
 
 .mermaid-wrap { margin: 18px 0 24px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-strong); background: var(--surface); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06); }
 .doc-math-wrap { margin: 16px 0 22px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border-strong); background: var(--surface); }
@@ -1485,6 +1541,7 @@ function generateDocDiagrams(outDir) {
   generatedCount += generateStudioGranularSnapshots(diagDir);
   generatedCount += generateArchitectureDiagrams(diagDir);
   generatedCount += generateExportDiagrams(diagDir);
+  generatedCount += generateLuiDiagrams(diagDir);
   return generatedCount;
 }
 

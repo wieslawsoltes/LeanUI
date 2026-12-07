@@ -2,6 +2,9 @@
 
 > **One isomorphic LSP 3.17 Language Server powering LeanUI Studio's built-in bidirectional code editor AND every external editor** — VS Code, Cursor, Neovim, Helix, Zed, Emacs, and Sublime Text.
 
+> [!TIP]
+> For the full protocol specification (including `workspace/executeCommand` commands, JSON-RPC payloads for `leanui/verifyFullPipeline`, Emacs/Sublime configs, and programmatic `LeanUILspServer` embedding), see **[Chapter 7 · LSP 3.17 Server & External Editors](./lui/07-lsp-protocol-and-external-editors.md)** and the **[10-Chapter `.lui` Language Handbook](./lui/00-overview-and-quickstart.md)**.
+
 ---
 
 ## 1. Studio Built-In Bidirectional `λ .lui` Editor

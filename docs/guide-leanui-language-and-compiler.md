@@ -2,6 +2,10 @@
 
 > **A first-class textual programming language for LeanUI Node Graphs** — combining **Slint**-style declarative UI, **Lean 4** embedded formal proofs, **MLIR**-style typed SSA wiring, and **Enso**-style 100% lossless bidirectional Graph ⇄ Code ⇄ UI synchronization across all **246 NodeKinds**.
 
+> [!TIP]
+> **Full 10-Chapter `.lui` Language Handbook Available!**
+> Start with **[Ch 0 · Overview & 5-Minute Quickstart](./lui/00-overview-and-quickstart.md)** or jump straight to **[Ch 1 · Lexical & EBNF Grammar](./lui/01-lexical-structure-and-grammar.md)**, **[Ch 2 · Declarations & 246 NodeKinds](./lui/02-declarations-annotations-and-all-246-nodes.md)**, **[Ch 3 · Typed Wires & Expressions](./lui/03-typed-wires-ports-and-expressions.md)**, **[Ch 4 · Lean 4 Proofs & GraphIR](./lui/04-embedded-lean4-proofs-and-compiler-verification.md)**, **[Ch 5 · Diagnostics (`LUI001`–`LUI012`)](./lui/05-diagnostics-and-troubleshooting.md)**, **[Ch 6 · Studio `λ .lui` Editor](./lui/06-studio-bidirectional-editor-and-workflows.md)**, **[Ch 7 · LSP 3.17 & External Editors](./lui/07-lsp-protocol-and-external-editors.md)**, **[Ch 8 · CLI, MCP & TS SDK](./lui/08-cli-mcp-and-programmatic-api.md)**, or **[Ch 9 · 8 Verified Cookbook Recipes](./lui/09-cookbook-real-world-examples.md)**.
+
 ---
 
 ## 1. Overview & Full End-to-End Architecture
@@ -112,7 +116,7 @@ graph BoundedCounter {
 - **`state` / `computed` / `predicate` / `action` / `invariant` / `proof_rule`**: First-class ViewModel & Hoare-triple syntax.
 - **`lean_type` / `lean_def` / `lean_theorem`**: First-class Lean 4 mathematical definitions & theorems.
 - **`view <kind> <Name> { ... }`**: Any declarative UI widget (`container`, `text`, `button`, `input`, `slider`, `progress`, `table`, `chart`, `code_block`, `ribbon_bar`, `canvas_2d`, `webgl_3d`, etc.).
-- **`atomic <kind> <Name> { ... }`**: Any of the **82 Tier-0 Atomic Primitives** (`atom_add`, `atom_mul`, `atom_gate`, `atom_latch`, `atom_pid`, `atom_vec_dot`, etc.).
+- **`atomic <kind> <Name> { ... }`**: Any of the **82 Tier-0 Atomic Primitives** (`math_const`, `math_op`, `dcs_tag_atom`, `dcs_interlock_atom`, `shader_uniform_atom`, `shader_expr_atom`, `matrix_op_atom`, `test_driver_atom`, `ui_atom`, etc.).
 - **`node <kind> <Name> { ... }`**: Universal syntax supporting all **246 registered NodeKinds** (including Testing E2E, Shaders, Matrix/DynSys, DCS/SCADA, Audio/Video DSP, Office/Forms, Database, Vector Design, OS/Hardware, Framework UX).
 - **Optional Coordinates**: Omit `@(x, y)` when hand-writing `.lui` — the compiler automatically computes clean non-overlapping category-column canvas coordinates!
 
