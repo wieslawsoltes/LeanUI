@@ -10,6 +10,8 @@ import {
   DEFAULT_PUBLISH_PROFILES,
   DEFAULT_RUN_DESTINATIONS,
   STATIC_ANALYZER_RULES,
+  DEFAULT_DEBUG_EXCEPTION_SETTINGS,
+  buildSolutionDependencyArchitecture,
   applyQuickRefactorToGraph,
   applySafeRenameSymbol,
   auditGraphCapabilities,
@@ -18,14 +20,19 @@ import {
   buildMemoryOwnershipGraph,
   buildPeekDefinition,
   clonePreset,
+  collectDiagnosticReports,
   collectSolutionTasks,
   computeExecutionCoverage,
   computeQuickRefactorActions,
   computeSolutionCodeMetrics,
+  computeStructuralGraphDiff,
   createDefaultSolution,
+  createGraphStashRecord,
   createReleaseArchive,
   diffProfilerHeapSnapshots,
+  evaluateDataWatchpoints,
   evaluateImmediateCommand,
+  evaluateWatchExpressions,
   extractAssetAndStringCatalogs,
   findAllSymbolReferences,
   generatePackageManifestSnippet,
@@ -35,9 +42,11 @@ import {
   previewSafeRenameSymbol,
   profileSolutionGraph,
   replaceInWorkspace,
+  revertNodeChange,
   runSolutionBuildPipeline,
   runSolutionTestNavigator,
   runStaticAnalyzer,
+  searchQuickOpen,
   searchWorkspace,
   syncStringCatalogToGraph
 } from '../dist/index.js';
@@ -226,4 +235,75 @@ test('Round 2: Static Analyzer Ruleset (ANA001-008), Execution Coverage, Capabil
   const memGraph = buildMemoryOwnershipGraph(g);
   assert.ok(memGraph.ownershipChains.length >= 1);
   assert.equal(memGraph.totalEdges, g.edges.length);
+});
+
+test('Round 3: Quick Open Omnibox, Watch Expressions & Data Watchpoints, Architecture .dgml, Crash/Counterexample Triage & Structural Git Changes/Stash', () => {
+  const sln = createDefaultSolution();
+  const g = clonePreset('counter');
+
+  // 1. Unified Quick Open Omnibox (prefix filters + fuzzy scoring)
+  const symMatches = searchQuickOpen(sln, '@count');
+  assert.ok(symMatches.length >= 1);
+  assert.equal(symMatches[0].category, 'symbol');
+
+  const modMatches = searchQuickOpen(sln, 'm:Counter');
+  assert.ok(modMatches.some((m) => m.category === 'module'));
+
+  const snipMatches = searchQuickOpen(sln, 'n:sdiv');
+  assert.ok(snipMatches.some((m) => m.snippetId === 'snip_safe_div_theorem'));
+
+  const tutMatches = searchQuickOpen(sln, '?peek', {
+    tutorials: [{ id: 'ide_jumpbar_and_peek_definition', title: 'Jump Bar & Peek Definition', shortTitle: 'Peek', tagline: 'Peek Alt+F12', category: 'workspace' }]
+  });
+  assert.equal(tutMatches.length, 1);
+  assert.equal(tutMatches[0].category, 'tutorial');
+
+  // 2. Watch Expressions, Data Watchpoints & Exception Settings
+  assert.equal(DEFAULT_DEBUG_EXCEPTION_SETTINGS.breakOnInvariantViolation, true);
+  const w1 = evaluateWatchExpressions(g, { count: 3, maxLimit: 10 }, [
+    { id: 'w1', expr: 'maxLimit - count' },
+    { id: 'w2', expr: 'count >= maxLimit' }
+  ]);
+  assert.equal(w1[0].lastValue, '7');
+  assert.equal(w1[1].lastValue, 'false');
+
+  const w2 = evaluateWatchExpressions(g, { count: 10, maxLimit: 10 }, w1);
+  assert.equal(w2[0].lastValue, '0');
+  assert.equal(w2[0].changed, true);
+  assert.equal(w2[1].lastValue, 'true');
+
+  const wpRes = evaluateDataWatchpoints(
+    g,
+    { count: 3, maxLimit: 10 },
+    { count: 9, maxLimit: 10 },
+    [{ id: 'wp1', stateName: 'count', condition: 'count > 5', mode: 'break', enabled: true, hitCount: 0 }]
+  );
+  assert.equal(wpRes.triggered.length, 1);
+  assert.equal(wpRes.watchpoints[0].hitCount, 1);
+
+  // 3. Solution Architecture Dependency Graph (.dgml + Mermaid + Layer Validation)
+  const arch = buildSolutionDependencyArchitecture(sln);
+  assert.ok(arch.modules.length >= 2);
+  assert.ok(arch.dgmlXml.includes('<DirectedGraph'));
+  assert.ok(arch.mermaidDiagram.includes('flowchart LR'));
+  assert.ok(arch.avgInstability >= 0 && arch.avgInstability <= 1);
+
+  // 4. Diagnostic Crash / Counterexample Triage (inject violating state)
+  const diags = collectDiagnosticReports(sln, g, { count: 99, maxLimit: 10 });
+  assert.ok(diags.some((d) => d.severity === 'invariant_violation' && d.nodeName === 'withinBounds'));
+
+  // 5. Structural Graph Diff, Single-Node Revert & Stash Record
+  const modified = instantiateIdeSnippet(g, BUILTIN_IDE_SNIPPETS[0], 300, 120).graph;
+  const diff = computeStructuralGraphDiff(g, modified);
+  assert.equal(diff.addedCount, BUILTIN_IDE_SNIPPETS[0].nodesToAdd.length);
+  assert.ok(diff.wireDeltaCount >= 2);
+  assert.ok(diff.suggestedCommitMessage.includes('feat('));
+
+  const addedId = diff.entries.find((e) => e.kind === 'added')?.targetId;
+  assert.ok(addedId);
+  const reverted = revertNodeChange(g, modified, addedId);
+  assert.equal(reverted.nodes.length, modified.nodes.length - 1);
+
+  const stash = createGraphStashRecord({ name: 'Before Counter Refactor', moduleId: 'mod_counter', moduleName: 'BoundedCounter', graph: modified });
+  assert.equal(stash.nodeCount, modified.nodes.length);
 });

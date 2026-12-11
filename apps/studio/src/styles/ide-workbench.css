@@ -675,3 +675,156 @@
   border: 1px solid var(--border);
   background: var(--bg-panel);
 }
+
+/* =========================================================================
+ * Round 3: Quick Open Omnibox (⇧⌘O / Ctrl+T), Architecture SVG & Git Diff
+ * ========================================================================= */
+
+.idew-quickopen-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(12, 12, 16, 0.42);
+  backdrop-filter: blur(2px);
+  z-index: 10020;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 76px;
+}
+
+.idew-quickopen-modal {
+  width: 620px;
+  max-width: calc(100vw - 24px);
+  max-height: 520px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 11px;
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.34);
+  overflow: hidden;
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.idew-quickopen-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--ui-surface-chrome, var(--bg-header));
+}
+
+.idew-quickopen-input {
+  flex: 1 1 auto;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.idew-quickopen-filters {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface, var(--bg-card));
+  flex-wrap: wrap;
+}
+
+.idew-quickopen-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.idew-quickopen-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.idew-quickopen-row:hover,
+.idew-quickopen-row.is-active {
+  background: var(--bg-hover, color-mix(in oklab, var(--text-primary) 7%, transparent));
+  border-color: var(--border-strong, var(--border));
+}
+
+.idew-quickopen-row.is-active {
+  border-color: var(--signal-focus, #2563eb);
+  background: color-mix(in oklab, var(--signal-focus, #2563eb) 9%, var(--bg-panel));
+}
+
+.idew-quickopen-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--ui-surface-chrome, var(--bg-header));
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.idew-arch-svg-wrap {
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  padding: 6px;
+  overflow-x: auto;
+}
+
+.idew-arch-svg-wrap svg {
+  display: block;
+}
+
+.idew-diff-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.idew-diff-tag.is-add {
+  background: color-mix(in oklab, var(--signal-success, #15803d) 15%, transparent);
+  color: var(--signal-success, #15803d);
+}
+
+.idew-diff-tag.is-mod {
+  background: color-mix(in oklab, var(--signal-warning, #b45309) 15%, transparent);
+  color: var(--signal-warning, #b45309);
+}
+
+.idew-diff-tag.is-rem {
+  background: color-mix(in oklab, var(--signal-danger, #b91c1c) 15%, transparent);
+  color: var(--signal-danger, #b91c1c);
+}
+
+.idew-diff-tag.is-wire {
+  background: color-mix(in oklab, var(--signal-focus, #2563eb) 14%, transparent);
+  color: var(--signal-focus, #2563eb);
+}

@@ -13,6 +13,7 @@ import {
   BUILTIN_IDE_SNIPPETS,
   BUILTIN_PACKAGE_CATALOG,
   DEFAULT_BUILD_SCHEMES,
+  DEFAULT_DEBUG_EXCEPTION_SETTINGS,
   DEFAULT_ENABLED_CAPABILITIES,
   DEFAULT_INSTALLED_PACKAGES,
   DEFAULT_PREVIEW_ENV_OVERRIDES,
@@ -24,14 +25,21 @@ import {
   buildCallHierarchy,
   buildMemoryOwnershipGraph,
   buildPeekDefinition,
+  buildSolutionDependencyArchitecture,
+  cloneGraph,
+  collectDiagnosticReports,
   collectSolutionTasks,
   computeExecutionCoverage,
   computeQuickRefactorActions,
   computeSolutionCodeMetrics,
+  computeStructuralGraphDiff,
+  createGraphStashRecord,
   createReleaseArchive,
   diffProfilerHeapSnapshots,
   escapeHtml,
+  evaluateDataWatchpoints,
   extractAssetAndStringCatalogs,
+  featureTutorialRegistry,
   findAllSymbolReferences,
   generatePackageManifestSnippet,
   generateProjectDocC,
@@ -42,9 +50,11 @@ import {
   previewSafeRenameSymbol,
   profileSolutionGraph,
   replaceInWorkspace,
+  revertNodeChange,
   runSolutionBuildPipeline,
   runSolutionTestNavigator,
   runStaticAnalyzer,
+  searchQuickOpen,
   searchWorkspace,
   syncStringCatalogToGraph,
   uid,
@@ -53,6 +63,9 @@ import {
   type AppCapabilityId,
   type BuildPipelineReport,
   type BuildScheme,
+  type DataWatchpointItem,
+  type DebugExceptionSettings,
+  type GraphStashRecord,
   type IdeBookmark,
   type IdeCodeSnippet,
   type IdeWorkbenchSnapshot,
@@ -61,9 +74,13 @@ import {
   type PreviewEnvironmentOverrides,
   type ProfilerSnapshot,
   type PublishProfileId,
+  type QuickOpenCategory,
   type ReleaseArchiveRecord,
   type RunDestinationId,
-  type TestNavigatorReport
+  type RuntimeStateMap,
+  type SpecGraph,
+  type TestNavigatorReport,
+  type WatchExpressionItem
 } from '@leanui/core';
 import {
   getPrimarySelectedNodeId,
@@ -79,8 +96,8 @@ import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 
 const STORAGE_KEY = 'leanui_ide_workbench_v1';
 
-export type NavigateSubTab = 'search' | 'symbols' | 'snippets' | 'tests' | 'bookmarks';
-export type ProfilerSubTab = 'instruments' | 'schemes' | 'analyzer' | 'organizer' | 'packages' | 'metrics';
+export type NavigateSubTab = 'search' | 'symbols' | 'snippets' | 'tests' | 'changes' | 'bookmarks';
+export type ProfilerSubTab = 'instruments' | 'schemes' | 'analyzer' | 'architecture' | 'organizer' | 'packages' | 'metrics';
 
 class IdeWorkbenchController {
   private state: StudioState | null = null;
@@ -88,6 +105,7 @@ class IdeWorkbenchController {
   private focusPanelFn: ((panel: 'navigate' | 'profiler' | 'debug' | 'preview' | 'mcp') => void) | null = null;
   private applyGraphFn: ((graph: ReturnType<typeof toRuntimeGraph>, pushHistory?: boolean) => void) | null = null;
   private openAgentWithPromptFn: ((prompt: string) => void) | null = null;
+  private launchTutorialFn: ((tutorialId: string) => void) | null = null;
 
   // Persisted workbench state
   private activeSchemeId = DEFAULT_BUILD_SCHEMES[0].id;
@@ -100,6 +118,10 @@ class IdeWorkbenchController {
   private analyzerRuleOverrides: Partial<Record<AnalyzerRuleId, AnalyzerSeverity>> = {};
   private archives: ReleaseArchiveRecord[] = [];
   private customSnippets: IdeCodeSnippet[] = [];
+  private watchExpressions: WatchExpressionItem[] = [];
+  private dataWatchpoints: DataWatchpointItem[] = [];
+  private exceptionSettings: DebugExceptionSettings = { ...DEFAULT_DEBUG_EXCEPTION_SETTINGS };
+  private graphStashes: GraphStashRecord[] = [];
 
   // Ephemeral UI state
   private navTab: NavigateSubTab = 'search';
@@ -131,28 +153,42 @@ class IdeWorkbenchController {
   private lastTestReport: TestNavigatorReport | null = null;
   private showFailedTestsOnly = false;
 
+  // Round 3 ephemeral UI state (Quick Open Omnibox & Baseline Structural Diff)
+  private quickOpenQuery = '';
+  private quickOpenCategory: QuickOpenCategory = 'all';
+  private quickOpenActiveIdx = 0;
+  private baselineGraphs = new Map<string, SpecGraph>();
+  private stashNameDraft = '';
+
   public init(opts: {
     state: StudioState;
     callbacks: StudioCallbacks;
     focusPanel: (panel: 'navigate' | 'profiler' | 'debug' | 'preview' | 'mcp') => void;
     applyGraph: (graph: ReturnType<typeof toRuntimeGraph>, pushHistory?: boolean) => void;
     openAgentWithPrompt?: (prompt: string) => void;
+    launchTutorial?: (tutorialId: string) => void;
   }): void {
     this.state = opts.state;
     this.callbacks = opts.callbacks;
     this.focusPanelFn = opts.focusPanel;
     this.applyGraphFn = opts.applyGraph;
     this.openAgentWithPromptFn = opts.openAgentWithPrompt ?? null;
+    this.launchTutorialFn = opts.launchTutorial ?? null;
 
     this.loadLocalState();
     this.wireTopbarSchemePill();
     this.wirePreviewEnvButton();
     if (this.state.solution.activeModuleId) {
       this.recordNavVisit(this.state.solution.activeModuleId, undefined, this.state.appTitle || 'ActiveModule');
+      this.ensureBaselineForActiveModule();
     }
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && document.getElementById('idewPeekCard')) {
-        this.closePeekDefinition();
+      if (e.key === 'Escape') {
+        if (document.getElementById('idewQuickOpenBackdrop')) {
+          this.closeQuickOpen();
+        } else if (document.getElementById('idewPeekCard')) {
+          this.closePeekDefinition();
+        }
       }
     });
     this.renderAll();
@@ -193,7 +229,11 @@ class IdeWorkbenchController {
       enabledCapabilities: [...this.enabledCapabilities],
       analyzerRuleOverrides: { ...this.analyzerRuleOverrides },
       archives: [...this.archives.slice(0, 20)],
-      customSnippets: [...this.customSnippets]
+      customSnippets: [...this.customSnippets],
+      watchExpressions: [...this.watchExpressions],
+      dataWatchpoints: [...this.dataWatchpoints],
+      exceptionSettings: { ...this.exceptionSettings },
+      graphStashes: [...this.graphStashes.slice(0, 12)]
     };
   }
 
@@ -218,6 +258,12 @@ class IdeWorkbenchController {
       }
     }
     if (Array.isArray(snap.customSnippets)) this.customSnippets = snap.customSnippets;
+    if (Array.isArray(snap.watchExpressions)) this.watchExpressions = snap.watchExpressions;
+    if (Array.isArray(snap.dataWatchpoints)) this.dataWatchpoints = snap.dataWatchpoints;
+    if (snap.exceptionSettings && typeof snap.exceptionSettings === 'object') {
+      this.exceptionSettings = { ...DEFAULT_DEBUG_EXCEPTION_SETTINGS, ...snap.exceptionSettings };
+    }
+    if (Array.isArray(snap.graphStashes)) this.graphStashes = snap.graphStashes;
     this.syncTopbarSchemePill();
     this.applyPreviewEnvironmentOverrides();
     this.renderAll();
@@ -620,6 +666,262 @@ class IdeWorkbenchController {
     });
   }
 
+  /* =========================================================================
+   * ROUND 3: QUICK OPEN (⇧⌘O / Ctrl+T), WATCHPOINTS, EXCEPTIONS & BASELINE
+   * ========================================================================= */
+
+  public openArchitecture(): void {
+    this.profTab = 'architecture';
+    this.focusPanelFn?.('profiler');
+    this.renderProfilerPanel();
+  }
+
+  public openGitChanges(): void {
+    this.ensureBaselineForActiveModule();
+    this.navTab = 'changes';
+    this.focusPanelFn?.('navigate');
+    this.renderNavigatePanel();
+  }
+
+  public ensureBaselineForActiveModule(): void {
+    if (!this.state || this.state.nodes.length === 0) return;
+    const modId = this.state.solution.activeModuleId || 'active';
+    if (!this.baselineGraphs.has(modId)) {
+      this.baselineGraphs.set(modId, cloneGraph(toRuntimeGraph(this.state)));
+    }
+  }
+
+  public resetBaselineForActiveModule(): void {
+    if (!this.state) return;
+    const modId = this.state.solution.activeModuleId || 'active';
+    this.baselineGraphs.set(modId, cloneGraph(toRuntimeGraph(this.state)));
+    showToast('✓ Marked current graph as clean baseline');
+    this.renderNavigatePanel();
+  }
+
+  public getDataWatchpoints(): DataWatchpointItem[] {
+    return this.dataWatchpoints;
+  }
+
+  public addDataWatchpoint(stateName: string, condition = '', mode: 'break' | 'log' = 'break'): void {
+    const clean = stateName.trim();
+    if (!clean) return;
+    this.dataWatchpoints.unshift({
+      id: uid('wp'),
+      stateName: clean,
+      condition: condition.trim() || undefined,
+      mode,
+      enabled: true,
+      hitCount: 0
+    });
+    this.persist();
+    this.callbacks?.renderDebugger();
+    showToast(`👁 Added Data Watchpoint on '${clean}' (${mode})`);
+  }
+
+  public toggleDataWatchpoint(id: string): void {
+    const wp = this.dataWatchpoints.find((w) => w.id === id);
+    if (!wp) return;
+    wp.enabled = !wp.enabled;
+    this.persist();
+    this.callbacks?.renderDebugger();
+  }
+
+  public removeDataWatchpoint(id: string): void {
+    this.dataWatchpoints = this.dataWatchpoints.filter((w) => w.id !== id);
+    this.persist();
+    this.callbacks?.renderDebugger();
+  }
+
+  public getExceptionSettings(): DebugExceptionSettings {
+    return { ...this.exceptionSettings };
+  }
+
+  public setExceptionSetting<K extends keyof DebugExceptionSettings>(key: K, val: boolean): void {
+    this.exceptionSettings[key] = val;
+    if (key === 'breakOnInvariantViolation' && this.state) {
+      this.state.debug.breakOnViolation = val;
+    }
+    this.persist();
+    this.callbacks?.renderDebugger();
+  }
+
+  public checkWatchpointsOnTransition(prevState: RuntimeStateMap, nextState: RuntimeStateMap): DataWatchpointItem[] {
+    if (!this.state || this.dataWatchpoints.length === 0) return [];
+    const res = evaluateDataWatchpoints(toRuntimeGraph(this.state), prevState, nextState, this.dataWatchpoints);
+    this.dataWatchpoints = res.watchpoints;
+    if (res.triggered.length > 0) {
+      const names = res.triggered.map((w) => `${w.stateName}=${w.lastValue}`).join(', ');
+      showToast(`⚡ Data Watchpoint hit: ${names}`);
+      if (res.triggered.some((w) => w.mode === 'break')) {
+        this.state.debug.paused = true;
+      }
+      this.persist();
+    }
+    return res.triggered;
+  }
+
+  public closeQuickOpen(): void {
+    document.getElementById('idewQuickOpenBackdrop')?.remove();
+  }
+
+  public openQuickOpen(initialQuery = ''): void {
+    if (!this.state) return;
+    syncActiveSubProgramBack(this.state);
+    syncActiveModuleToSolution(this.state);
+    this.quickOpenQuery = initialQuery;
+    this.quickOpenCategory = 'all';
+    this.quickOpenActiveIdx = 0;
+
+    this.closeQuickOpen();
+    const backdrop = document.createElement('div');
+    backdrop.id = 'idewQuickOpenBackdrop';
+    backdrop.className = 'idew-quickopen-backdrop';
+    backdrop.innerHTML = `
+      <div class="idew-quickopen-modal" role="dialog" aria-modal="true" aria-label="Quick Open — Go To All (⇧⌘O / Ctrl+T)">
+        <div class="idew-quickopen-head">
+          <span style="font-size:13px;opacity:0.75">⌘</span>
+          <input id="idewQuickOpenInput" class="idew-quickopen-input" type="search" value="${escapeHtml(this.quickOpenQuery)}" placeholder="Open Quickly / Go To All… (@ symbols, m: modules, n: snippets, ? tutorials)" autocomplete="off" />
+          <button type="button" class="idew-btn" id="idewQuickOpenCloseBtn">Esc</button>
+        </div>
+        <div class="idew-quickopen-filters" id="idewQuickOpenFilters"></div>
+        <div class="idew-quickopen-list" id="idewQuickOpenList"></div>
+        <div class="idew-quickopen-foot">
+          <span>↑/↓ Navigate · Enter Open · Alt+Enter Peek Symbol · Esc Close</span>
+          <span id="idewQuickOpenCount"></span>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    backdrop.addEventListener('click', (ev) => {
+      if (ev.target === backdrop) this.closeQuickOpen();
+    });
+    backdrop.querySelector('#idewQuickOpenCloseBtn')?.addEventListener('click', () => this.closeQuickOpen());
+
+    const input = backdrop.querySelector<HTMLInputElement>('#idewQuickOpenInput')!;
+    const executeMatch = (idx: number, peekOnly = false) => {
+      const matches = this.getQuickOpenMatches();
+      const item = matches[idx];
+      if (!item) return;
+      this.closeQuickOpen();
+      if (item.category === 'symbol' && item.nodeId) {
+        if (peekOnly) {
+          if (item.moduleId && this.state && this.state.solution.activeModuleId !== item.moduleId) {
+            this.callbacks?.openModuleTab(item.moduleId);
+          }
+          requestAnimationFrame(() => this.openPeekDefinition(item.nodeId));
+        } else {
+          this.jumpToModuleAndNode(item.moduleId || '', item.nodeId, true);
+        }
+      } else if (item.category === 'module' && item.moduleId) {
+        this.jumpToModuleAndNode(item.moduleId, undefined, true);
+      } else if (item.category === 'snippet' && item.snippetId) {
+        this.insertSnippetById(item.snippetId);
+      } else if (item.category === 'tutorial' && item.tutorialId) {
+        this.launchTutorialFn?.(item.tutorialId);
+      }
+    };
+
+    input.addEventListener('input', () => {
+      this.quickOpenQuery = input.value;
+      this.quickOpenActiveIdx = 0;
+      this.renderQuickOpenBody(executeMatch);
+    });
+    input.addEventListener('keydown', (ev) => {
+      const matches = this.getQuickOpenMatches();
+      if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        this.quickOpenActiveIdx = matches.length ? (this.quickOpenActiveIdx + 1) % matches.length : 0;
+        this.renderQuickOpenBody(executeMatch);
+      } else if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        this.quickOpenActiveIdx = matches.length ? (this.quickOpenActiveIdx - 1 + matches.length) % matches.length : 0;
+        this.renderQuickOpenBody(executeMatch);
+      } else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        executeMatch(this.quickOpenActiveIdx, ev.altKey);
+      }
+    });
+
+    this.renderQuickOpenBody(executeMatch);
+    requestAnimationFrame(() => {
+      input.focus();
+      input.select();
+    });
+  }
+
+  private getQuickOpenMatches() {
+    if (!this.state) return [];
+    const tuts = featureTutorialRegistry.list().map((t) => ({
+      id: t.id,
+      title: t.title,
+      shortTitle: t.shortTitle,
+      tagline: t.tagline,
+      category: t.category
+    }));
+    return searchQuickOpen(this.state.solution, this.quickOpenQuery, {
+      category: this.quickOpenCategory,
+      tutorials: tuts,
+      limit: 40
+    });
+  }
+
+  private renderQuickOpenBody(executeMatch: (idx: number, peekOnly?: boolean) => void): void {
+    const filtersEl = document.getElementById('idewQuickOpenFilters');
+    const listEl = document.getElementById('idewQuickOpenList');
+    const countEl = document.getElementById('idewQuickOpenCount');
+    if (!filtersEl || !listEl) return;
+
+    const cats: Array<[QuickOpenCategory, string]> = [
+      ['all', 'All'],
+      ['symbol', '@ Symbols'],
+      ['module', 'm: Modules'],
+      ['snippet', 'n: Snippets'],
+      ['tutorial', '? Tutorials']
+    ];
+    filtersEl.innerHTML = cats
+      .map(
+        ([k, lbl]) =>
+          `<button type="button" class="idew-btn${this.quickOpenCategory === k ? ' active' : ''}" data-qo-cat="${k}">${lbl}</button>`
+      )
+      .join('');
+    filtersEl.querySelectorAll<HTMLButtonElement>('[data-qo-cat]').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.quickOpenCategory = (b.dataset.qoCat as QuickOpenCategory) || 'all';
+        this.quickOpenActiveIdx = 0;
+        this.renderQuickOpenBody(executeMatch);
+        document.getElementById('idewQuickOpenInput')?.focus();
+      });
+    });
+
+    const matches = this.getQuickOpenMatches();
+    if (countEl) countEl.textContent = `${matches.length} result(s)`;
+
+    if (matches.length === 0) {
+      listEl.innerHTML = `<div style="padding:18px;text-align:center;font-size:12px;color:var(--text-muted)">No matching symbols, modules, snippets, or tutorials.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = matches
+      .map(
+        (m, idx) => `<button type="button" class="idew-quickopen-row${idx === this.quickOpenActiveIdx ? ' is-active' : ''}" data-qo-idx="${idx}">
+          <div class="idew-item-main">
+            <span class="idew-item-title">${escapeHtml(m.title)}</span>
+            <span class="idew-item-sub">${escapeHtml(m.subtitle)} · ${escapeHtml(m.detail.slice(0, 58))}</span>
+          </div>
+          <span class="idew-pill ${m.category === 'symbol' ? 'is-focus' : m.category === 'snippet' ? 'is-ok' : ''}">${escapeHtml(m.badge)}</span>
+        </button>`
+      )
+      .join('');
+
+    listEl.querySelectorAll<HTMLButtonElement>('[data-qo-idx]').forEach((row) => {
+      row.addEventListener('click', (ev) => {
+        executeMatch(Number(row.dataset.qoIdx || 0), (ev as MouseEvent).altKey);
+      });
+    });
+  }
+
   public renderJumpBar(): void {
     const bar = document.getElementById('ideJumpBar');
     if (!bar || !this.state) return;
@@ -648,6 +950,7 @@ class IdeWorkbenchController {
         selNode ? `${escapeHtml(selNode.name)} (${escapeHtml(selNode.kind)})` : `All Symbols (${this.state.nodes.length})`
       } ▾</button>
       <span class="idew-jump-spacer"></span>
+      <button type="button" class="idew-jump-action" id="idewJumpQuickOpenBtn" title="Xcode Open Quickly / Visual Studio Go To All (⇧⌘O / Ctrl+T)">⌘O Quick</button>
       <button type="button" class="idew-jump-action" id="idewJumpPeekBtn" title="Visual Studio Peek Definition (Alt+F12)">👁 Peek</button>
       <button type="button" class="idew-jump-action${this.coverageOverlayEnabled ? ' active' : ''}" id="idewJumpCovBtn" title="Toggle Live Execution Coverage Overlay on Canvas">🎨 Cov</button>
     `;
@@ -691,6 +994,7 @@ class IdeWorkbenchController {
         'ide-jump-symbols'
       );
     });
+    bar.querySelector('#idewJumpQuickOpenBtn')?.addEventListener('click', () => this.openQuickOpen());
     bar.querySelector<HTMLElement>('#idewJumpPeekBtn')?.addEventListener('click', (ev) =>
       this.openPeekDefinition(undefined, ev.currentTarget as HTMLElement)
     );
@@ -698,6 +1002,7 @@ class IdeWorkbenchController {
   }
 
   public renderAll(): void {
+    this.ensureBaselineForActiveModule();
     this.syncTopbarSchemePill();
     this.renderJumpBar();
     this.renderNavigatePanel();
@@ -983,6 +1288,7 @@ class IdeWorkbenchController {
           <button type="button" class="idew-tab${this.navTab === 'symbols' ? ' active' : ''}" data-nav-tab="symbols">⑂ Symbols</button>
           <button type="button" class="idew-tab${this.navTab === 'snippets' ? ' active' : ''}" data-nav-tab="snippets">🧩 Snippets</button>
           <button type="button" class="idew-tab${this.navTab === 'tests' ? ' active' : ''}" data-nav-tab="tests">✓ Tests</button>
+          <button type="button" class="idew-tab${this.navTab === 'changes' ? ' active' : ''}" data-nav-tab="changes">🔀 Changes</button>
           <button type="button" class="idew-tab${this.navTab === 'bookmarks' ? ' active' : ''}" data-nav-tab="bookmarks">⚑ Marks (${this.bookmarks.length + tasks.length})</button>
         </div>
         <div class="idew-body" id="idewNavBody"></div>
@@ -1359,6 +1665,126 @@ class IdeWorkbenchController {
         this.showFailedTestsOnly = !this.showFailedTestsOnly;
         this.renderNavigatePanel();
       });
+    } else if (this.navTab === 'changes') {
+      // Xcode Code Review / Visual Studio Git Changes (Structural Diff & Stash Shelf)
+      this.ensureBaselineForActiveModule();
+      const modId = this.state.solution.activeModuleId || 'active';
+      const currGraph = toRuntimeGraph(this.state);
+      const baseGraph = this.baselineGraphs.get(modId) ?? currGraph;
+      const diff = computeStructuralGraphDiff(baseGraph, currGraph);
+
+      body.innerHTML = `
+        <div class="idew-kpi-grid">
+          <div class="idew-kpi"><span class="idew-kpi-val" style="color:var(--signal-success)">+${diff.addedCount}</span><span class="idew-kpi-lbl">Added Nodes</span></div>
+          <div class="idew-kpi"><span class="idew-kpi-val" style="color:var(--signal-warning)">~${diff.modifiedCount}</span><span class="idew-kpi-lbl">Modified</span></div>
+          <div class="idew-kpi"><span class="idew-kpi-val" style="color:var(--signal-danger)">-${diff.removedCount}</span><span class="idew-kpi-lbl">Removed</span></div>
+          <div class="idew-kpi"><span class="idew-kpi-val" style="color:var(--signal-focus)">${diff.wireDeltaCount}</span><span class="idew-kpi-lbl">Wire Deltas</span></div>
+        </div>
+
+        <div class="idew-section-hdr"><span>AI-Ready Commit Summary</span><button type="button" class="idew-btn" id="idewResetBaseBtn" title="Mark current graph as clean committed baseline">✓ Accept Baseline</button></div>
+        <div class="idew-row">
+          <input id="idewCommitMsgInp" class="idew-input" readonly value="${escapeHtml(diff.suggestedCommitMessage)}" />
+          <button type="button" class="idew-btn" id="idewCopyCommitBtn" title="Copy commit message">Copy</button>
+        </div>
+
+        <div class="idew-section-hdr"><span>Working Tree Structural Changes (${diff.entries.length})</span><span>Per-Node Revert</span></div>
+        <div class="idew-list">
+          ${
+            diff.entries.length === 0
+              ? `<div style="font-size:11px;color:var(--signal-success);padding:4px 2px">✓ Working tree is clean (0 structural changes vs baseline). Edit or insert a snippet to review changes live!</div>`
+              : diff.entries
+                  .slice(0, 30)
+                  .map((c) => {
+                    const tagCls = c.kind === 'added' ? 'is-add' : c.kind === 'modified' ? 'is-mod' : c.kind === 'removed' ? 'is-rem' : 'is-wire';
+                    const tagSym = c.kind === 'added' ? '+' : c.kind === 'modified' ? '~' : c.kind === 'removed' ? '-' : '⚡';
+                    const canRevert = c.kind === 'added' || c.kind === 'modified' || c.kind === 'removed';
+                    return `<div class="idew-item" data-jump-mod="${escapeHtml(modId)}" data-jump-node="${escapeHtml(c.targetId)}">
+                      <span class="idew-diff-tag ${tagCls}">${tagSym}</span>
+                      <div class="idew-item-main">
+                        <span class="idew-item-title">${escapeHtml(c.targetName)}</span>
+                        <span class="idew-item-sub">${escapeHtml(c.detail)}</span>
+                      </div>
+                      ${canRevert ? `<button type="button" class="idew-btn" data-revert-node="${escapeHtml(c.targetId)}" title="Revert this node back to baseline">↺</button>` : ''}
+                    </div>`;
+                  })
+                  .join('')
+          }
+        </div>
+
+        <div class="idew-section-hdr"><span>Stash / Shelf Manager (${this.graphStashes.length})</span><span>Persisted</span></div>
+        <div class="idew-row">
+          <input id="idewStashNameInp" class="idew-input" value="${escapeHtml(this.stashNameDraft)}" placeholder="Stash name (e.g. WIP Refactor)…" />
+          <button type="button" class="idew-btn is-primary" id="idewCreateStashBtn">📦 Stash</button>
+        </div>
+        <div class="idew-list">
+          ${
+            this.graphStashes.length === 0
+              ? `<div style="font-size:11px;color:var(--text-muted)">No stashed graph snapshots yet.</div>`
+              : this.graphStashes
+                  .map(
+                    (st) => `<div class="idew-item" style="cursor:default">
+                      <div class="idew-item-main">
+                        <span class="idew-item-title">📦 ${escapeHtml(st.name)}</span>
+                        <span class="idew-item-sub">${escapeHtml(st.moduleName)} · ${st.nodeCount}n / ${st.edgeCount}w</span>
+                      </div>
+                      <button type="button" class="idew-btn is-focus" data-pop-stash="${escapeHtml(st.id)}" title="Restore this stashed graph">Pop</button>
+                      <button type="button" class="idew-btn" data-del-stash="${escapeHtml(st.id)}" title="Drop stash">✕</button>
+                    </div>`
+                  )
+                  .join('')
+          }
+        </div>
+      `;
+
+      body.querySelector('#idewResetBaseBtn')?.addEventListener('click', () => this.resetBaselineForActiveModule());
+      body.querySelector('#idewCopyCommitBtn')?.addEventListener('click', () => {
+        void navigator.clipboard?.writeText(diff.suggestedCommitMessage);
+        showToast('📋 Copied Conventional Commit summary');
+      });
+      body.querySelectorAll<HTMLButtonElement>('[data-revert-node]').forEach((b) => {
+        b.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const targetId = b.dataset.revertNode || '';
+          const reverted = revertNodeChange(baseGraph, currGraph, targetId);
+          this.applyGraphFn?.(reverted, true);
+          showToast('↺ Reverted node change back to baseline');
+          this.renderAll();
+        });
+      });
+      body.querySelector<HTMLInputElement>('#idewStashNameInp')?.addEventListener('input', (ev) => {
+        this.stashNameDraft = (ev.target as HTMLInputElement).value;
+      });
+      body.querySelector('#idewCreateStashBtn')?.addEventListener('click', () => {
+        const rec = createGraphStashRecord({
+          name: this.stashNameDraft || `WIP ${this.state?.appTitle || 'Module'}`,
+          moduleId: modId,
+          moduleName: this.state?.appTitle || 'ActiveModule',
+          graph: currGraph
+        });
+        this.graphStashes.unshift(rec);
+        this.stashNameDraft = '';
+        this.persist();
+        showToast(`📦 Stashed '${rec.name}' (${rec.nodeCount} nodes)`);
+        this.renderNavigatePanel();
+      });
+      body.querySelectorAll<HTMLButtonElement>('[data-pop-stash]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const st = this.graphStashes.find((x) => x.id === b.dataset.popStash);
+          if (!st) return;
+          this.applyGraphFn?.(cloneGraph(st.graph), true);
+          this.graphStashes = this.graphStashes.filter((x) => x.id !== st.id);
+          this.persist();
+          showToast(`✓ Restored stash '${st.name}'`);
+          this.renderAll();
+        });
+      });
+      body.querySelectorAll<HTMLButtonElement>('[data-del-stash]').forEach((b) => {
+        b.addEventListener('click', () => {
+          this.graphStashes = this.graphStashes.filter((x) => x.id !== b.dataset.delStash);
+          this.persist();
+          this.renderNavigatePanel();
+        });
+      });
     } else {
       // Bookmarks & Task List
       body.innerHTML = `
@@ -1444,6 +1870,7 @@ class IdeWorkbenchController {
           <button type="button" class="idew-tab${this.profTab === 'instruments' ? ' active' : ''}" data-prof-tab="instruments">📊 Instruments</button>
           <button type="button" class="idew-tab${this.profTab === 'schemes' ? ' active' : ''}" data-prof-tab="schemes">⚙ Schemes</button>
           <button type="button" class="idew-tab${this.profTab === 'analyzer' ? ' active' : ''}" data-prof-tab="analyzer">🔬 Analyzer</button>
+          <button type="button" class="idew-tab${this.profTab === 'architecture' ? ' active' : ''}" data-prof-tab="architecture">🏛 Architecture</button>
           <button type="button" class="idew-tab${this.profTab === 'organizer' ? ' active' : ''}" data-prof-tab="organizer">📦 Organizer</button>
           <button type="button" class="idew-tab${this.profTab === 'packages' ? ' active' : ''}" data-prof-tab="packages">📚 Packages</button>
           <button type="button" class="idew-tab${this.profTab === 'metrics' ? ' active' : ''}" data-prof-tab="metrics">📐 Metrics</button>
@@ -1781,6 +2208,170 @@ class IdeWorkbenchController {
             showToast(`✓ Granted ${capAudit.missingCapabilities.length} required entitlement(s)`);
             this.renderProfilerPanel();
           }
+        });
+      });
+    } else if (this.profTab === 'architecture') {
+      // Visual Studio Solution Architecture (.dgml) + Layer Validation + Xcode Diagnostics / Proof Triage
+      syncActiveSubProgramBack(this.state);
+      syncActiveModuleToSolution(this.state);
+      const arch = buildSolutionDependencyArchitecture(this.state.solution);
+      const diags = collectDiagnosticReports(this.state.solution, graph, this.state.runtimeState);
+
+      // Build crisp deterministic SVG dependency diagram (max 10 modules for legibility)
+      const shownMods = arch.modules.slice(0, 10);
+      const cols = Math.min(4, Math.max(2, Math.ceil(shownMods.length / 2)));
+      const boxW = 156;
+      const boxH = 44;
+      const gapX = 28;
+      const gapY = 34;
+      const posMap = new Map<string, { x: number; y: number }>();
+      shownMods.forEach((m, i) => {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        posMap.set(m.moduleId, { x: 14 + col * (boxW + gapX), y: 14 + row * (boxH + gapY) });
+      });
+      const rows = Math.max(1, Math.ceil(shownMods.length / cols));
+      const svgW = Math.max(460, cols * (boxW + gapX) + 16);
+      const svgH = rows * (boxH + gapY) + 18;
+
+      const svgEdges = arch.edges
+        .filter((e) => posMap.has(e.fromId) && posMap.has(e.toId))
+        .map((e) => {
+          const p1 = posMap.get(e.fromId)!;
+          const p2 = posMap.get(e.toId)!;
+          const x1 = p1.x + boxW / 2;
+          const y1 = p1.y + boxH;
+          const x2 = p2.x + boxW / 2;
+          const y2 = p2.y;
+          const midY = Math.round((y1 + y2) / 2);
+          return `<path d="M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}" fill="none" stroke="var(--text-muted)" stroke-width="1.3" stroke-opacity="0.65" marker-end="url(#idewArchArrow)" />`;
+        })
+        .join('');
+
+      const svgNodes = shownMods
+        .map((m) => {
+          const p = posMap.get(m.moduleId)!;
+          const isAct = m.moduleId === this.state?.solution.activeModuleId;
+          return `<g data-arch-mod="${escapeHtml(m.moduleId)}" style="cursor:pointer">
+            <rect x="${p.x}" y="${p.y}" width="${boxW}" height="${boxH}" rx="7" fill="var(--bg-surface, var(--bg-card))" stroke="${isAct ? 'var(--signal-focus, #2563eb)' : 'var(--border-strong, var(--border))'}" stroke-width="${isAct ? 2 : 1}" />
+            <text x="${p.x + 8}" y="${p.y + 18}" fill="var(--text-primary)" font-size="11" font-weight="700" font-family="system-ui, sans-serif">${escapeHtml(m.moduleName.slice(0, 20))}</text>
+            <text x="${p.x + 8}" y="${p.y + 34}" fill="var(--text-muted)" font-size="9.5" font-family="monospace">${escapeHtml(m.layer)} · Ca:${m.afferentCa} Ce:${m.efferentCe} I:${m.instability}</text>
+          </g>`;
+        })
+        .join('');
+
+      body.innerHTML = `
+        <div class="idew-row">
+          <button type="button" class="idew-btn is-primary" id="idewExportDgmlBtn">⬇ Export .dgml (Visual Studio)</button>
+          <button type="button" class="idew-btn" id="idewExportArchMmdBtn">⬇ Export Mermaid (.mmd)</button>
+        </div>
+
+        <div class="idew-kpi-grid">
+          <div class="idew-kpi"><span class="idew-kpi-val">${arch.modules.length}</span><span class="idew-kpi-lbl">Solution Modules</span></div>
+          <div class="idew-kpi"><span class="idew-kpi-val">${arch.edges.length}</span><span class="idew-kpi-lbl">Dependency Links</span></div>
+          <div class="idew-kpi"><span class="idew-kpi-val">${arch.avgInstability}</span><span class="idew-kpi-lbl">Avg Instability (I)</span></div>
+          <div class="idew-kpi"><span class="idew-kpi-val" style="color:${arch.violations.length === 0 ? 'var(--signal-success)' : 'var(--signal-warning)'}">${arch.violations.length}</span><span class="idew-kpi-lbl">Layer Violations</span></div>
+        </div>
+
+        <div class="idew-section-hdr"><span>Live Solution Architecture &amp; Dependency Graph (.dgml)</span><span>Click node to open module</span></div>
+        <div class="idew-arch-svg-wrap">
+          <svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="Solution Architecture Dependency Graph">
+            <defs>
+              <marker id="idewArchArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--text-muted)" />
+              </marker>
+            </defs>
+            ${svgEdges}
+            ${svgNodes}
+          </svg>
+        </div>
+
+        <div class="idew-section-hdr"><span>Martin Coupling &amp; Layer Validation</span><span>${arch.cycles.length} cycle(s)</span></div>
+        ${
+          arch.violations.length > 0
+            ? `<div class="idew-list">${arch.violations
+                .map(
+                  (v) => `<div class="idew-item" style="cursor:default">
+                    <div class="idew-item-main">
+                      <span class="idew-item-title">${escapeHtml(v.rule)}</span>
+                      <span class="idew-item-sub">${escapeHtml(v.detail)}</span>
+                    </div>
+                    <span class="idew-pill ${v.severity === 'error' ? 'is-err' : 'is-warn'}">${v.severity.toUpperCase()}</span>
+                  </div>`
+                )
+                .join('')}</div>`
+            : `<div style="font-size:11px;color:var(--signal-success)">✓ Clean Architecture: 0 circular dependencies &amp; 0 layer boundary violations.</div>`
+        }
+        <table class="idew-table">
+          <thead><tr><th>Module</th><th>Layer</th><th>Ca</th><th>Ce</th><th>Instability (I)</th></tr></thead>
+          <tbody>
+            ${arch.modules
+              .slice(0, 10)
+              .map(
+                (m) => `<tr style="cursor:pointer" data-arch-mod="${escapeHtml(m.moduleId)}">
+                  <td><strong>${escapeHtml(m.moduleName)}</strong></td>
+                  <td><span class="idew-pill">${escapeHtml(m.layer)}</span></td>
+                  <td>${m.afferentCa}</td>
+                  <td>${m.efferentCe}</td>
+                  <td><span class="idew-pill ${m.instability <= 0.5 ? 'is-ok' : 'is-warn'}">${m.instability}</span></td>
+                </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+
+        <div class="idew-section-hdr"><span>Xcode Diagnostics &amp; Proof Counterexample Triage (${diags.length})</span><span>Symbolicated Frames</span></div>
+        <div class="idew-list">
+          ${
+            diags.length === 0
+              ? `<div style="font-size:11px;color:var(--signal-success)">✓ Zero runtime crashes, invariant violations, or unfinished 'sorry' proofs across the Solution!</div>`
+              : diags
+                  .slice(0, 8)
+                  .map(
+                    (d) => `<div class="idew-snippet-card">
+                      <div class="idew-row" style="justify-content:space-between;flex-wrap:nowrap">
+                        <div class="idew-item-main">
+                          <span class="idew-item-title">⚠ ${escapeHtml(d.title)}</span>
+                          <span class="idew-item-sub">${escapeHtml(d.moduleName)}${d.formula ? ` · ${escapeHtml(d.formula)}` : ''}</span>
+                        </div>
+                        <span class="idew-pill is-err">${escapeHtml(d.severity.replace('_', ' ').toUpperCase())}</span>
+                      </div>
+                      <pre class="idew-code-pre">${escapeHtml(d.frames.join('\n'))}</pre>
+                      <div style="font-size:11px;color:var(--text-secondary)">💡 ${escapeHtml(d.suggestion)}</div>
+                      <div class="idew-row">
+                        <button type="button" class="idew-btn is-focus" data-diag-jump-mod="${escapeHtml(d.moduleId)}" data-diag-jump-node="${escapeHtml(d.nodeId || '')}">↗ Jump to Node</button>
+                        <button type="button" class="idew-btn" data-diag-agent="${escapeHtml(d.title + ' — ' + d.suggestion)}">✨ Ask Agent to Fix</button>
+                      </div>
+                    </div>`
+                  )
+                  .join('')
+          }
+        </div>
+      `;
+
+      body.querySelector('#idewExportDgmlBtn')?.addEventListener('click', () => {
+        downloadFile(`${arch.solutionName.replace(/\s+/g, '-')}-Architecture.dgml`, arch.dgmlXml, 'application/xml');
+        showToast('⬇ Exported Visual Studio .dgml Architecture Graph');
+      });
+      body.querySelector('#idewExportArchMmdBtn')?.addEventListener('click', () => {
+        downloadFile(`${arch.solutionName.replace(/\s+/g, '-')}-Architecture.mmd`, arch.mermaidDiagram, 'text/plain');
+        showToast('⬇ Exported Mermaid Architecture Flowchart');
+      });
+      body.querySelectorAll<HTMLElement | SVGElement>('[data-arch-mod]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const mid = el.getAttribute('data-arch-mod') || '';
+          if (mid) this.jumpToModuleAndNode(mid, undefined, true);
+        });
+      });
+      body.querySelectorAll<HTMLButtonElement>('[data-diag-jump-mod]').forEach((b) => {
+        b.addEventListener('click', () => {
+          this.jumpToModuleAndNode(b.dataset.diagJumpMod || '', b.dataset.diagJumpNode || undefined, true);
+        });
+      });
+      body.querySelectorAll<HTMLButtonElement>('[data-diag-agent]').forEach((b) => {
+        b.addEventListener('click', () => {
+          this.openAgentWithPromptFn?.(`Diagnose and fix this counterexample/diagnostic report: ${b.dataset.diagAgent}`);
+          this.focusPanelFn?.('mcp');
         });
       });
     } else if (this.profTab === 'organizer') {

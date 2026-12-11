@@ -20,6 +20,10 @@ LeanUI Studio unites the highest-productivity engineering workflows from **Apple
 | **Xcode Static Analyzer / VS Roslyn Ruleset + Coverage & Memory Graph** | Configurable **`ANA001–ANA008`** ruleset (`error`/`warning`/`info`/`off`) with 1-click Auto-Fixes, **Live Execution Coverage (`Node %`, `Action %`, `Invariant %`)**, **🎨 Canvas Coverage Overlay**, and **Memory & Dependency Ownership Matrix** (cycle detector) | **`📊 Instruments` → `🔬 Analyzer`** or **`Alt+Shift+A`** |
 | **Xcode Organizer (Archives, Signing & Capabilities) & VS Publish Profiles** | 8 declarative **App Capabilities** audited for least-privilege compliance, 6 **Publish Profiles** (`GitHub Pages`, `App Store`, `MS Store MSIX`, `Google Play`, `Native Cargo`, `Docker Cloud`), and **SHA-Verified Release Archives** with `.md`/`.json` export | **`📊 Instruments` → `📦 Organizer`** or **`Alt+Shift+O`** |
 | **Xcode Library / VS Code Snippets & Test Navigator (`⌘6`)** | 6 curated verified **Graph & `.lui` Snippets** with 1-click undoable canvas insertion + Solution-wide **Test Navigator** running all Invariants, Proof Rules, Lean 4 Theorems & Validators with Pass/Fail diamonds | **`⑂ Symbols` → `🧩 Snippets` / `✓ Tests`** · **`⇧⌘L`**, **`Alt+Shift+T`** |
+| **Xcode Open Quickly (`⇧⌘O`) / VS Go To All (`Ctrl+T`)** | Unified keyboard-first **Fuzzy Omnibox** spanning Symbols (`@`), Modules (`m:`), Verified Snippets (`n:`), and all 120 Rule-12 Tutorials (`?`) with `Alt+Enter` inline Peek Definition | Jump Bar **`⌘O Quick`** · **`⇧⌘O` / `Ctrl+T`** |
+| **VS Watch Expressions, LLDB Data Watchpoints & Exception Settings** | Live **Watch Expressions**, **Data Breakpoints / Watchpoints** (`Break` or `Log` on any State write with optional condition & hit counter), and 4 persistent **Exception & Invariant Break Settings** | Bottom Dock **`⌖ Debug`** |
+| **VS Solution Architecture (`.dgml`) & Xcode Crash/Proof Triage** | Live interactive **SVG Dependency Diagram**, Martin Coupling (`Ca`, `Ce`, Instability `I`), Layer Boundary Validation (`ARCH001`/`ARCH002`), **`.dgml` & Mermaid export**, and symbolicated **Crash & Counterexample Triage** | **`📊 Instruments` → `🏛 Architecture`** or **`Alt+Shift+D`** |
+| **Xcode Code Review / VS Git Changes & Stash Shelf** | Structural SpecGraph diff (`+ Added`, `~ Modified`, `- Removed`, `⚡ Wire Deltas`), Conventional Commit generator, **1-click per-node Revert**, and persistent named **Stash / Pop Shelf** | **`⑂ Symbols` → `🔀 Changes`** or **`Alt+Shift+C`** |
 
 ---
 
@@ -99,9 +103,41 @@ Drop curated multi-node Graph & `.lui` patterns onto your canvas in one undoable
 
 ---
 
-## 11. Rule 11 Agentic IDE & MCP Tool Parity (9 Workbench Tools · 93 Total)
+## 11. Xcode Open Quickly (`⇧⌘O`) / Visual Studio Go To All (`Ctrl+T`)
 
-Every single capability above is exposed to both the built-in Studio Agent and external MCP/ACP clients via **9 typed tools** in `@leanui/mcp-server`:
+Press **`⇧⌘O`**, **`Ctrl+T`**, or click **`⌘O Quick`** in the Jump Bar to search across every Symbol (`@`), Module (`m:`), Verified Snippet (`n:`), and Rule-12 Tutorial (`?`) in one keyboard-first fuzzy omnibox—and press **`Alt+Enter`** on any symbol to open **Peek Definition** inline without moving your canvas.
+
+<!-- screen: ide-quick-open | Xcode Open Quickly (⇧⌘O) / Visual Studio Go To All (Ctrl+T) — Unified Fuzzy Omnibox -->
+
+---
+
+## 12. Data Watchpoints (LLDB), Watch Expressions & Exception Settings
+
+Monitor derived `ExprEngine` formulas in **Watch Expressions**, attach **Data Breakpoints / Watchpoints** (`watch state.count if count > 5`) with `Break` / `Log` modes and live hit counters, and tune persistent **Visual Studio Exception & Invariant Settings** directly inside the Debugger.
+
+<!-- screen: ide-debug-watches | Debugger — Watch Expressions, Data Breakpoints (LLDB Watchpoints) & Visual Studio Exception Settings -->
+
+---
+
+## 13. Solution Architecture (`.dgml`), Martin Coupling & Crash/Proof Triage
+
+Visualize all Solution modules and cross-project links in a live interactive **SVG Dependency Graph** (`Alt+Shift+D`), audit Martin Coupling (`Ca`, `Ce`, Instability `I`) and Clean Architecture layer rules, export standard **Visual Studio `.dgml` XML** or **Mermaid**, and triage symbolicated **Crash & Formal Counterexample Reports** with 1-click jump & Agent root-cause fixes.
+
+<!-- screen: ide-architecture-dgml | Solution Architecture Dependency Graph (.dgml), Martin Coupling & Crash/Proof Counterexample Triage -->
+
+---
+
+## 14. Structural Git Changes, Per-Node Revert & Persistent Stash Shelf
+
+Review semantic graph edits (`+ Added`, `~ Modified`, `- Removed`, `⚡ Wire Deltas`) in **`🔀 Changes`** (`Alt+Shift+C`), copy auto-generated Conventional Commit summaries, revert any single node cleanly back to baseline, and **Stash / Pop** named work-in-progress graph snapshots persistently across sessions.
+
+<!-- screen: ide-git-changes-stash | Structural Git Changes, AI-Ready Commit Summary, Per-Node Revert & Persistent Stash Shelf -->
+
+---
+
+## 15. Rule 11 Agentic IDE & MCP Tool Parity (13 Workbench Tools · 97 Total)
+
+Every single capability above is exposed to both the built-in Studio Agent and external MCP/ACP clients via **13 typed tools** in `@leanui/mcp-server`:
 
 - `leanui_search_workspace` — Search, Symbol Index, Find All References, Call Hierarchy & Task List.
 - `leanui_refactor_rename_symbol` — Safe Cross-Solution Rename preview/apply, Workspace Replace All & Quick Refactorings.
@@ -112,3 +148,7 @@ Every single capability above is exposed to both the built-in Studio Agent and e
 - `leanui_archive_and_capabilities` — Signing & Capabilities least-privilege audit, Publish Profiles & SHA-verified Release Archive generation.
 - `leanui_insert_code_snippet` — List or instantiate verified multi-node Graph & `.lui` Code Snippets onto the active graph.
 - `leanui_run_test_navigator_and_peek` — Solution-wide Test Navigator execution (Pass/Fail diamonds) & Peek Definition `.lui` inspection.
+- `leanui_quick_open_search` — Unified fuzzy search across Symbols (`@`), Modules (`m:`), Snippets (`n:`) & Rule-12 Tutorials (`?`).
+- `leanui_debug_watch_and_watchpoints` — Evaluate Watch Expressions, test Data Watchpoints on state transitions & query Exception Settings.
+- `leanui_analyze_solution_architecture` — Solution Dependency Graph, Martin Coupling, Layer Validation, `.dgml` / Mermaid export & Diagnostic Triage.
+- `leanui_structural_diff_and_stash` — Structural Graph Diff vs baseline, Conventional Commit summary & named Graph Stash snapshots.

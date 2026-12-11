@@ -4,7 +4,7 @@ Run deterministic time-travel debugging, visual regression diffs, Playwright/App
 
 <!-- screen: track-testing-e2e | Track 6 Live Studio Screen · Automated Testing Studio, Visual Regression & E2E Proof Runner -->
 
-## Included Feature Tutorials (8 Modules)
+## Included Feature Tutorials (9 Modules)
 
 1. **Instruments Profiler, Build Schemes & Code Metrics** (6 steps · 5 showcase beats · `intermediate`)
 2. **State & Invariant Time-Travel Timeline** (6 steps · 5 showcase beats · `beginner`)
@@ -14,6 +14,7 @@ Run deterministic time-travel debugging, visual regression diffs, Playwright/App
 6. **Interactive Scratchpad & Live Fixtures** (6 steps · 5 showcase beats · `intermediate`)
 7. **Static Analyzer Ruleset, Live Coverage & Memory Ownership** (6 steps · 5 showcase beats · `intermediate`)
 8. **Integrated Multi-Terminal & Virtual FS** (6 steps · 5 showcase beats · `intermediate`)
+9. **Data Watchpoints, Watch Expressions & Exception Settings** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -703,4 +704,104 @@ Your open terminal sessions, split panes, VFS drawer visibility, and command his
 
 - **Pro Tip:** Terminal tabs, split panes, working directories, and command history are preserved inside IDE State Snapshots.
 - **Pro Tip:** Type `help` in the terminal to list all available POSIX and `leanui` CLI commands.
+
+---
+
+## 9. Data Watchpoints, Watch Expressions & Exception Settings
+
+> **Pin live ExprEngine Watch Expressions, attach LLDB/VS Data Breakpoints (Watchpoints) on State mutations, and configure Exception & Invariant Break Settings.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Adds Visual Studio Watch Expressions, Data Breakpoints (Xcode LLDB Watchpoints on State writes with conditional expressions & hit counters), and persistent Exception & Invariant Break Settings to LeanUI’s Debugger.
+
+**When to use:** Use whenever tracking down which action mutated a State variable, testing threshold conditions, or tuning which formal/runtime failures pause the debugger.
+
+### Key Concepts
+
+- **Data Breakpoint / Watchpoint:** Monitors any mutation to a named State field and pauses (Break) or alerts (Log) when an optional condition holds.
+- **Exception & Invariant Settings:** Independent checkboxes for Invariant Violation, Expr Eval Error, Guard Blocked, and State Out-of-Bounds.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open the Debugger Watch & Watchpoints Workbench
+
+Focus the Bottom Dock Debug tab to access Watch Expressions, Data Breakpoints (LLDB Watchpoints), and Visual Studio Exception Settings alongside the Immediate Window REPL.
+
+- **What:** Complete state-mutation debugging suite integrated directly into LeanUI’s deterministic runtime.
+- **Why:** Pinpoints the exact step when a state variable changes unexpectedly or violates a formal invariant.
+- **How:** All watchpoints and exception settings persist cleanly in the `ideWorkbench` state slice.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Open Debug in your own project to inspect live Watch Expressions and add Data Watchpoints.
+
+<!-- screen: ide-debug-watches | Debugger — Watch Expressions, Data Breakpoints (LLDB Watchpoints) & Exception Settings -->
+
+#### Step 2: Pin Live Watch Expressions Across Timeline Frames
+
+Add custom ExprEngine formulas like `maxLimit - count` or `count >= maxLimit` in Watch Expressions to monitor derived values at any step.
+
+- **What:** Live reactive Watch panel evaluated on every step and timeline scrub.
+- **Why:** Eliminates adding temporary computed nodes just to inspect a derived invariant condition.
+- **How:** evaluateWatchExpressions() runs ExprEngine against the active frame and highlights changed values.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Add a Watch Expression for a key invariant boundary (e.g. `maxLimit - count`) in your app.
+
+#### Step 3: Attach an LLDB / Visual Studio Data Watchpoint
+
+Pick any State node in the Data Breakpoints dropdown, optionally enter a condition like `count > 5`, choose Break or Log, and click + Watch.
+
+- **What:** Hardware-style Data Breakpoint watching any write to a specific State field.
+- **Why:** Catches unwanted state mutations regardless of which Action, Input, or REPL command triggered them.
+- **How:** evaluateDataWatchpoints() compares prevState vs nextState and fires whenever the condition holds.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Attach a Break watchpoint on your primary state variable to pause the instant it crosses a threshold.
+
+#### Step 4: Trigger & Inspect Live Watchpoint Hit Counters
+
+Mutate watched state via Live Preview or `:set count = 8` in the Immediate REPL to watch the hit counter increment and debugger pause automatically.
+
+- **What:** Live hit-count badge (`hits: N`) and captured value readout per watchpoint.
+- **Why:** Confirms how many times and with what exact value a state transition occurred.
+- **How:** checkWatchpointsOnTransition() updates hitCount, pauses in Break mode, and logs toast alerts.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Test your watchpoint using `:set <state> = <val>` in the Immediate REPL right above.
+
+#### Step 5: Configure Visual Studio Exception & Invariant Settings
+
+Toggle Break on Invariant Violation, Expr Eval Error, Guard Blocked, or State Out-of-Bounds to control exactly which anomalies pause execution.
+
+- **What:** Four granular exception & formal-violation break policies.
+- **Why:** Lets you break aggressively on every blocked guard during deep debugging or stay focused only on invariant violations.
+- **How:** Persisted in `exceptionSettings` inside `ideWorkbench` and synced with `state.debug.breakOnViolation`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Enable "Invariant Violation" and "Expr Eval Error" while building complex actions.
+
+#### Step 6: Automate Watch & Watchpoint Checks via MCP
+
+AI agents can evaluate Watch Expressions and simulate Data Watchpoint transitions programmatically using `leanui_debug_watch_and_watchpoints`.
+
+- **What:** Full Rule 11 MCP parity for watch evaluation, watchpoint transition testing, and exception policies.
+- **Why:** Allows automated debugging agents to test state transitions and report exact watchpoint triggers.
+- **How:** Exposed in `@leanui/mcp-server` alongside the 96 other LeanUI Studio tools.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Ask the Studio Agent to evaluate a list of Watch Expressions against your current ViewModel state.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open the Debugger panel with Watch Expressions, Watchpoints & Exception Settings | `#panel-debug, #dockBottom` | 1800ms |
+| 2 | Pin derived ExprEngine formulas in Watch Expressions | `#dbgWatchForm, #panel-debug` | 1900ms |
+| 3 | Attach a Data Watchpoint on a State field (Break or Log on mutation) | `#dbgWatchpointForm, #panel-debug` | 2000ms |
+| 4 | Inspect live Watchpoint hit counts and captured values | `#dbgWatchpointList, #panel-debug` | 1800ms |
+| 5 | Configure persistent Visual Studio Exception & Invariant Settings | `#dbgExceptionSettingsBox, #panel-debug` | 1900ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `F5 / F10` | Continue / Step Next Node in Execution Path |
+| `F9` | Toggle Breakpoint on Selected Node |
+
+- **Pro Tip:** Use Log mode on a Data Watchpoint to monitor noisy state writes without pausing the UI.
+- **Pro Tip:** Combine Watch Expressions with Timeline scrubbing to watch derived formulas evolve backward and forward in time.
 

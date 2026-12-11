@@ -309,6 +309,92 @@ async function main() {
   })()`);
   await cdp.screenshot('ide-snippets-tests');
 
+  // 11. Round 3: Structural Git Changes, Per-Node Revert & Persistent Stash Shelf
+  assertions.gitChanges = await cdp.eval(`(() => {
+    const wb = window.__leanuiWorkbench;
+    wb.openGitChanges();
+    const stashInp = document.getElementById('idewStashNameInp');
+    if (stashInp) { stashInp.value = 'SafeDiv WIP Stash'; stashInp.dispatchEvent(new Event('input')); }
+    document.getElementById('idewCreateStashBtn')?.click();
+    const txt = document.getElementById('navigatePanelBody')?.textContent || '';
+    const commitVal = document.getElementById('idewCommitMsgInp')?.value || '';
+    return {
+      hasAddedNodes: txt.includes('+3') && txt.includes('denom'),
+      hasCommitMsg: commitVal.includes('feat('),
+      hasStashCreated: txt.includes('SafeDiv WIP Stash')
+    };
+  })()`);
+  await cdp.screenshot('ide-git-changes-stash');
+
+  // 12. Round 3: Solution Architecture (.dgml) + Martin Coupling + Crash/Proof Triage
+  assertions.architectureDgml = await cdp.eval(`(() => {
+    const wb = window.__leanuiWorkbench;
+    wb.openArchitecture();
+    const dockBottom = document.getElementById('dockBottom');
+    if (dockBottom) dockBottom.style.height = '380px';
+    const txt = document.getElementById('profilerPanelBody')?.textContent || '';
+    const svgBoxes = document.querySelectorAll('#profilerPanelBody svg [data-arch-mod]').length;
+    return {
+      hasSvgDiagram: svgBoxes >= 2,
+      hasDgmlExport: Boolean(document.getElementById('idewExportDgmlBtn')),
+      hasMartinCoupling: txt.includes('Martin Coupling'),
+      hasDiagnostics: txt.includes('Proof Counterexample Triage')
+    };
+  })()`);
+  await cdp.screenshot('ide-architecture-dgml');
+
+  // 13. Round 3: Debugger Watch Expressions, Data Breakpoints (Watchpoints) & Exception Settings
+  assertions.debugWatches = await cdp.eval(`(() => {
+    const dbgTab = Array.from(document.querySelectorAll('#dockBottom .dock-tab')).find(el => el.textContent?.includes('Debug'));
+    dbgTab?.click();
+    const dockBottom = document.getElementById('dockBottom');
+    if (dockBottom) dockBottom.style.height = '380px';
+    // Add a live Watch Expression
+    const wInp = document.getElementById('dbgWatchInput');
+    const wForm = document.getElementById('dbgWatchForm');
+    if (wInp && wForm) {
+      wInp.value = 'maxLimit - count';
+      wForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    }
+    // Add a Data Watchpoint & trigger it via Immediate REPL
+    const wb = window.__leanuiWorkbench;
+    wb.addDataWatchpoint('count', 'count > 5', 'log');
+    const immInp = document.getElementById('dbgImmediateInput');
+    const immForm = document.getElementById('dbgImmediateForm');
+    if (immInp && immForm) {
+      immInp.value = ':set count = 7';
+      immForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    }
+    const txt = document.getElementById('panel-debug')?.textContent || '';
+    return {
+      hasWatchExpr: txt.includes('maxLimit - count'),
+      hasWatchpoint: txt.includes('watch count') && txt.includes('hits: 1'),
+      hasExceptionSettings: txt.includes('Exception & Invariant Settings')
+    };
+  })()`);
+  await new Promise((r) => setTimeout(r, 120));
+  await cdp.eval(`(() => {
+    const scroller = document.querySelector('#panel-debug .dbg-scroll');
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  })()`);
+  await cdp.screenshot('ide-debug-watches');
+
+  // 14. Round 3: Xcode Open Quickly (⇧⌘O) / Visual Studio Go To All (Ctrl+T) Omnibox
+  assertions.quickOpen = await cdp.eval(`(() => {
+    const dockBottom = document.getElementById('dockBottom');
+    if (dockBottom) dockBottom.style.height = '150px';
+    const wb = window.__leanuiWorkbench;
+    wb.openQuickOpen('count');
+    const modal = document.querySelector('.idew-quickopen-modal');
+    const rows = document.querySelectorAll('.idew-quickopen-row').length;
+    return {
+      modalVisible: Boolean(modal),
+      resultCount: rows,
+      hasPrefixHints: Boolean(modal?.textContent?.includes('@ Symbols'))
+    };
+  })()`);
+  await cdp.screenshot('ide-quick-open');
+
   assertions.consoleErrors = cdp.errors;
   console.log('\n=== XCODE & VS WORKBENCH E2E ASSERTIONS ===');
   console.log(JSON.stringify(assertions, null, 2));
@@ -318,8 +404,8 @@ async function main() {
     console.error('FAILED: Console errors:', cdp.errors);
     process.exit(1);
   }
-  if (assertions.hub.cards !== 117) {
-    console.error('FAILED: Expected 117 tutorial modules in Learning Hub, got', assertions.hub.cards);
+  if (assertions.hub.cards !== 120) {
+    console.error('FAILED: Expected 120 tutorial modules in Learning Hub, got', assertions.hub.cards);
     process.exit(1);
   }
   if (!assertions.symbols.hasSafeRename || !assertions.symbols.textIncludesHierarchy) {
@@ -366,7 +452,23 @@ async function main() {
     console.error('FAILED: Snippets Library / Test Navigator check failed');
     process.exit(1);
   }
-  console.log('\nALL ROUND 1 + ROUND 2 XCODE & VISUAL STUDIO WORKBENCH LIVE E2E ASSERTIONS PASSED WITH 0 JS ERRORS!');
+  if (!assertions.gitChanges.hasAddedNodes || !assertions.gitChanges.hasCommitMsg || !assertions.gitChanges.hasStashCreated) {
+    console.error('FAILED: Structural Git Changes / Stash Shelf check failed');
+    process.exit(1);
+  }
+  if (!assertions.architectureDgml.hasSvgDiagram || !assertions.architectureDgml.hasDgmlExport || !assertions.architectureDgml.hasDiagnostics) {
+    console.error('FAILED: Solution Architecture (.dgml) / Diagnostics check failed');
+    process.exit(1);
+  }
+  if (!assertions.debugWatches.hasWatchExpr || !assertions.debugWatches.hasWatchpoint || !assertions.debugWatches.hasExceptionSettings) {
+    console.error('FAILED: Debugger Watch Expressions / Data Watchpoints / Exception Settings check failed');
+    process.exit(1);
+  }
+  if (!assertions.quickOpen.modalVisible || assertions.quickOpen.resultCount < 3) {
+    console.error('FAILED: Quick Open Omnibox check failed');
+    process.exit(1);
+  }
+  console.log('\nALL ROUND 1 + ROUND 2 + ROUND 3 XCODE & VISUAL STUDIO WORKBENCH LIVE E2E ASSERTIONS PASSED WITH 0 JS ERRORS!');
 }
 
 main().catch((err) => {

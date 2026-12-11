@@ -20,6 +20,7 @@ import {
   type StudioState
 } from '../state.js';
 import { showToast } from './dom.js';
+import { ideWorkbenchController } from './ide-workbench-panels.js';
 import { getPrimaryLineForNode } from './source-map.js';
 
 const immediateLog: ImmediateEvalResult[] = [];
@@ -496,6 +497,67 @@ export function renderDebuggerPanel(state: StudioState, callbacks: StudioCallbac
         </form>
         <div class="dbg-watch-list">${watchesHtml || `<div class="trace-empty">Add an expression to evaluate live across any timeline frame.</div>`}</div>
       </div>
+
+      <div class="monitor-section">
+        <div class="monitor-subhead">
+          <span>Data Breakpoints / LLDB Watchpoints (${ideWorkbenchController.getDataWatchpoints().length})</span>
+          <span class="monitor-submeta">Break or Log on State Write</span>
+        </div>
+        <form class="dbg-watch-form" id="dbgWatchpointForm" style="flex-wrap:wrap">
+          <select class="idew-select" id="dbgWpStateSel" aria-label="State field to watch">
+            ${state.nodes
+              .filter((n) => n.kind === 'state' || n.kind === 'collection')
+              .map((n) => `<option value="${escapeHtml(n.name)}">${escapeHtml(n.name)}</option>`)
+              .join('') || `<option value="count">count</option>`}
+          </select>
+          <input type="text" class="input-ctrl mono" id="dbgWpCondInp" placeholder="When expr (opt), e.g. count > 5" style="flex:1 1 110px" />
+          <select class="idew-select" id="dbgWpModeSel" aria-label="Watchpoint action">
+            <option value="break">Break</option>
+            <option value="log">Log</option>
+          </select>
+          <button type="submit" class="btn btn-sm">+ Watch</button>
+        </form>
+        <div class="idew-list" id="dbgWatchpointList">
+          ${
+            ideWorkbenchController.getDataWatchpoints().length === 0
+              ? `<div class="trace-empty">No Data Watchpoints set. Watch any State field to pause or log whenever it mutates.</div>`
+              : ideWorkbenchController
+                  .getDataWatchpoints()
+                  .map(
+                    (wp) => `<div class="idew-check-row">
+                      <label class="idew-check-label">
+                        <input type="checkbox" data-dbg-wp-toggle="${escapeHtml(wp.id)}"${wp.enabled ? ' checked' : ''} />
+                        <div class="idew-item-main">
+                          <span class="idew-item-title">watch <code>${escapeHtml(wp.stateName)}</code>${wp.condition ? ` if <code>${escapeHtml(wp.condition)}</code>` : ''}</span>
+                          <span class="idew-item-sub">mode: ${escapeHtml(wp.mode)} · hits: ${wp.hitCount}${wp.lastValue !== undefined ? ` · val=${escapeHtml(wp.lastValue)}` : ''}</span>
+                        </div>
+                      </label>
+                      <span class="idew-pill ${wp.hitCount > 0 ? 'is-warn' : 'is-focus'}">${wp.mode.toUpperCase()}</span>
+                      <button type="button" class="dbg-jump-btn danger" data-dbg-wp-del="${escapeHtml(wp.id)}" title="Remove watchpoint">×</button>
+                    </div>`
+                  )
+                  .join('')
+          }
+        </div>
+      </div>
+
+      <div class="monitor-section">
+        <div class="monitor-subhead">
+          <span>Exception &amp; Invariant Settings (Visual Studio)</span>
+          <span class="monitor-submeta">Persisted</span>
+        </div>
+        <div class="idew-row" id="dbgExceptionSettingsBox" style="gap:10px">
+          ${(() => {
+            const ex = ideWorkbenchController.getExceptionSettings();
+            return `
+              <label class="dbg-check-inline"><input type="checkbox" data-dbg-ex="breakOnInvariantViolation"${ex.breakOnInvariantViolation ? ' checked' : ''} /><span>Invariant Violation</span></label>
+              <label class="dbg-check-inline"><input type="checkbox" data-dbg-ex="breakOnExprError"${ex.breakOnExprError ? ' checked' : ''} /><span>Expr Eval Error</span></label>
+              <label class="dbg-check-inline"><input type="checkbox" data-dbg-ex="breakOnGuardBlocked"${ex.breakOnGuardBlocked ? ' checked' : ''} /><span>Guard Blocked</span></label>
+              <label class="dbg-check-inline"><input type="checkbox" data-dbg-ex="breakOnOutOfBounds"${ex.breakOnOutOfBounds ? ' checked' : ''} /><span>State Out-of-Bounds</span></label>
+            `;
+          })()}
+        </div>
+      </div>
     </div>
   `;
 
@@ -623,7 +685,9 @@ export function renderDebuggerPanel(state: StudioState, callbacks: StudioCallbac
     if (immediateLog.length > 30) immediateLog.pop();
 
     if (res.mutatedState) {
+      const prevSnap = { ...state.runtimeState };
       Object.assign(state.runtimeState, res.mutatedState);
+      ideWorkbenchController.checkWatchpointsOnTransition(prevSnap, state.runtimeState);
       callbacks.refreshAll({ rebuildPreview: true });
     } else if (res.dispatchedAction) {
       const btn = document.querySelector<HTMLButtonElement>(`#previewMount button[data-action-name="${CSS.escape(res.dispatchedAction)}"]`);
@@ -647,6 +711,37 @@ export function renderDebuggerPanel(state: StudioState, callbacks: StudioCallbac
       const id = btn.dataset.dbgDelWatch;
       state.debug.watches = state.debug.watches.filter((w) => w.id !== id);
       renderDebuggerPanel(state, callbacks);
+    });
+  });
+
+  container.querySelector<HTMLFormElement>('#dbgWatchpointForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const stName = container.querySelector<HTMLSelectElement>('#dbgWpStateSel')?.value || '';
+    const cond = container.querySelector<HTMLInputElement>('#dbgWpCondInp')?.value || '';
+    const mode = (container.querySelector<HTMLSelectElement>('#dbgWpModeSel')?.value as 'break' | 'log') || 'break';
+    ideWorkbenchController.addDataWatchpoint(stName, cond, mode);
+  });
+
+  container.querySelectorAll<HTMLInputElement>('[data-dbg-wp-toggle]').forEach((chk) => {
+    chk.addEventListener('change', () => {
+      ideWorkbenchController.toggleDataWatchpoint(chk.dataset.dbgWpToggle || '');
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-dbg-wp-del]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ideWorkbenchController.removeDataWatchpoint(btn.dataset.dbgWpDel || '');
+    });
+  });
+
+  container.querySelectorAll<HTMLInputElement>('[data-dbg-ex]').forEach((chk) => {
+    chk.addEventListener('change', () => {
+      const key = chk.dataset.dbgEx as
+        | 'breakOnInvariantViolation'
+        | 'breakOnExprError'
+        | 'breakOnGuardBlocked'
+        | 'breakOnOutOfBounds';
+      ideWorkbenchController.setExceptionSetting(key, chk.checked);
     });
   });
 }

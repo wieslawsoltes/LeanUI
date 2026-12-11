@@ -61,7 +61,11 @@ const STEP_SCREENS = {
   jb_3_peek: { id: 'ide-jumpbar-peek', cap: 'Xcode Jump Bar Breadcrumbs & Visual Studio Peek Definition (Alt+F12) with .lui Source & Wires' },
   ana_1_open: { id: 'ide-analyzer-coverage', cap: 'Static Analyzer Ruleset (ANA001–ANA008), Live Canvas Coverage Overlay & Memory Ownership Matrix' },
   org_1_capabilities: { id: 'ide-organizer-capabilities', cap: 'Xcode Organizer — Signing & Capabilities Least-Privilege Audit, Publish Profiles & Release Archives' },
-  org_4_snippets: { id: 'ide-snippets-tests', cap: 'Code Snippets Library (⇧⌘L) & Xcode Test Navigator / VS Test Explorer Pass/Fail Diamonds' }
+  org_4_snippets: { id: 'ide-snippets-tests', cap: 'Code Snippets Library (⇧⌘L) & Xcode Test Navigator / VS Test Explorer Pass/Fail Diamonds' },
+  qo_1_open: { id: 'ide-quick-open', cap: 'Xcode Open Quickly (⇧⌘O) / Visual Studio Go To All (Ctrl+T) — Unified Fuzzy Omnibox' },
+  wp_1_open: { id: 'ide-debug-watches', cap: 'Debugger — Watch Expressions, Data Breakpoints (LLDB Watchpoints) & Exception Settings' },
+  arch_1_open: { id: 'ide-architecture-dgml', cap: 'Solution Architecture Dependency Graph (.dgml), Martin Coupling & Crash/Proof Counterexample Triage' },
+  arch_4_git_changes: { id: 'ide-git-changes-stash', cap: 'Structural Git Changes, AI-Ready Commit Summary, Per-Node Revert & Persistent Stash Shelf' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

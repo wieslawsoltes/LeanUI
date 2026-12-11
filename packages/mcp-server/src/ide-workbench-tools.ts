@@ -3,6 +3,7 @@ import {
   BUILTIN_IDE_SNIPPETS,
   BUILTIN_PACKAGE_CATALOG,
   DEFAULT_BUILD_SCHEMES,
+  DEFAULT_DEBUG_EXCEPTION_SETTINGS,
   DEFAULT_ENABLED_CAPABILITIES,
   DEFAULT_INSTALLED_PACKAGES,
   DEFAULT_PUBLISH_PROFILES,
@@ -15,13 +16,21 @@ import {
   buildLiveViewHierarchy,
   buildMemoryOwnershipGraph,
   buildPeekDefinition,
+  buildSolutionDependencyArchitecture,
+  cloneGraph,
+  collectDiagnosticReports,
   collectSolutionTasks,
   computeExecutionCoverage,
   computeQuickRefactorActions,
   computeSolutionCodeMetrics,
+  computeStructuralGraphDiff,
+  createGraphStashRecord,
   createReleaseArchive,
+  evaluateDataWatchpoints,
   evaluateImmediateCommand,
+  evaluateWatchExpressions,
   extractAssetAndStringCatalogs,
+  featureTutorialRegistry,
   findAllSymbolReferences,
   generatePackageManifestSnippet,
   generateProjectDocC,
@@ -33,17 +42,21 @@ import {
   runSolutionBuildPipeline,
   runSolutionTestNavigator,
   runStaticAnalyzer,
+  searchQuickOpen,
   searchWorkspace,
   syncStringCatalogToGraph,
   type AnalyzerRuleId,
   type AnalyzerSeverity,
   type AppCapabilityId,
+  type DataWatchpointItem,
   type LeanUISolution,
   type PackageEcosystem,
   type PublishProfileId,
+  type QuickOpenCategory,
   type RunDestinationId,
   type RuntimeStateMap,
-  type SpecGraph
+  type SpecGraph,
+  type WatchExpressionItem
 } from '@leanui/core';
 import { toolJsonResult, type McpToolCallResult, type McpToolDefinition } from './protocol.js';
 
@@ -194,6 +207,70 @@ export const IDE_WORKBENCH_MCP_TOOLS: McpToolDefinition[] = [
       properties: {
         action: { type: 'string', enum: ['run_tests', 'peek_definition'], description: 'Default: run_tests' },
         nodeId: { type: 'string', description: 'Target nodeId for peek_definition (defaults to first node).' }
+      }
+    }
+  },
+  {
+    name: 'leanui_quick_open_search',
+    description:
+      'Xcode Open Quickly (⇧⌘O) / Visual Studio Go To All (Ctrl+T): unified fuzzy search across all Solution symbols (@), modules (m:), verified code snippets (n:), and Rule-12 guided tutorials (?).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Fuzzy query or prefixed filter (e.g. "@count", "m:Counter", "n:sdiv", "?peek").' },
+        category: { type: 'string', enum: ['all', 'symbol', 'module', 'snippet', 'tutorial'] },
+        limit: { type: 'number' }
+      }
+    }
+  },
+  {
+    name: 'leanui_debug_watch_and_watchpoints',
+    description:
+      'Visual Studio Watch Expressions, Data Breakpoints (LLDB Watchpoints) & Exception Settings: evaluate pinned ExprEngine formulas on live state, test Data Watchpoints across prevState -> nextState transitions, or inspect default exception break policies.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['eval_watches', 'check_watchpoints', 'exception_settings'], description: 'Default: eval_watches' },
+        expressions: { type: 'array', items: { type: 'string' } },
+        prevState: { type: 'object' },
+        nextState: { type: 'object' },
+        watchpoints: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              stateName: { type: 'string' },
+              condition: { type: 'string' },
+              mode: { type: 'string', enum: ['break', 'log'] }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    name: 'leanui_analyze_solution_architecture',
+    description:
+      'Visual Studio Solution Architecture Dependency Graph (.dgml / Mermaid), Martin Coupling Metrics (Ca, Ce, Instability I), Layer Boundary Validation, and Xcode Crash / Proof Counterexample Triage.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        includeDgml: { type: 'boolean', description: 'Include Visual Studio .dgml XML (default: true).' },
+        includeDiagnostics: { type: 'boolean', description: 'Include live crash & invariant counterexample triage (default: true).' },
+        overrideRuntimeState: { type: 'object', description: 'Optional state map to test invariant violation counterexample triage.' }
+      }
+    }
+  },
+  {
+    name: 'leanui_structural_diff_and_stash',
+    description:
+      'Xcode Code Review / Visual Studio Git Changes: compute structural graph diff against baseline (added/modified/removed nodes & wire deltas), generate a Conventional Commit message, or create a named Graph Stash snapshot.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['diff', 'create_stash'], description: 'Default: diff' },
+        stashName: { type: 'string' },
+        baseGraph: { type: 'object', description: 'Optional baseline SpecGraph to diff against (defaults to current graph).' }
       }
     }
   }
@@ -417,6 +494,95 @@ export async function handleIdeWorkbenchMcpTool(
     const runtime = ctx.getRuntimeState ? ctx.getRuntimeState() : {};
     const report = runSolutionTestNavigator(ctx.getSolution(), runtime);
     return toolJsonResult({ ...report });
+  }
+
+  if (name === 'leanui_quick_open_search') {
+    ctx.syncActiveGraphToSolution();
+    const tuts = featureTutorialRegistry.list().map((t) => ({
+      id: t.id,
+      title: t.title,
+      shortTitle: t.shortTitle,
+      tagline: t.tagline,
+      category: t.category
+    }));
+    const matches = searchQuickOpen(ctx.getSolution(), String(args.query || ''), {
+      category: (args.category as QuickOpenCategory | undefined) ?? 'all',
+      tutorials: tuts,
+      limit: typeof args.limit === 'number' ? args.limit : 40
+    });
+    return toolJsonResult({ count: matches.length, matches });
+  }
+
+  if (name === 'leanui_debug_watch_and_watchpoints') {
+    const graph = ctx.getGraph();
+    const action = String(args.action || 'eval_watches');
+    const runtime = ctx.getRuntimeState ? ctx.getRuntimeState() : {};
+    if (action === 'exception_settings') {
+      return toolJsonResult({ exceptionSettings: DEFAULT_DEBUG_EXCEPTION_SETTINGS });
+    }
+    if (action === 'check_watchpoints') {
+      const prev = (args.prevState as RuntimeStateMap | undefined) ?? runtime;
+      const next = (args.nextState as RuntimeStateMap | undefined) ?? runtime;
+      const rawWps = Array.isArray(args.watchpoints) ? args.watchpoints : [];
+      const wps: DataWatchpointItem[] = rawWps.map((raw, i) => {
+        const obj = raw as Record<string, unknown>;
+        return {
+          id: `wp_${i}`,
+          stateName: String(obj.stateName || 'count'),
+          condition: obj.condition ? String(obj.condition) : undefined,
+          mode: obj.mode === 'log' ? 'log' : 'break',
+          enabled: true,
+          hitCount: 0
+        };
+      });
+      const res = evaluateDataWatchpoints(graph, prev, next, wps);
+      return toolJsonResult({ triggeredCount: res.triggered.length, ...res });
+    }
+    const exprs = Array.isArray(args.expressions) && args.expressions.length > 0
+      ? args.expressions.map((e) => String(e))
+      : ['count', 'maxLimit - count'];
+    const watchItems: WatchExpressionItem[] = exprs.map((expr, i) => ({ id: `w_${i}`, expr }));
+    const evaluated = evaluateWatchExpressions(graph, runtime, watchItems);
+    return toolJsonResult({ count: evaluated.length, watches: evaluated });
+  }
+
+  if (name === 'leanui_analyze_solution_architecture') {
+    ctx.syncActiveGraphToSolution();
+    const sln = ctx.getSolution();
+    const arch = buildSolutionDependencyArchitecture(sln);
+    const includeDgml = args.includeDgml !== false;
+    const includeDiag = args.includeDiagnostics !== false;
+    const runtime = (args.overrideRuntimeState as RuntimeStateMap | undefined) ?? (ctx.getRuntimeState ? ctx.getRuntimeState() : {});
+    return toolJsonResult({
+      solutionName: arch.solutionName,
+      moduleCount: arch.modules.length,
+      edgeCount: arch.edges.length,
+      avgInstability: arch.avgInstability,
+      cycles: arch.cycles,
+      violations: arch.violations,
+      modules: arch.modules,
+      ...(includeDgml ? { dgmlXml: arch.dgmlXml, mermaidDiagram: arch.mermaidDiagram } : {}),
+      ...(includeDiag ? { diagnostics: collectDiagnosticReports(sln, ctx.getGraph(), runtime) } : {})
+    });
+  }
+
+  if (name === 'leanui_structural_diff_and_stash') {
+    ctx.syncActiveGraphToSolution();
+    const graph = ctx.getGraph();
+    const action = String(args.action || 'diff');
+    if (action === 'create_stash') {
+      const sln = ctx.getSolution();
+      const stash = createGraphStashRecord({
+        name: String(args.stashName || `WIP ${graph.title || 'Graph'}`),
+        moduleId: sln.activeModuleId || 'active',
+        moduleName: graph.title || 'ActiveModule',
+        graph
+      });
+      return toolJsonResult({ ok: true, stash });
+    }
+    const base = (args.baseGraph as SpecGraph | undefined) ?? cloneGraph(graph);
+    const diff = computeStructuralGraphDiff(base, graph);
+    return toolJsonResult({ ...diff });
   }
 
   return null;

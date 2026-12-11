@@ -126,4 +126,47 @@ test('MCP Xcode & Visual Studio Pro IDE Workbench tools work end-to-end (Rule 11
   assert.equal(peekRes.isError, false);
   assert.equal(peekRes.data.ok, true);
   assert.ok(peekRes.data.peek.luiExcerpt.length > 5);
+
+  // 10. Round 3: Quick Open Omnibox
+  const qoRes = await callTool(server, 'leanui_quick_open_search', { query: '@count' });
+  assert.equal(qoRes.isError, false);
+  assert.ok(qoRes.data.count >= 1);
+  assert.equal(qoRes.data.matches[0].category, 'symbol');
+
+  // 11. Round 3: Watch Expressions & Data Watchpoints
+  const wRes = await callTool(server, 'leanui_debug_watch_and_watchpoints', {
+    action: 'eval_watches',
+    expressions: ['maxLimit - count', 'count <= maxLimit']
+  });
+  assert.equal(wRes.isError, false);
+  assert.equal(wRes.data.count, 2);
+
+  const wpRes = await callTool(server, 'leanui_debug_watch_and_watchpoints', {
+    action: 'check_watchpoints',
+    prevState: { count: 1, maxLimit: 10 },
+    nextState: { count: 8, maxLimit: 10 },
+    watchpoints: [{ stateName: 'count', condition: 'count > 5', mode: 'break' }]
+  });
+  assert.equal(wpRes.isError, false);
+  assert.equal(wpRes.data.triggeredCount, 1);
+
+  // 12. Round 3: Solution Architecture (.dgml) & Crash/Counterexample Triage
+  const archRes = await callTool(server, 'leanui_analyze_solution_architecture', {
+    includeDgml: true,
+    includeDiagnostics: true,
+    overrideRuntimeState: { count: 99, maxLimit: 10 }
+  });
+  assert.equal(archRes.isError, false);
+  assert.ok(archRes.data.moduleCount >= 2);
+  assert.ok(archRes.data.dgmlXml.includes('<DirectedGraph'));
+  assert.ok(archRes.data.diagnostics.some((d) => d.severity === 'invariant_violation'));
+
+  // 13. Round 3: Structural Diff & Stash
+  const stashRes = await callTool(server, 'leanui_structural_diff_and_stash', {
+    action: 'create_stash',
+    stashName: 'MCP Round 3 Stash'
+  });
+  assert.equal(stashRes.isError, false);
+  assert.equal(stashRes.data.ok, true);
+  assert.equal(stashRes.data.stash.name, 'MCP Round 3 Stash');
 });

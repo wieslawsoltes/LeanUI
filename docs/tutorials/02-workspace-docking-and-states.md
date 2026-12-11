@@ -4,7 +4,7 @@ Master multi-zone panel docking, automatic layout persistence, Reset to Default 
 
 <!-- screen: track-workspace-layout | Track 2 Live Studio Screen · Multi-Zone Docking IDE, Auto-Saved Split Layout & IDE State Manager -->
 
-## Included Feature Tutorials (8 Modules)
+## Included Feature Tutorials (10 Modules)
 
 1. **Solution Explorer & Multi-Module Projects** (6 steps · 5 showcase beats · `beginner`)
 2. **66 Verified Samples & Solution Manager** (6 steps · 5 showcase beats · `beginner`)
@@ -14,6 +14,8 @@ Master multi-zone panel docking, automatic layout persistence, Reset to Default 
 6. **Symbol Navigator, Workspace Search & Safe Refactoring** (6 steps · 5 showcase beats · `beginner`)
 7. **Package Manager, Asset Color Sets & String Catalogs** (6 steps · 5 showcase beats · `intermediate`)
 8. **Xcode Jump Bar, Navigation History & Peek Definition** (6 steps · 5 showcase beats · `beginner`)
+9. **Quick Open Omnibox (⇧⌘O / Go To All)** (6 steps · 5 showcase beats · `beginner`)
+10. **Solution Architecture (.dgml), Diagnostics & Git Changes** (6 steps · 5 showcase beats · `advanced`)
 
 ---
 
@@ -723,4 +725,215 @@ Click 🎨 Cov on the right edge of the Jump Bar to highlight live-covered nodes
 
 - **Pro Tip:** Click any connected wire chip inside Peek Definition to walk the entire reactive chain in place.
 - **Pro Tip:** AI agents can also call `leanui_run_test_navigator_and_peek` with `action: "peek_definition"`.
+
+---
+
+## 9. Quick Open Omnibox (⇧⌘O / Go To All)
+
+> **Jump instantaneously across Symbols (@), Modules (m:), Snippets (n:), and Tutorials (?) with keyboard navigation and inline Alt+Enter Peek Definition.**
+> **Difficulty:** `beginner` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Unifies Apple Xcode’s Open Quickly (⇧⌘O) and Microsoft Visual Studio’s Go To All (Ctrl+T) into a single keyboard-first fuzzy omnibox covering Symbols, Modules, Verified Snippets, and all 120 Guided Tutorials.
+
+**When to use:** Use constantly as your primary navigation hub across large Solutions, snippet insertion, and inline symbol peeking.
+
+### Key Concepts
+
+- **Prefix Filters (@, m:, n:, ?):** Scope fuzzy search instantaneously to Symbols (@ or s:), Modules (m:), Snippets (n:), or Tutorials (?).
+- **Alt+Enter Peek Integration:** Opens Visual Studio Peek Definition on the highlighted symbol without changing your canvas viewport.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Launch Xcode Open Quickly / VS Go To All
+
+Press ⇧⌘O (macOS), Ctrl+T (Visual Studio), or click ⌘O Quick in the Jump Bar to open the unified fuzzy navigation omnibox.
+
+- **What:** Keyboard-first fuzzy search dialog spanning every symbol, module, snippet, and tutorial in LeanUI.
+- **Why:** Navigates 100+ module Solutions in under a second without reaching for the mouse.
+- **How:** searchQuickOpen() ranks exact, prefix, substring, and subsequence matches deterministically.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Press ⇧⌘O or Ctrl+T anytime in your own Solution to jump straight to any symbol or module.
+
+**Shortcut:** `⇧⌘O / Ctrl+T`
+
+<!-- screen: ide-quick-open | Xcode Open Quickly (⇧⌘O) / Visual Studio Go To All (Ctrl+T) — Unified Fuzzy Omnibox -->
+
+#### Step 2: Filter Symbols Across All Modules with @ or s:
+
+Prefix your query with @ or click the @ Symbols pill to filter every State, Action, Computed, Invariant, Theorem, and View across the entire Solution.
+
+- **What:** Solution-wide symbol filtering with λ formal-proof badges and active-module boosting.
+- **Why:** Jump straight to any state or invariant definition without remembering which module owns it.
+- **How:** Uses indexSolutionSymbols() across all projects and ranks active-module matches first.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Type @count or @inv in Quick Open to list matching symbols across every project.
+
+#### Step 3: Switch Modules & Projects with m:
+
+Type m: followed by a module or project name (or click m: Modules) to switch editor tabs and record a Jump Bar history entry automatically.
+
+- **What:** Instant cross-project module switcher inside Quick Open.
+- **Why:** Eliminates hunting through deep Solution Explorer trees.
+- **How:** Pressing Enter calls jumpToModuleAndNode() and pushes the visit onto Back/Forward history.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Use m: to switch between Core, ViewModel, and Screen modules in one keystroke.
+
+#### Step 4: Insert Verified Snippets Directly via n:
+
+Type n: (e.g. n:sdiv or n:bnd) to search verified multi-node Graph & .lui snippets and insert them straight onto your active canvas with Enter.
+
+- **What:** Direct snippet instantiation without leaving the keyboard.
+- **Why:** Drops formally verified State + Action + Invariant patterns onto your graph in two seconds.
+- **How:** Calls instantiateIdeSnippet() with clean non-overlapping coordinates and full undo support.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Try typing n:bnd in Quick Open to drop a Bounded Counter pattern cleanly.
+
+#### Step 5: Search All 120 Rule-12 Tutorials with ?
+
+Type ? followed by any topic (e.g. ?peek, ?llvm, ?analyzer) to launch any interactive Guided Visual Tutorial directly from Quick Open.
+
+- **What:** Instant access to LeanUI’s entire 120-module interactive learning library.
+- **Why:** Keeps contextual learning one keystroke away while staying in flow.
+- **How:** Pressing Enter on a tutorial row launches tutorialController.startGuidedTutorial().
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Whenever you forget a workflow, press ⇧⌘O and type ? followed by the feature name.
+
+#### Step 6: Peek Any Symbol Inline with Alt+Enter
+
+Highlight any symbol result in Quick Open and press Alt+Enter (or Alt+Click) to open Visual Studio Peek Definition right on top of your current canvas.
+
+- **What:** Zero-navigation symbol preview directly from Quick Open.
+- **Why:** Verify a formula or invariant signature without losing your current canvas pan/zoom.
+- **How:** Invokes openPeekDefinition(nodeId) instead of navigating away.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Use Alt+Enter on any symbol in Quick Open to inspect its .lui source and wires inline.
+
+**Shortcut:** `Alt+Enter`
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open Xcode Open Quickly / VS Go To All (⇧⌘O / Ctrl+T) from the Jump Bar | `#idewJumpQuickOpenBtn, #ideJumpBar` | 1800ms |
+| 2 | Filter Solution-wide symbols using the @ Symbols category pill | `#idewQuickOpenFilters` | 1900ms |
+| 3 | Switch to m: Modules to browse every project module in the Solution | `#idewQuickOpenFilters` | 1900ms |
+| 4 | Filter n: Snippets to insert verified patterns straight from the keyboard | `#idewQuickOpenFilters` | 1900ms |
+| 5 | Close Quick Open cleanly with Esc | `#idewQuickOpenCloseBtn` | 1500ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `⇧⌘O / Ctrl+T` | Open Quick Open / Go To All Omnibox |
+| `↑ / ↓ / Enter` | Select and open highlighted result |
+| `Alt+Enter` | Peek Definition for highlighted symbol |
+
+- **Pro Tip:** Fuzzy subsequence matching works with initials—typing `wb` matches `withinBounds` immediately.
+- **Pro Tip:** AI agents share identical search semantics via the `leanui_quick_open_search` MCP tool.
+
+---
+
+## 10. Solution Architecture (.dgml), Diagnostics & Git Changes
+
+> **Visualize Solution module dependencies & Martin coupling (.dgml/Mermaid), triage Crash/Counterexample reports, and review structural Git Changes with per-node Revert & Stash.**
+> **Difficulty:** `advanced` · **Estimated Time:** `6 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Combines Visual Studio’s Solution Architecture Dependency Graph (.dgml, Martin Coupling Metrics, Layer Boundary Validation), Xcode’s Crash & Proof Counterexample Triage, and Structural Git Changes with per-node Revert & Stash/Pop Shelf.
+
+**When to use:** Use Architecture to keep multi-module dependencies clean and export .dgml diagrams; use Changes to review edits, generate commit messages, revert individual nodes, or stash WIP graphs.
+
+### Key Concepts
+
+- **Martin Instability (I = Ce / (Ca + Ce)):** Measures module stability from 0 (maximally stable core) to 1 (volatile leaf UI) alongside ARCH001/ARCH002 layer rules.
+- **Structural Graph Diff & Stash:** Semantic node/wire diff against baseline with surgical per-node Revert and persistent named Stashes.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open Solution Architecture & Dependency Graph (Alt+⇧+D)
+
+Press Alt+Shift+D or click 🏛 Architecture inside Instruments to view a live SVG dependency diagram of every module in your Solution.
+
+- **What:** Interactive Solution-wide module dependency graph with layer classification (Domain, ViewModel, UI, Infra, Shared).
+- **Why:** Prevents architectural spaghetti and circular dependencies as Solutions scale to dozens of modules.
+- **How:** buildSolutionDependencyArchitecture() discovers references, imports, and shared symbols across all projects.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click any module box in the SVG diagram to jump straight to that module in your Solution.
+
+**Shortcut:** `Alt+Shift+D`
+
+<!-- screen: ide-architecture-dgml | Solution Architecture Dependency Graph (.dgml), Martin Coupling & Crash/Proof Counterexample Triage -->
+
+#### Step 2: Audit Martin Coupling (Ca, Ce, I) & Export .dgml / Mermaid
+
+Inspect Afferent (Ca), Efferent (Ce), and Instability (I) per module, check ARCH001/ARCH002 layer rules, and export standard Visual Studio .dgml XML or Mermaid.
+
+- **What:** Quantitative architecture health metrics + zero-friction .dgml and .mmd export.
+- **Why:** Shares live verified architecture diagrams directly with Visual Studio teams and technical RFC docs.
+- **How:** Generates valid `http://schemas.microsoft.com/vs/2009/dgml` XML and Mermaid flowchart markup.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Export .dgml to inspect your LeanUI Solution architecture directly inside Visual Studio.
+
+#### Step 3: Xcode Diagnostics & Proof Counterexample Triage
+
+Review symbolicated crash reports, invariant violations, and unfinished `sorry` proofs with stack frames, state snapshots, Jump to Node, and Ask Agent to Fix.
+
+- **What:** Unified formal counterexample & runtime crash triage feed across the entire Solution.
+- **Why:** Turns cryptic runtime failures into clickable node references and 1-click AI root-cause fixes.
+- **How:** collectDiagnosticReports() evaluates every invariant and Lean theorem against live state.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Test a failing state in Immediate REPL (`:set count = 99`) and watch the counterexample report appear here.
+
+#### Step 4: Open Structural Git Changes & Code Review (Alt+⇧+C)
+
+Press Alt+Shift+C or open 🔀 Changes in the Symbols panel to inspect structural graph diffs (+ Added, ~ Modified, - Removed, ⚡ Wire Deltas) against baseline.
+
+- **What:** Semantic SpecGraph diff viewer with AI-ready Conventional Commit message generation.
+- **Why:** Reviewing raw JSON diffs is noisy; structural graph diffs show exact node and wire intent cleanly.
+- **How:** computeStructuralGraphDiff() compares live nodes & wires against your clean module baseline.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Insert a snippet or edit a node in your app and open 🔀 Changes to review the live structural diff.
+
+**Shortcut:** `Alt+Shift+C`
+
+<!-- screen: ide-git-changes-stash | Structural Git Changes, AI-Ready Commit Summary, Per-Node Revert & Persistent Stash Shelf -->
+
+#### Step 5: Revert Individual Nodes or Accept Clean Baseline
+
+Click ↺ on any added, modified, or removed node entry to undo just that node’s change cleanly without rolling back the rest of your work.
+
+- **What:** Surgical single-node undo (Xcode Discard Change / VS Undo Pending Change).
+- **Why:** Lets you keep good graph edits while discarding an experimental node or property tweak.
+- **How:** revertNodeChange() restores the node (and incident baseline wires) undoably.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click ✓ Accept Baseline after committing so your working tree returns to 0 changes.
+
+#### Step 6: Stash & Pop Work-In-Progress Graph Snapshots
+
+Name your current work-in-progress graph and click 📦 Stash to shelve it persistently, then click Pop anytime to restore it cleanly.
+
+- **What:** Persistent named Git Stash / Visual Studio Shelveset manager for SpecGraphs.
+- **Why:** Safely pause an experiment, switch context, and pop your exact graph back later—even across browser reloads.
+- **How:** Persisted inside `graphStashes` in the `ideWorkbench` slice and callable via `leanui_structural_diff_and_stash`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Stash your current graph before trying a bold refactor so you can Pop it back in one click.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 🏛 Architecture (Alt+Shift+D) to inspect the live SVG Solution Dependency Graph | `[data-prof-tab="architecture"], #panel-profiler` | 2000ms |
+| 2 | Inspect Martin Coupling metrics & Visual Studio .dgml / Mermaid export | `#idewExportDgmlBtn, #panel-profiler` | 1900ms |
+| 3 | Review Xcode Diagnostics & Proof Counterexample Triage feed | `#idewProfBody .idew-list, #panel-profiler` | 1900ms |
+| 4 | Open 🔀 Changes (Alt+Shift+C) to inspect structural graph diffs & Conventional Commits | `[data-nav-tab="changes"], #panel-navigate` | 2000ms |
+| 5 | Create a named Graph Stash snapshot in the persistent Stash Shelf | `#idewCreateStashBtn, #panel-navigate` | 1900ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Alt+Shift+D` | Open Solution Architecture (.dgml) & Diagnostics Triage |
+| `Alt+Shift+C` | Open Structural Git Changes, Revert & Stash Shelf |
+
+- **Pro Tip:** Use Copy next to the AI-ready Conventional Commit box to get an instant accurate commit message summarizing node and wire deltas.
+- **Pro Tip:** AI agents can audit architecture violations and generate `.dgml` or stashes via `leanui_analyze_solution_architecture` and `leanui_structural_diff_and_stash`.
 

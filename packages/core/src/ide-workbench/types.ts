@@ -383,6 +383,10 @@ export interface IdeWorkbenchSnapshot {
   analyzerRuleOverrides?: Partial<Record<AnalyzerRuleId, AnalyzerSeverity>>;
   archives?: ReleaseArchiveRecord[];
   customSnippets?: IdeCodeSnippet[];
+  watchExpressions?: WatchExpressionItem[];
+  dataWatchpoints?: DataWatchpointItem[];
+  exceptionSettings?: DebugExceptionSettings;
+  graphStashes?: GraphStashRecord[];
 }
 
 export interface SafeRefactorGraphResult {
@@ -585,4 +589,133 @@ export interface MemoryOwnershipReport {
   cycles: string[][];
   orphanNodeIds: string[];
   ownershipChains: Array<{ stateName: string; mutators: string[]; readers: string[]; views: string[]; invariants: string[] }>;
+}
+
+/* ============================================================================
+ * 7. ROUND 3: QUICK OPEN OMNIBOX, WATCH EXPRESSIONS & DATA WATCHPOINTS,
+ *    SOLUTION ARCHITECTURE (.DGML) + CRASH/COUNTEREXAMPLE TRIAGE & GIT CHANGES
+ * ========================================================================== */
+
+export type QuickOpenCategory = 'all' | 'symbol' | 'module' | 'snippet' | 'tutorial';
+
+export interface QuickOpenMatch {
+  id: string;
+  category: Exclude<QuickOpenCategory, 'all'>;
+  title: string;
+  subtitle: string;
+  detail: string;
+  badge: string;
+  score: number;
+  moduleId?: string;
+  nodeId?: string;
+  snippetId?: string;
+  tutorialId?: string;
+}
+
+export interface WatchExpressionItem {
+  id: string;
+  expr: string;
+  label?: string;
+  lastValue?: string;
+  lastType?: string;
+  error?: string;
+  changed?: boolean;
+}
+
+export interface DataWatchpointItem {
+  id: string;
+  stateName: string;
+  condition?: string;
+  mode: 'break' | 'log';
+  enabled: boolean;
+  hitCount: number;
+  lastValue?: string;
+}
+
+export interface DebugExceptionSettings {
+  breakOnInvariantViolation: boolean;
+  breakOnExprError: boolean;
+  breakOnGuardBlocked: boolean;
+  breakOnOutOfBounds: boolean;
+}
+
+export type ArchitectureLayer = 'Domain' | 'ViewModel' | 'UI' | 'Infra' | 'Shared';
+
+export interface ModuleDependencyNode {
+  moduleId: string;
+  moduleName: string;
+  projectName: string;
+  layer: ArchitectureLayer;
+  nodeCount: number;
+  afferentCa: number;
+  efferentCe: number;
+  instability: number;
+  dependsOn: string[];
+}
+
+export interface ArchitectureLayerViolation {
+  id: string;
+  fromModule: string;
+  toModule: string;
+  rule: string;
+  severity: 'error' | 'warning';
+  detail: string;
+}
+
+export interface SolutionArchitectureReport {
+  solutionName: string;
+  modules: ModuleDependencyNode[];
+  edges: Array<{ fromId: string; toId: string; kind: 'import' | 'project_ref' | 'shared_symbol' }>;
+  cycles: string[][];
+  violations: ArchitectureLayerViolation[];
+  avgInstability: number;
+  dgmlXml: string;
+  mermaidDiagram: string;
+}
+
+export interface DiagnosticCrashReport {
+  id: string;
+  timestamp: number;
+  severity: 'fatal' | 'invariant_violation' | 'proof_failure' | 'runtime_error';
+  title: string;
+  moduleId: string;
+  moduleName: string;
+  nodeId?: string;
+  nodeName?: string;
+  formula?: string;
+  stateSnapshot: Record<string, unknown>;
+  frames: string[];
+  suggestion: string;
+}
+
+export interface GraphChangeEntry {
+  id: string;
+  kind: 'added' | 'modified' | 'removed' | 'wire_added' | 'wire_removed';
+  targetId: string;
+  targetName: string;
+  nodeKind?: string;
+  detail: string;
+  beforeSummary?: string;
+  afterSummary?: string;
+}
+
+export interface StructuralDiffReport {
+  baseTitle: string;
+  addedCount: number;
+  modifiedCount: number;
+  removedCount: number;
+  wireDeltaCount: number;
+  entries: GraphChangeEntry[];
+  suggestedCommitMessage: string;
+}
+
+export interface GraphStashRecord {
+  id: string;
+  name: string;
+  createdAt: number;
+  moduleId: string;
+  moduleName: string;
+  nodeCount: number;
+  edgeCount: number;
+  graph: SpecGraph;
 }

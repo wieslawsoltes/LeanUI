@@ -5519,6 +5519,22 @@ function bootstrap(): void {
       ideWorkbenchController.openTestNavigator(true);
       return;
     }
+    // Round 3 Xcode / Visual Studio Shortcuts: ⇧⌘O / Ctrl+T (Quick Open Omnibox), Alt+⇧+D (Architecture .dgml), Alt+⇧+C (Git Changes & Stash)
+    if ((mod && e.shiftKey && key === 'o') || (e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && key === 't')) {
+      e.preventDefault();
+      ideWorkbenchController.openQuickOpen();
+      return;
+    }
+    if (e.altKey && e.shiftKey && !mod && key === 'd') {
+      e.preventDefault();
+      ideWorkbenchController.openArchitecture();
+      return;
+    }
+    if (e.altKey && e.shiftKey && !mod && key === 'c') {
+      e.preventDefault();
+      ideWorkbenchController.openGitChanges();
+      return;
+    }
 
     // Alt+Shift+S = Open IDE State & Snapshot Manager, Alt+Shift+K = Instant Quick Snapshot, Alt+G = Guided Tutorials Hub
     if (e.altKey && !e.shiftKey && !mod && key === 'g') {
@@ -5710,6 +5726,9 @@ function bootstrap(): void {
           inp.focus();
         }
       });
+    },
+    launchTutorial: (tutorialId) => {
+      void tutorialController.startGuidedTutorial(tutorialId);
     }
   });
 

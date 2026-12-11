@@ -395,6 +395,9 @@ export function initSearchDialog(
     { id: 'cmd_static_ana', label: 'Open Static Analyzer Ruleset (ANA001–ANA008) & Coverage', extra: 'Alt+⇧+A · Analyzer', run: () => ideWorkbenchController.openStaticAnalyzer() },
     { id: 'cmd_cov_overlay', label: 'Toggle Live Execution Coverage Overlay on Canvas', extra: '🎨 Coverage', run: () => ideWorkbenchController.toggleCanvasCoverageOverlay() },
     { id: 'cmd_organizer', label: 'Open Organizer (Release Archives, Capabilities & Publish)', extra: 'Alt+⇧+O · Organizer', run: () => ideWorkbenchController.openOrganizer() },
+    { id: 'cmd_quick_open', label: 'Open Quickly / Go To All (Symbols, Modules, Snippets & Tutorials)', extra: '⇧⌘O / Ctrl+T', run: () => ideWorkbenchController.openQuickOpen() },
+    { id: 'cmd_arch_dgml', label: 'Open Solution Architecture (.dgml), Coupling & Crash/Proof Triage', extra: 'Alt+⇧+D · Arch', run: () => ideWorkbenchController.openArchitecture() },
+    { id: 'cmd_git_changes', label: 'Open Structural Git Changes, Per-Node Revert & Stash Shelf', extra: 'Alt+⇧+C · Changes', run: () => ideWorkbenchController.openGitChanges() },
     { id: 'cmd_wf', label: 'Open Solution Workflow & Dependency Graph', extra: 'Architecture', run: () => callbacks.openWorkflowTab() },
     {
       id: 'cmd_scale',

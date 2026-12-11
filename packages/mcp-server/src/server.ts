@@ -813,7 +813,7 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'list_ide_capabilities',
-    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 93 MCP tools, 246 node kinds, 66 presets, 45 codegen targets, Solution/Project/Item templates, data providers, layout modes, Xcode/VS IDE workbench tools, and GenUI cards.',
+    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 97 MCP tools, 246 node kinds, 66 presets, 45 codegen targets, Solution/Project/Item templates, data providers, layout modes, Xcode/VS IDE workbench tools, and GenUI cards.',
     inputSchema: { type: 'object', properties: {} }
   },
   ...EXTRA_MCP_TOOLS,

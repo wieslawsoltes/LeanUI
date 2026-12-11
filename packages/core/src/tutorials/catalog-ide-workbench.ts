@@ -856,5 +856,362 @@ export const IDE_WORKBENCH_TUTORIALS: readonly FeatureTutorialModule[] = [
       { id: 'org_b4', caption: 'Switch to ✓ Test Navigator (Alt+Shift+T) and run all Solution proofs', targetSelector: '[data-nav-tab="tests"], #panel-navigate', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-nav-tab="tests"]' }, { kind: 'click', selector: '#idewRunAllTestsBtn' }] },
       { id: 'org_b5', caption: 'Inspect green Pass/Fail test diamonds across every module', targetSelector: '#idewNavBody .idew-list, #panel-navigate', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '#idewNavBody .idew-list' }] }
     ]
+  },
+
+  /* =========================================================================
+   * 8. XCODE OPEN QUICKLY (⇧⌘O) / VISUAL STUDIO GO TO ALL (Ctrl+T) OMNIBOX
+   * ========================================================================= */
+  {
+    id: 'ide_quick_open_omnibox',
+    title: 'Quick Open Omnibox (⇧⌘O / Go To All)',
+    shortTitle: 'Quick Open (⇧⌘O)',
+    tagline: 'Jump instantaneously across Symbols (@), Modules (m:), Snippets (n:), and Tutorials (?) with keyboard navigation and inline Alt+Enter Peek Definition.',
+    category: 'workspace',
+    difficulty: 'beginner',
+    estimatedMinutes: 4,
+    order: 31,
+    dockPanels: ['navigate'],
+    learningPresetKey: 'counter',
+    tags: ['quick-open', 'open-quickly', 'go-to-all', 'omnibox', 'fuzzy', 'navigation', 'xcode', 'visual-studio'],
+    steps: [
+      {
+        id: 'qo_1_open',
+        title: 'Launch Xcode Open Quickly / VS Go To All',
+        body: 'Press ⇧⌘O (macOS), Ctrl+T (Visual Studio), or click ⌘O Quick in the Jump Bar to open the unified fuzzy navigation omnibox.',
+        what: 'Keyboard-first fuzzy search dialog spanning every symbol, module, snippet, and tutorial in LeanUI.',
+        why: 'Navigates 100+ module Solutions in under a second without reaching for the mouse.',
+        how: 'searchQuickOpen() ranks exact, prefix, substring, and subsequence matches deterministically.',
+        targetSelector: '#idewJumpQuickOpenBtn, #ideJumpBar',
+        placement: 'bottom',
+        shortcut: '⇧⌘O / Ctrl+T',
+        tryItLabel: 'Open Quick Open Omnibox',
+        tryItActions: [{ kind: 'click', selector: '#idewJumpQuickOpenBtn' }],
+        liveAppHint: 'Press ⇧⌘O or Ctrl+T anytime in your own Solution to jump straight to any symbol or module.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'set_stage', mode: 'graph' }, { kind: 'click', selector: '#idewJumpQuickOpenBtn' }]
+      },
+      {
+        id: 'qo_2_symbols',
+        title: 'Filter Symbols Across All Modules with @ or s:',
+        body: 'Prefix your query with @ or click the @ Symbols pill to filter every State, Action, Computed, Invariant, Theorem, and View across the entire Solution.',
+        what: 'Solution-wide symbol filtering with λ formal-proof badges and active-module boosting.',
+        why: 'Jump straight to any state or invariant definition without remembering which module owns it.',
+        how: 'Uses indexSolutionSymbols() across all projects and ranks active-module matches first.',
+        targetSelector: '#idewQuickOpenBackdrop, #ideJumpBar',
+        placement: 'bottom',
+        liveAppHint: 'Type @count or @inv in Quick Open to list matching symbols across every project.',
+        prepareActions: [{ kind: 'click', selector: '#idewJumpQuickOpenBtn' }]
+      },
+      {
+        id: 'qo_3_modules',
+        title: 'Switch Modules & Projects with m:',
+        body: 'Type m: followed by a module or project name (or click m: Modules) to switch editor tabs and record a Jump Bar history entry automatically.',
+        what: 'Instant cross-project module switcher inside Quick Open.',
+        why: 'Eliminates hunting through deep Solution Explorer trees.',
+        how: 'Pressing Enter calls jumpToModuleAndNode() and pushes the visit onto Back/Forward history.',
+        targetSelector: '#idewQuickOpenBackdrop, #ideJumpBar',
+        placement: 'bottom',
+        liveAppHint: 'Use m: to switch between Core, ViewModel, and Screen modules in one keystroke.',
+        prepareActions: [{ kind: 'click', selector: '#idewJumpQuickOpenBtn' }]
+      },
+      {
+        id: 'qo_4_snippets',
+        title: 'Insert Verified Snippets Directly via n:',
+        body: 'Type n: (e.g. n:sdiv or n:bnd) to search verified multi-node Graph & .lui snippets and insert them straight onto your active canvas with Enter.',
+        what: 'Direct snippet instantiation without leaving the keyboard.',
+        why: 'Drops formally verified State + Action + Invariant patterns onto your graph in two seconds.',
+        how: 'Calls instantiateIdeSnippet() with clean non-overlapping coordinates and full undo support.',
+        targetSelector: '#idewQuickOpenBackdrop, #ideJumpBar',
+        placement: 'bottom',
+        liveAppHint: 'Try typing n:bnd in Quick Open to drop a Bounded Counter pattern cleanly.',
+        prepareActions: [{ kind: 'click', selector: '#idewJumpQuickOpenBtn' }]
+      },
+      {
+        id: 'qo_5_tutorials',
+        title: 'Search All 120 Rule-12 Tutorials with ?',
+        body: 'Type ? followed by any topic (e.g. ?peek, ?llvm, ?analyzer) to launch any interactive Guided Visual Tutorial directly from Quick Open.',
+        what: 'Instant access to LeanUI’s entire 120-module interactive learning library.',
+        why: 'Keeps contextual learning one keystroke away while staying in flow.',
+        how: 'Pressing Enter on a tutorial row launches tutorialController.startGuidedTutorial().',
+        targetSelector: '#idewQuickOpenBackdrop, #ideJumpBar',
+        placement: 'bottom',
+        liveAppHint: 'Whenever you forget a workflow, press ⇧⌘O and type ? followed by the feature name.',
+        prepareActions: [{ kind: 'click', selector: '#idewJumpQuickOpenBtn' }]
+      },
+      {
+        id: 'qo_6_alt_peek',
+        title: 'Peek Any Symbol Inline with Alt+Enter',
+        body: 'Highlight any symbol result in Quick Open and press Alt+Enter (or Alt+Click) to open Visual Studio Peek Definition right on top of your current canvas.',
+        what: 'Zero-navigation symbol preview directly from Quick Open.',
+        why: 'Verify a formula or invariant signature without losing your current canvas pan/zoom.',
+        how: 'Invokes openPeekDefinition(nodeId) instead of navigating away.',
+        targetSelector: '#idewJumpQuickOpenBtn, #ideJumpBar',
+        placement: 'bottom',
+        shortcut: 'Alt+Enter',
+        liveAppHint: 'Use Alt+Enter on any symbol in Quick Open to inspect its .lui source and wires inline.',
+        prepareActions: [{ kind: 'close_dialogs' }]
+      }
+    ],
+    help: {
+      summary: 'Unifies Apple Xcode’s Open Quickly (⇧⌘O) and Microsoft Visual Studio’s Go To All (Ctrl+T) into a single keyboard-first fuzzy omnibox covering Symbols, Modules, Verified Snippets, and all 120 Guided Tutorials.',
+      whenToUse: 'Use constantly as your primary navigation hub across large Solutions, snippet insertion, and inline symbol peeking.',
+      keyConcepts: [
+        { term: 'Prefix Filters (@, m:, n:, ?)', detail: 'Scope fuzzy search instantaneously to Symbols (@ or s:), Modules (m:), Snippets (n:), or Tutorials (?).' },
+        { term: 'Alt+Enter Peek Integration', detail: 'Opens Visual Studio Peek Definition on the highlighted symbol without changing your canvas viewport.' }
+      ],
+      shortcuts: [
+        { keys: '⇧⌘O / Ctrl+T', action: 'Open Quick Open / Go To All Omnibox' },
+        { keys: '↑ / ↓ / Enter', action: 'Select and open highlighted result' },
+        { keys: 'Alt+Enter', action: 'Peek Definition for highlighted symbol' }
+      ],
+      proTips: [
+        'Fuzzy subsequence matching works with initials—typing `wb` matches `withinBounds` immediately.',
+        'AI agents share identical search semantics via the `leanui_quick_open_search` MCP tool.'
+      ],
+      docsPath: 'guide-xcode-vs-ide-workbench.html',
+      relatedFeatureIds: ['ide_jumpbar_and_peek_definition', 'panel_navigate']
+    },
+    showcase: [
+      { id: 'qo_b1', caption: 'Open Xcode Open Quickly / VS Go To All (⇧⌘O / Ctrl+T) from the Jump Bar', targetSelector: '#idewJumpQuickOpenBtn, #ideJumpBar', durationMs: 1800, cursorClick: true, actions: [{ kind: 'click', selector: '#idewJumpQuickOpenBtn' }] },
+      { id: 'qo_b2', caption: 'Filter Solution-wide symbols using the @ Symbols category pill', targetSelector: '#idewQuickOpenFilters', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '[data-qo-cat="symbol"]' }] },
+      { id: 'qo_b3', caption: 'Switch to m: Modules to browse every project module in the Solution', targetSelector: '#idewQuickOpenFilters', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '[data-qo-cat="module"]' }] },
+      { id: 'qo_b4', caption: 'Filter n: Snippets to insert verified patterns straight from the keyboard', targetSelector: '#idewQuickOpenFilters', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '[data-qo-cat="snippet"]' }] },
+      { id: 'qo_b5', caption: 'Close Quick Open cleanly with Esc', targetSelector: '#idewQuickOpenCloseBtn', durationMs: 1500, cursorClick: true, actions: [{ kind: 'click', selector: '#idewQuickOpenCloseBtn' }] }
+    ]
+  },
+
+  /* =========================================================================
+   * 9. WATCH EXPRESSIONS, DATA WATCHPOINTS (LLDB) & EXCEPTION SETTINGS
+   * ========================================================================= */
+  {
+    id: 'ide_watch_watchpoints_and_exceptions',
+    title: 'Data Watchpoints, Watch Expressions & Exception Settings',
+    shortTitle: 'Watchpoints & Exceptions',
+    tagline: 'Pin live ExprEngine Watch Expressions, attach LLDB/VS Data Breakpoints (Watchpoints) on State mutations, and configure Exception & Invariant Break Settings.',
+    category: 'debugging_testing',
+    difficulty: 'intermediate',
+    estimatedMinutes: 5,
+    order: 32,
+    dockPanels: ['debug'],
+    learningPresetKey: 'counter',
+    tags: ['watch', 'watchpoints', 'data-breakpoints', 'lldb', 'exceptions', 'debugger', 'xcode', 'visual-studio'],
+    steps: [
+      {
+        id: 'wp_1_open',
+        title: 'Open the Debugger Watch & Watchpoints Workbench',
+        body: 'Focus the Bottom Dock Debug tab to access Watch Expressions, Data Breakpoints (LLDB Watchpoints), and Visual Studio Exception Settings alongside the Immediate Window REPL.',
+        what: 'Complete state-mutation debugging suite integrated directly into LeanUI’s deterministic runtime.',
+        why: 'Pinpoints the exact step when a state variable changes unexpectedly or violates a formal invariant.',
+        how: 'All watchpoints and exception settings persist cleanly in the `ideWorkbench` state slice.',
+        targetSelector: '#panel-debug, #dockBottom',
+        placement: 'top',
+        liveAppHint: 'Open Debug in your own project to inspect live Watch Expressions and add Data Watchpoints.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'focus_dock', panel: 'debug' }]
+      },
+      {
+        id: 'wp_2_watch_expr',
+        title: 'Pin Live Watch Expressions Across Timeline Frames',
+        body: 'Add custom ExprEngine formulas like `maxLimit - count` or `count >= maxLimit` in Watch Expressions to monitor derived values at any step.',
+        what: 'Live reactive Watch panel evaluated on every step and timeline scrub.',
+        why: 'Eliminates adding temporary computed nodes just to inspect a derived invariant condition.',
+        how: 'evaluateWatchExpressions() runs ExprEngine against the active frame and highlights changed values.',
+        targetSelector: '#dbgWatchForm, #panel-debug',
+        placement: 'top',
+        liveAppHint: 'Add a Watch Expression for a key invariant boundary (e.g. `maxLimit - count`) in your app.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'debug' }]
+      },
+      {
+        id: 'wp_3_add_watchpoint',
+        title: 'Attach an LLDB / Visual Studio Data Watchpoint',
+        body: 'Pick any State node in the Data Breakpoints dropdown, optionally enter a condition like `count > 5`, choose Break or Log, and click + Watch.',
+        what: 'Hardware-style Data Breakpoint watching any write to a specific State field.',
+        why: 'Catches unwanted state mutations regardless of which Action, Input, or REPL command triggered them.',
+        how: 'evaluateDataWatchpoints() compares prevState vs nextState and fires whenever the condition holds.',
+        targetSelector: '#dbgWatchpointForm, #panel-debug',
+        placement: 'top',
+        liveAppHint: 'Attach a Break watchpoint on your primary state variable to pause the instant it crosses a threshold.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'debug' }]
+      },
+      {
+        id: 'wp_4_hit_counter',
+        title: 'Trigger & Inspect Live Watchpoint Hit Counters',
+        body: 'Mutate watched state via Live Preview or `:set count = 8` in the Immediate REPL to watch the hit counter increment and debugger pause automatically.',
+        what: 'Live hit-count badge (`hits: N`) and captured value readout per watchpoint.',
+        why: 'Confirms how many times and with what exact value a state transition occurred.',
+        how: 'checkWatchpointsOnTransition() updates hitCount, pauses in Break mode, and logs toast alerts.',
+        targetSelector: '#dbgWatchpointList, #panel-debug',
+        placement: 'top',
+        liveAppHint: 'Test your watchpoint using `:set <state> = <val>` in the Immediate REPL right above.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'debug' }]
+      },
+      {
+        id: 'wp_5_exceptions',
+        title: 'Configure Visual Studio Exception & Invariant Settings',
+        body: 'Toggle Break on Invariant Violation, Expr Eval Error, Guard Blocked, or State Out-of-Bounds to control exactly which anomalies pause execution.',
+        what: 'Four granular exception & formal-violation break policies.',
+        why: 'Lets you break aggressively on every blocked guard during deep debugging or stay focused only on invariant violations.',
+        how: 'Persisted in `exceptionSettings` inside `ideWorkbench` and synced with `state.debug.breakOnViolation`.',
+        targetSelector: '#dbgExceptionSettingsBox, #panel-debug',
+        placement: 'top',
+        liveAppHint: 'Enable "Invariant Violation" and "Expr Eval Error" while building complex actions.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'debug' }]
+      },
+      {
+        id: 'wp_6_mcp_parity',
+        title: 'Automate Watch & Watchpoint Checks via MCP',
+        body: 'AI agents can evaluate Watch Expressions and simulate Data Watchpoint transitions programmatically using `leanui_debug_watch_and_watchpoints`.',
+        what: 'Full Rule 11 MCP parity for watch evaluation, watchpoint transition testing, and exception policies.',
+        why: 'Allows automated debugging agents to test state transitions and report exact watchpoint triggers.',
+        how: 'Exposed in `@leanui/mcp-server` alongside the 96 other LeanUI Studio tools.',
+        targetSelector: '#panel-debug, #dockBottom',
+        placement: 'top',
+        liveAppHint: 'Ask the Studio Agent to evaluate a list of Watch Expressions against your current ViewModel state.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'debug' }]
+      }
+    ],
+    help: {
+      summary: 'Adds Visual Studio Watch Expressions, Data Breakpoints (Xcode LLDB Watchpoints on State writes with conditional expressions & hit counters), and persistent Exception & Invariant Break Settings to LeanUI’s Debugger.',
+      whenToUse: 'Use whenever tracking down which action mutated a State variable, testing threshold conditions, or tuning which formal/runtime failures pause the debugger.',
+      keyConcepts: [
+        { term: 'Data Breakpoint / Watchpoint', detail: 'Monitors any mutation to a named State field and pauses (Break) or alerts (Log) when an optional condition holds.' },
+        { term: 'Exception & Invariant Settings', detail: 'Independent checkboxes for Invariant Violation, Expr Eval Error, Guard Blocked, and State Out-of-Bounds.' }
+      ],
+      shortcuts: [
+        { keys: 'F5 / F10', action: 'Continue / Step Next Node in Execution Path' },
+        { keys: 'F9', action: 'Toggle Breakpoint on Selected Node' }
+      ],
+      proTips: [
+        'Use Log mode on a Data Watchpoint to monitor noisy state writes without pausing the UI.',
+        'Combine Watch Expressions with Timeline scrubbing to watch derived formulas evolve backward and forward in time.'
+      ],
+      docsPath: 'guide-xcode-vs-ide-workbench.html',
+      relatedFeatureIds: ['ide_debugger_repl_and_view_hierarchy', 'panel_debug']
+    },
+    showcase: [
+      { id: 'wp_b1', caption: 'Open the Debugger panel with Watch Expressions, Watchpoints & Exception Settings', targetSelector: '#panel-debug, #dockBottom', durationMs: 1800, cursorClick: true, actions: [{ kind: 'focus_dock', panel: 'debug' }] },
+      { id: 'wp_b2', caption: 'Pin derived ExprEngine formulas in Watch Expressions', targetSelector: '#dbgWatchForm, #panel-debug', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '#dbgWatchForm' }] },
+      { id: 'wp_b3', caption: 'Attach a Data Watchpoint on a State field (Break or Log on mutation)', targetSelector: '#dbgWatchpointForm, #panel-debug', durationMs: 2000, cursorClick: true, actions: [{ kind: 'pulse', selector: '#dbgWatchpointForm' }] },
+      { id: 'wp_b4', caption: 'Inspect live Watchpoint hit counts and captured values', targetSelector: '#dbgWatchpointList, #panel-debug', durationMs: 1800, cursorClick: false, actions: [{ kind: 'pulse', selector: '#dbgWatchpointList' }] },
+      { id: 'wp_b5', caption: 'Configure persistent Visual Studio Exception & Invariant Settings', targetSelector: '#dbgExceptionSettingsBox, #panel-debug', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '#dbgExceptionSettingsBox' }] }
+    ]
+  },
+
+  /* =========================================================================
+   * 10. SOLUTION ARCHITECTURE (.DGML), CRASH TRIAGE & STRUCTURAL GIT CHANGES
+   * ========================================================================= */
+  {
+    id: 'ide_architecture_dgml_and_git_changes',
+    title: 'Solution Architecture (.dgml), Diagnostics & Git Changes',
+    shortTitle: 'Architecture & Git Changes',
+    tagline: 'Visualize Solution module dependencies & Martin coupling (.dgml/Mermaid), triage Crash/Counterexample reports, and review structural Git Changes with per-node Revert & Stash.',
+    category: 'workspace',
+    difficulty: 'advanced',
+    estimatedMinutes: 6,
+    order: 33,
+    dockPanels: ['profiler', 'navigate'],
+    learningPresetKey: 'counter',
+    tags: ['architecture', 'dgml', 'coupling', 'layer-validation', 'diagnostics', 'crash', 'git-changes', 'stash', 'diff', 'xcode', 'visual-studio'],
+    steps: [
+      {
+        id: 'arch_1_open',
+        title: 'Open Solution Architecture & Dependency Graph (Alt+⇧+D)',
+        body: 'Press Alt+Shift+D or click 🏛 Architecture inside Instruments to view a live SVG dependency diagram of every module in your Solution.',
+        what: 'Interactive Solution-wide module dependency graph with layer classification (Domain, ViewModel, UI, Infra, Shared).',
+        why: 'Prevents architectural spaghetti and circular dependencies as Solutions scale to dozens of modules.',
+        how: 'buildSolutionDependencyArchitecture() discovers references, imports, and shared symbols across all projects.',
+        targetSelector: '[data-prof-tab="architecture"], #panel-profiler',
+        placement: 'top',
+        shortcut: 'Alt+Shift+D',
+        liveAppHint: 'Click any module box in the SVG diagram to jump straight to that module in your Solution.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="architecture"]' }]
+      },
+      {
+        id: 'arch_2_coupling_dgml',
+        title: 'Audit Martin Coupling (Ca, Ce, I) & Export .dgml / Mermaid',
+        body: 'Inspect Afferent (Ca), Efferent (Ce), and Instability (I) per module, check ARCH001/ARCH002 layer rules, and export standard Visual Studio .dgml XML or Mermaid.',
+        what: 'Quantitative architecture health metrics + zero-friction .dgml and .mmd export.',
+        why: 'Shares live verified architecture diagrams directly with Visual Studio teams and technical RFC docs.',
+        how: 'Generates valid `http://schemas.microsoft.com/vs/2009/dgml` XML and Mermaid flowchart markup.',
+        targetSelector: '#idewExportDgmlBtn, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Export .dgml to inspect your LeanUI Solution architecture directly inside Visual Studio.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="architecture"]' }]
+      },
+      {
+        id: 'arch_3_diagnostics',
+        title: 'Xcode Diagnostics & Proof Counterexample Triage',
+        body: 'Review symbolicated crash reports, invariant violations, and unfinished `sorry` proofs with stack frames, state snapshots, Jump to Node, and Ask Agent to Fix.',
+        what: 'Unified formal counterexample & runtime crash triage feed across the entire Solution.',
+        why: 'Turns cryptic runtime failures into clickable node references and 1-click AI root-cause fixes.',
+        how: 'collectDiagnosticReports() evaluates every invariant and Lean theorem against live state.',
+        targetSelector: '#idewProfBody, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Test a failing state in Immediate REPL (`:set count = 99`) and watch the counterexample report appear here.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="architecture"]' }]
+      },
+      {
+        id: 'arch_4_git_changes',
+        title: 'Open Structural Git Changes & Code Review (Alt+⇧+C)',
+        body: 'Press Alt+Shift+C or open 🔀 Changes in the Symbols panel to inspect structural graph diffs (+ Added, ~ Modified, - Removed, ⚡ Wire Deltas) against baseline.',
+        what: 'Semantic SpecGraph diff viewer with AI-ready Conventional Commit message generation.',
+        why: 'Reviewing raw JSON diffs is noisy; structural graph diffs show exact node and wire intent cleanly.',
+        how: 'computeStructuralGraphDiff() compares live nodes & wires against your clean module baseline.',
+        targetSelector: '[data-nav-tab="changes"], #panel-navigate',
+        placement: 'right',
+        shortcut: 'Alt+Shift+C',
+        liveAppHint: 'Insert a snippet or edit a node in your app and open 🔀 Changes to review the live structural diff.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'navigate' }, { kind: 'click', selector: '[data-nav-tab="changes"]' }]
+      },
+      {
+        id: 'arch_5_revert_node',
+        title: 'Revert Individual Nodes or Accept Clean Baseline',
+        body: 'Click ↺ on any added, modified, or removed node entry to undo just that node’s change cleanly without rolling back the rest of your work.',
+        what: 'Surgical single-node undo (Xcode Discard Change / VS Undo Pending Change).',
+        why: 'Lets you keep good graph edits while discarding an experimental node or property tweak.',
+        how: 'revertNodeChange() restores the node (and incident baseline wires) undoably.',
+        targetSelector: '#idewResetBaseBtn, #panel-navigate',
+        placement: 'right',
+        liveAppHint: 'Click ✓ Accept Baseline after committing so your working tree returns to 0 changes.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'navigate' }, { kind: 'click', selector: '[data-nav-tab="changes"]' }]
+      },
+      {
+        id: 'arch_6_stash_shelf',
+        title: 'Stash & Pop Work-In-Progress Graph Snapshots',
+        body: 'Name your current work-in-progress graph and click 📦 Stash to shelve it persistently, then click Pop anytime to restore it cleanly.',
+        what: 'Persistent named Git Stash / Visual Studio Shelveset manager for SpecGraphs.',
+        why: 'Safely pause an experiment, switch context, and pop your exact graph back later—even across browser reloads.',
+        how: 'Persisted inside `graphStashes` in the `ideWorkbench` slice and callable via `leanui_structural_diff_and_stash`.',
+        targetSelector: '#idewCreateStashBtn, #panel-navigate',
+        placement: 'right',
+        tryItLabel: 'Create Graph Stash',
+        tryItActions: [{ kind: 'click', selector: '#idewCreateStashBtn' }],
+        liveAppHint: 'Stash your current graph before trying a bold refactor so you can Pop it back in one click.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'navigate' }, { kind: 'click', selector: '[data-nav-tab="changes"]' }]
+      }
+    ],
+    help: {
+      summary: 'Combines Visual Studio’s Solution Architecture Dependency Graph (.dgml, Martin Coupling Metrics, Layer Boundary Validation), Xcode’s Crash & Proof Counterexample Triage, and Structural Git Changes with per-node Revert & Stash/Pop Shelf.',
+      whenToUse: 'Use Architecture to keep multi-module dependencies clean and export .dgml diagrams; use Changes to review edits, generate commit messages, revert individual nodes, or stash WIP graphs.',
+      keyConcepts: [
+        { term: 'Martin Instability (I = Ce / (Ca + Ce))', detail: 'Measures module stability from 0 (maximally stable core) to 1 (volatile leaf UI) alongside ARCH001/ARCH002 layer rules.' },
+        { term: 'Structural Graph Diff & Stash', detail: 'Semantic node/wire diff against baseline with surgical per-node Revert and persistent named Stashes.' }
+      ],
+      shortcuts: [
+        { keys: 'Alt+Shift+D', action: 'Open Solution Architecture (.dgml) & Diagnostics Triage' },
+        { keys: 'Alt+Shift+C', action: 'Open Structural Git Changes, Revert & Stash Shelf' }
+      ],
+      proTips: [
+        'Use Copy next to the AI-ready Conventional Commit box to get an instant accurate commit message summarizing node and wire deltas.',
+        'AI agents can audit architecture violations and generate `.dgml` or stashes via `leanui_analyze_solution_architecture` and `leanui_structural_diff_and_stash`.'
+      ],
+      docsPath: 'guide-xcode-vs-ide-workbench.html',
+      relatedFeatureIds: ['ide_static_analyzer_and_coverage', 'ide_organizer_snippets_and_tests']
+    },
+    showcase: [
+      { id: 'arch_b1', caption: 'Open 🏛 Architecture (Alt+Shift+D) to inspect the live SVG Solution Dependency Graph', targetSelector: '[data-prof-tab="architecture"], #panel-profiler', durationMs: 2000, cursorClick: true, actions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="architecture"]' }] },
+      { id: 'arch_b2', caption: 'Inspect Martin Coupling metrics & Visual Studio .dgml / Mermaid export', targetSelector: '#idewExportDgmlBtn, #panel-profiler', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '#idewExportDgmlBtn' }] },
+      { id: 'arch_b3', caption: 'Review Xcode Diagnostics & Proof Counterexample Triage feed', targetSelector: '#idewProfBody .idew-list, #panel-profiler', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '#idewProfBody' }] },
+      { id: 'arch_b4', caption: 'Open 🔀 Changes (Alt+Shift+C) to inspect structural graph diffs & Conventional Commits', targetSelector: '[data-nav-tab="changes"], #panel-navigate', durationMs: 2000, cursorClick: true, actions: [{ kind: 'focus_dock', panel: 'navigate' }, { kind: 'click', selector: '[data-nav-tab="changes"]' }] },
+      { id: 'arch_b5', caption: 'Create a named Graph Stash snapshot in the persistent Stash Shelf', targetSelector: '#idewCreateStashBtn, #panel-navigate', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '#idewCreateStashBtn' }] }
+    ]
   }
 ];
