@@ -264,6 +264,11 @@ import { ideStateManager } from './ui/ide-state-manager.js';
 import { openIdeStateManagerDialog } from './ui/ide-state-manager-dialog.js';
 import { tutorialController } from './ui/tutorial-engine.js';
 import { ideWorkbenchController } from './ui/ide-workbench-panels.js';
+import {
+  openAstRefactoringModal,
+  openUndoRedoPreviewPopover,
+  registerRefactoringWorkbenchCallbacks
+} from './ui/refactoring-workbench-ui.js';
 import { renderInspector } from './ui/inspector.js';
 import {
   ensureCrossOriginIsolation,
@@ -1616,21 +1621,58 @@ function loadSolution(sln: LeanUISolution): void {
 function undo(): void {
   const prev = state.history.past.pop();
   if (!prev) return;
-  state.history.future.push(captureSnapshot(state));
+  const label = prev.meta?.label || 'Previous State';
+  state.history.future.push(captureSnapshot(state, { label: `Redo: ${label}`, category: prev.meta?.category || 'edit', domain: prev.meta?.domain || 'graph' }));
   applySnapshot(state, prev);
   syncRuntimeStateSchema(state, false);
   refreshAll({ rebuildPreview: true });
-  showToast('Undo');
+  showToast(`↶ Undo: ${label}`);
 }
 
 function redo(): void {
   const next = state.history.future.pop();
   if (!next) return;
-  state.history.past.push(captureSnapshot(state));
+  const label = next.meta?.label || 'Next State';
+  state.history.past.push(captureSnapshot(state, { label: label.replace(/^Redo:\s*/, ''), category: next.meta?.category || 'edit', domain: next.meta?.domain || 'graph' }));
   applySnapshot(state, next);
   syncRuntimeStateSchema(state, false);
   refreshAll({ rebuildPreview: true });
-  showToast('Redo');
+  showToast(`↷ ${label}`);
+}
+
+function jumpHistory(direction: 'undo' | 'redo', steps: number): void {
+  const count = Math.max(1, Math.round(steps));
+  let lastLabel = '';
+  for (let i = 0; i < count; i++) {
+    if (direction === 'undo') {
+      const prev = state.history.past.pop();
+      if (!prev) break;
+      lastLabel = prev.meta?.label || `Step -${i + 1}`;
+      state.history.future.push(
+        captureSnapshot(state, {
+          label: `Redo: ${lastLabel}`,
+          category: prev.meta?.category || 'edit',
+          domain: prev.meta?.domain || 'graph'
+        })
+      );
+      applySnapshot(state, prev);
+    } else {
+      const next = state.history.future.pop();
+      if (!next) break;
+      lastLabel = next.meta?.label || `Step +${i + 1}`;
+      state.history.past.push(
+        captureSnapshot(state, {
+          label: lastLabel.replace(/^Redo:\s*/, ''),
+          category: next.meta?.category || 'edit',
+          domain: next.meta?.domain || 'graph'
+        })
+      );
+      applySnapshot(state, next);
+    }
+  }
+  syncRuntimeStateSchema(state, false);
+  refreshAll({ rebuildPreview: true });
+  showToast(`${direction === 'undo' ? '↶ Undid' : '↷ Redid'} ${count} step(s): ${lastLabel}`);
 }
 
 async function runRealLeanVerification(): Promise<void> {
@@ -3369,11 +3411,15 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
   positionFloatingMenu(menu, clientX, clientY);
 }
 
-function loadSpecGraph(graph: SpecGraph, resetHistory = true): void {
+function loadSpecGraph(
+  graph: SpecGraph,
+  resetHistory = true,
+  historyMeta?: { label?: string; category?: 'refactor' | 'edit' | 'lui' | 'lean4' | 'layout' | 'ai'; domain?: 'graph' | 'lui' | 'lean4' | 'cross' }
+): void {
   state.navStack = [];
   state.editingTemplate = null;
   if (resetHistory) clearHistory(state);
-  else pushHistory(state);
+  else pushHistory(state, historyMeta?.label, historyMeta?.category, historyMeta?.domain);
   state.appTitle = graph.title || 'GeneratedApp';
   state.nodes = cloneGraph(graph.nodes);
   state.edges = cloneGraph(graph.edges);
@@ -4411,6 +4457,9 @@ function bootstrap(): void {
   // Undo / Redo / Auto-Layout
   getRequiredEl('undoBtn').addEventListener('click', undo);
   getRequiredEl('redoBtn').addEventListener('click', redo);
+  document.getElementById('historyPreviewBtn')?.addEventListener('click', () => {
+    openUndoRedoPreviewPopover();
+  });
 
   const layoutModeSelect = document.getElementById('layoutModeSelect') as HTMLSelectElement | null;
   layoutModeSelect?.addEventListener('change', () => {
@@ -5288,6 +5337,14 @@ function bootstrap(): void {
             shortcut: '⌘⇧L',
             onSelect: () => void runRealLeanVerification()
           },
+          {
+            id: `code_ast_refactor_${panelId}`,
+            icon: '🛠',
+            label: 'AST Refactor & Live Diff Preview…',
+            shortcut: 'Ctrl+Alt+T',
+            tone: 'accent',
+            onSelect: () => openAstRefactoringModal({ domain: targetKey === 'lean' ? 'lean4' : 'all' })
+          },
           { kind: 'separator' },
           {
             id: `code_diagram_${panelId}`,
@@ -5560,7 +5617,12 @@ function bootstrap(): void {
     }
     if (e.ctrlKey && e.altKey && !e.shiftKey && key === 't') {
       e.preventDefault();
-      ideWorkbenchController.openJetBrainsTab('refactor');
+      openAstRefactoringModal({ domain: 'all' });
+      return;
+    }
+    if (e.ctrlKey && e.altKey && !e.shiftKey && key === 'z') {
+      e.preventDefault();
+      openUndoRedoPreviewPopover();
       return;
     }
     if (e.altKey && e.shiftKey && !mod && key === 'h') {
@@ -5791,6 +5853,17 @@ function bootstrap(): void {
     launchTutorial: (tutorialId) => {
       void tutorialController.startGuidedTutorial(tutorialId);
     }
+  });
+
+  // Register Unified AST Refactoring Workbench & Transactional Undo/Redo Preview callbacks
+  registerRefactoringWorkbenchCallbacks({
+    state,
+    applyRefactoredGraph: (nextGraph, label, category, domain) => {
+      loadSpecGraph(nextGraph, false, { label, category, domain });
+      ideWorkbenchController.renderAll();
+    },
+    jumpHistory,
+    onRerenderWorkbench: () => ideWorkbenchController.renderAll()
   });
 
   // Initialize Rule 12 Interactive Guided Visual Tutorials, Feature Help, From-Scratch Builder & Compact Showcase Player

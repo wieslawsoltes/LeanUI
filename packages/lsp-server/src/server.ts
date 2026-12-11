@@ -141,7 +141,7 @@ export class LeanUILspServer {
             documentFormattingProvider: true,
             foldingRangeProvider: true,
             codeActionProvider: {
-              codeActionKinds: ['quickfix', 'source.format']
+              codeActionKinds: ['quickfix', 'refactor', 'refactor.extract', 'refactor.inline', 'refactor.rewrite', 'source.format']
             },
             codeLensProvider: { resolveProvider: false },
             executeCommandProvider: {

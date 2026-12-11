@@ -72,7 +72,10 @@ const STEP_SCREENS = {
   jb_http_1_open: { id: 'jb-http-client', cap: 'JetBrains .http Scratch Client, Response Assertions, 1-Click Typed DataSource Generator & Code Cleanup' },
   prof_dt_1_open: { id: 'prof-dottrace-flamegraph', cap: 'JetBrains dotTrace — 60 FPS Timeline Swimlanes, Interactive SVG Flame Graph, Hot Spots & Speedscope Export' },
   prof_dt_5_heat_overlay: { id: 'prof-canvas-heat-overlay', cap: 'Live Canvas Performance & Memory Heat Overlay — Inline Per-Node ms & KB Telemetry Badges' },
-  prof_dm_1_open: { id: 'prof-dotmemory-dominators', cap: 'JetBrains dotMemory — GC Generations, Snapshot Diff, Dominator Tree, Retention Path to GC Root & Leak Inspections' }
+  prof_dm_1_open: { id: 'prof-dotmemory-dominators', cap: 'JetBrains dotMemory — GC Generations, Snapshot Diff, Dominator Tree, Retention Path to GC Root & Leak Inspections' },
+  ref_ast_1_open: { id: 'refactor-preview-diff', cap: 'Unified AST Refactoring Workbench — Capture-Avoiding Rename with Live Graph, .lui & Lean 4 Unified Diff Preview' },
+  ref_ast_4_lean4: { id: 'refactor-lean4-lui-workbench', cap: 'Lean 4 & .lui AST Refactorings — Promote Invariant to Lean 4 Theorem, Extract Lemma & Live Lean 4 AST Diff' },
+  ur_prev_1_open: { id: 'refactor-undo-redo-preview', cap: 'Transactional Undo / Redo Timeline Preview — Multi-Step History with Live Graph, .lui & Lean 4 Diffs' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

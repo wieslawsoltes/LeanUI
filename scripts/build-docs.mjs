@@ -121,6 +121,7 @@ const DOC_SECTIONS = [
       { file: 'guide-xcode-vs-ide-workbench.md', slug: 'guide-xcode-vs-ide-workbench', label: 'Xcode & Visual Studio Pro IDE Workbench', badge: 'New' },
       { file: 'guide-jetbrains-workbench.md', slug: 'guide-jetbrains-workbench', label: 'JetBrains Pro IDE Workbench (SSR, History, HTTP)', badge: 'New' },
       { file: 'guide-memory-performance-profiling.md', slug: 'guide-memory-performance-profiling', label: 'Memory & Performance Profiling (dotTrace / dotMemory)', badge: 'New' },
+      { file: 'guide-ast-refactoring-and-undo-preview.md', slug: 'guide-ast-refactoring-and-undo-preview', label: 'AST Refactoring Engine & Undo/Redo Preview', badge: 'New' },
       { file: 'guide-guided-tutorials-and-showcases.md', slug: 'guide-guided-tutorials-and-showcases', label: 'Guided Visual Tutorials & Showcases (Rule 12)', badge: 'Rule 12' },
       { file: 'guide-ide-state-manager.md', slug: 'guide-ide-state-manager', label: 'IDE State & Snapshot Manager', badge: 'New' },
       { file: 'guide-ui-ux-hierarchy-and-toolbar-system.md', slug: 'guide-ui-ux-hierarchy-and-toolbar-system', label: 'UI/UX Hierarchy & Command Bar (Rule 9)', badge: 'Rules' },

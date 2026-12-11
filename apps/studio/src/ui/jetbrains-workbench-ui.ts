@@ -31,6 +31,7 @@ import {
 } from '@leanui/core';
 import { getPrimarySelectedNodeId, syncActiveModuleToSolution, syncActiveSubProgramBack, toRuntimeGraph, type StudioState } from '../state.js';
 import { showToast } from './dom.js';
+import { openAstRefactoringModal, openUndoRedoPreviewPopover } from './refactoring-workbench-ui.js';
 
 export type JetBrainsNavSubView = 'ssr' | 'refactor' | 'templates' | 'history';
 
@@ -164,6 +165,16 @@ export function renderJetBrainsNavTab(body: HTMLElement, ctx: JetBrainsUiContext
 
     body.innerHTML = `
       ${subBar}
+      <div class="idew-section-hdr"><span>Unified AST Refactoring Workbench (22 Transforms)</span><span>Live Diff Preview</span></div>
+      <div class="idew-snippet-card">
+        <div class="idew-row">
+          <button type="button" class="idew-btn is-primary" id="jbOpenAstRefactorBtn">🛠 AST Refactor &amp; Preview (Ctrl+Alt+T)</button>
+          <button type="button" class="idew-btn" id="jbOpenLuiRefactorBtn">λ .lui AST</button>
+          <button type="button" class="idew-btn" id="jbOpenLeanRefactorBtn">∀ Lean 4 AST</button>
+          <button type="button" class="idew-btn" id="jbOpenUndoPreviewBtn">⏱ Undo/Redo Preview (${ctx.state.history.past.length}/${ctx.state.history.future.length})</button>
+        </div>
+      </div>
+
       <div class="idew-section-hdr"><span>JetBrains Safe Delete Audit (Alt+Delete)</span><span>${selNode ? escapeHtml(selNode.name) : 'None'}</span></div>
       ${
         audit
@@ -210,6 +221,19 @@ export function renderJetBrainsNavTab(body: HTMLElement, ctx: JetBrainsUiContext
         </div>
       </div>
     `;
+
+    body.querySelector('#jbOpenAstRefactorBtn')?.addEventListener('click', () => {
+      openAstRefactoringModal({ domain: 'all' });
+    });
+    body.querySelector('#jbOpenLuiRefactorBtn')?.addEventListener('click', () => {
+      openAstRefactoringModal({ domain: 'lui' });
+    });
+    body.querySelector('#jbOpenLeanRefactorBtn')?.addEventListener('click', () => {
+      openAstRefactoringModal({ domain: 'lean4' });
+    });
+    body.querySelector('#jbOpenUndoPreviewBtn')?.addEventListener('click', () => {
+      openUndoRedoPreviewPopover();
+    });
 
     body.querySelector('#jbExecSafeDelBtn')?.addEventListener('click', () => {
       if (!selId) return;

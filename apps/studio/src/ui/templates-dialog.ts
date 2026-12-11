@@ -13,6 +13,7 @@ import {
 } from '@leanui/core';
 import { tutorialController } from './tutorial-engine.js';
 import { ideWorkbenchController } from './ide-workbench-panels.js';
+import { openAstRefactoringModal, openUndoRedoPreviewPopover } from './refactoring-workbench-ui.js';
 import {
   syncActiveModuleToSolution,
   syncActiveSubProgramBack,
@@ -406,6 +407,10 @@ export function initSearchDialog(
     { id: 'cmd_dottrace', label: 'Open JetBrains dotTrace CPU, Timeline & Flame Graph Profiler', extra: 'Alt+⇧+I · dotTrace', run: () => ideWorkbenchController.openProfilerTab('instruments') },
     { id: 'cmd_dotmemory', label: 'Open JetBrains dotMemory Heap, Dominators & Leak Analyzer', extra: 'Alt+⇧+M · dotMemory', run: () => ideWorkbenchController.openDotMemory() },
     { id: 'cmd_heat_cycle', label: 'Cycle Live Canvas Performance / Memory Heat Overlay', extra: 'Alt+⇧+P · Heat', run: () => ideWorkbenchController.cycleCanvasHeatMode() },
+    { id: 'cmd_ast_refactor', label: 'AST Refactoring Workbench & Live Diff Preview (Graph / .lui / Lean 4)', extra: 'Ctrl+Alt+T · 22 AST', run: () => openAstRefactoringModal({ domain: 'all' }) },
+    { id: 'cmd_ast_refactor_lean4', label: 'Lean 4 AST Refactorings (Extract Lemma, Promote Invariant, Generalize, Harden)', extra: 'Lean 4 AST', run: () => openAstRefactoringModal({ domain: 'lean4' }) },
+    { id: 'cmd_ast_refactor_lui', label: '.lui Language AST Refactorings (Normalize, Explicit Types, Block/Shorthand)', extra: '.lui AST', run: () => openAstRefactoringModal({ domain: 'lui' }) },
+    { id: 'cmd_undo_redo_preview', label: 'Open Transactional Undo / Redo Timeline & Multi-Representation Diff Preview', extra: 'Ctrl+Alt+Z · History', run: () => openUndoRedoPreviewPopover() },
     { id: 'cmd_wf', label: 'Open Solution Workflow & Dependency Graph', extra: 'Architecture', run: () => callbacks.openWorkflowTab() },
     {
       id: 'cmd_scale',

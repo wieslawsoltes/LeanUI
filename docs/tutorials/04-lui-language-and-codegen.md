@@ -4,7 +4,7 @@ Round-trip effortlessly between visual graphs and textual `.lui` source code wit
 
 <!-- screen: track-codegen-lui | Track 4 Live Studio Screen · Bidirectional Graph ⇄ .lui Split Editor & Lean 4 Compiler Proofs -->
 
-## Included Feature Tutorials (8 Modules)
+## Included Feature Tutorials (9 Modules)
 
 1. **Bidirectional Graph ⇄ .lui Split Editor & LSP** (7 steps · 6 showcase beats · `intermediate`)
 2. **Full-Screen .lui Studio & Compiler Proofs** (6 steps · 5 showcase beats · `intermediate`)
@@ -14,6 +14,7 @@ Round-trip effortlessly between visual graphs and textual `.lui` source code wit
 6. **Organizer Archives, Capabilities, Snippets & Test Navigator** (6 steps · 5 showcase beats · `intermediate`)
 7. **JetBrains Local History & Parameterized Live Templates** (6 steps · 5 showcase beats · `beginner`)
 8. **JetBrains .http Client & Typed DataSource Generator** (6 steps · 5 showcase beats · `intermediate`)
+9. **AST Refactoring Engine (Visual Graph, .lui & Lean 4)** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -717,4 +718,107 @@ AI agents can parse `.http` scripts, execute requests, verify assertions, and ma
 
 - **Pro Tip:** After generating a DataSource node, open 📦 Organizer (Alt+Shift+O) to verify the `network_client` capability audit.
 - **Pro Tip:** Use `POST` requests with custom JSON bodies to quickly test creation payloads and infer schemas for new entities.
+
+---
+
+## 9. AST Refactoring Engine (Visual Graph, .lui & Lean 4)
+
+> **Execute 22 capture-avoiding AST refactorings across Visual Graph, .lui AST, and Lean 4 Proofs with live Graph / .lui / Lean 4 unified diffs and Canvas Ghost Preview.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Complete AST Refactoring Engine spanning Visual Graph, `.lui` AST, and Lean 4 AST with 22 verified transforms, capture-avoiding rename, De Morgan negation, algebraic simplification, Lean 4 lemma extraction, live multi-representation unified diffs, checkable atomic edits, and Canvas Ghost Preview.
+
+**When to use:** Use whenever renaming symbols, extracting computed metrics or helper Lean 4 lemmas, simplifying expressions, normalizing `.lui` AST, or restructuring graph subprograms safely.
+
+### Key Concepts
+
+- **Capture-Avoiding Cross-AST Rename:** Updates Graph nodes, ExprAst variables, Action assignments, `{bindings}`, `.lui` AST, and Lean 4 AST while never corrupting strings, comments, or `.property` members.
+- **Lean 4 AST Parser & Rewriter:** Parses Lean 4 imports, declarations, binders, and tactic scripts to extract helper lemmas, generalize parameters, toggle theorem/lemma, convert proof modes, and harden tactics.
+- **Transactional Dry-Run Preview:** Computes Graph diff, `.lui` Myers diff, Lean 4 Myers diff, safety audit, and formal proof impact before mutating workspace state.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Launch the Unified AST Refactoring Workbench (Ctrl+Alt+T)
+
+Press Ctrl+Alt+T (or click 🛠 AST Refactor in Navigator, the .lui Editor toolbar, or the Proofs panel) to open all 22 AST refactorings grouped across Cross-AST, Visual Graph, .lui AST, and Lean 4 AST.
+
+- **What:** Unified 22-transform AST refactoring catalog covering Visual Graph, .lui, and Lean 4 simultaneously.
+- **Why:** Regex find-and-replace breaks string literals, member properties, comments, and proofs; AST rewriting guarantees capture-avoiding soundness across all 3 representations.
+- **How:** Powered by ExprAst Rewriter, LuiProgramAst, and LeanUI’s recursive-descent Lean 4 AST Parser.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** You can launch AST Refactoring from any stage—Graph, .lui Split, or Proofs—and filter by domain.
+
+<!-- screen: refactor-preview-diff | Unified AST Refactoring Workbench — Capture-Avoiding Rename with Live Graph, .lui & Lean 4 Unified Diff Preview -->
+
+#### Step 2: Inspect Live Multi-Representation Diffs (Graph + .lui + Lean 4)
+
+Type a new symbol name or parameter and watch Safety Checks, Formal Proof Impact, Atomic Checkable Edits, `.lui` unified `+`/`−` hunks, and Lean 4 AST hunks recompute live before touching a single node.
+
+- **What:** Transactional dry-run planner (`planRefactoring`) with Myers line-by-line unified diffs.
+- **Why:** Lets you verify that every ViewModel field, Action assignment, `{binding}`, `.lui` wire, and Lean 4 theorem updates cleanly BEFORE committing.
+- **How:** Toggle individual edit checkboxes to apply only the exact subset of AST edits you want.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Switch between ⬡ Graph & Edits, λ .lui AST Diff, and ∀ Lean 4 AST Diff inside the modal.
+
+#### Step 3: Toggle Canvas Ghost Preview Before Committing
+
+Click 👁 Ghost Preview on Canvas to highlight added (emerald), modified (amber), and removed (crimson) nodes directly on the live Visual Graph before applying.
+
+- **What:** Live spatial diff overlay on canvas nodes (`+ ADD`, `~ MOD`, `− DEL`).
+- **Why:** Gives instant spatial intuition of how a structural refactoring impacts your canvas architecture.
+- **How:** applyRefactorGhostOverlayToDom() maps `SpecGraphDiff.statusByNodeId` directly to live node cards.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Use Ghost Preview before running Extract Sub-Program, Wrap in Container, or Safe Delete.
+
+#### Step 4: Run Dedicated Lean 4 AST Refactorings
+
+Filter by Lean 4 AST to Promote Invariants to explicit `lean_theorem` nodes, Extract Helper Lemmas from tactic blocks, Generalize constants to typed `(bound : Nat)` binders, Toggle `theorem ↔ lemma`, Convert `tactic ↔ term`, or Harden `sorry`/bare `simp`.
+
+- **What:** Real Lean 4 lexer, AST parser, and proof-preserving rewriter.
+- **Why:** Eliminates repetitive theorem boilerplate and keeps formal proofs modular and sorry-free.
+- **How:** Also available via CLI (`leanui refactor`) and MCP (`leanui_refactor_preview`, `leanui_refactor_apply`, `leanui_refactor_lean4_ast`).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click 🛠 Refactor directly inside the Proofs panel header for 1-click Lean 4 theorem refactorings.
+
+<!-- screen: refactor-lean4-lui-workbench | Lean 4 & .lui AST Refactorings — Promote Invariant to Lean 4 Theorem, Extract Lemma & Live Lean 4 AST Diff -->
+
+#### Step 5: AST Refactorings Inside the .lui Editor & LSP 3.17
+
+Open the `.lui` Code Editor and click 🛠 Refactor to run Canonical Declaration Sorting, Explicit LeanType Inference, Block ↔ Shorthand Conversion, and AST-Safe Rename via LSP 3.17.
+
+- **What:** Native `.lui` AST transforms exposed both in Studio and `@leanui/lsp-server` (`refactor.rewrite`).
+- **Why:** Keeps text-first `.lui` files 100% bidirectionally synchronized with the Visual Graph and Lean 4.
+- **How:** Every applied refactoring records a semantic Undo/Redo transaction automatically.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Use `leanui refactor counter --kind lui_normalize_and_sort_ast` in CI or scripts.
+
+#### Step 6: Automate Refactorings via CLI & Rule 11 MCP Tools
+
+Run `leanui refactor <preset> --list` in CI or invoke `leanui_refactor_discover`, `leanui_refactor_preview`, `leanui_refactor_apply`, and `leanui_refactor_lean4_ast` from any MCP agent.
+
+- **What:** Full CLI + 4 typed MCP tools (108 total) mirroring every Studio AST refactoring.
+- **Why:** AI coding agents can inspect formal proof impact and `.lui` / Lean 4 diffs before mutating any workspace graph.
+- **How:** Every MCP apply call returns a structured `UndoRedoTransaction` metadata record.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Ask the Studio Agent to run `leanui_refactor_preview` before applying large renames.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open Unified AST Refactoring Workbench (Ctrl+Alt+T) | `#jbOpenAstRefactorBtn, #panel-navigate` | 2000ms |
+| 2 | Inspect live .lui AST unified diff (+ / − hunks) | `[data-ref-tab="lui"], #astRefactorModalBackdrop` | 2100ms |
+| 3 | Inspect live Lean 4 AST unified diff (ViewModel & Invariants) | `[data-ref-tab="lean4"], #astRefactorModalBackdrop` | 2100ms |
+| 4 | Toggle Canvas Ghost Preview to highlight affected nodes live | `#refGhostToggleBtn, #astRefactorModalBackdrop` | 1800ms |
+| 5 | Apply refactoring atomically as a labeled Undoable transaction | `#refApplyBtn, #astRefactorModalBackdrop` | 1800ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Ctrl+Alt+T` | Open AST Refactoring Workbench & Live Diff Preview |
+| `Ctrl+Alt+Z` | Open Transactional Undo / Redo Timeline Preview |
+
+- **Pro Tip:** Use `leanui_refactor_preview` and `leanui_refactor_apply` via MCP so AI agents always audit formal proof impact before applying structural edits.
+- **Pro Tip:** Check individual edit checkboxes in the preview dialog to cherry-pick exact AST changes.
 

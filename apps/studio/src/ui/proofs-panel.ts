@@ -10,6 +10,7 @@ import {
 } from '@leanui/core';
 import { toSpecGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import { notifyIdeStateDirty } from './ide-state-events.js';
+import { openAstRefactoringModal } from './refactoring-workbench-ui.js';
 import { bindMathUtilityEvents, renderFormulaBlock } from './math-render-helpers.js';
 import {
   bindProofVisualizerEvents,
@@ -394,6 +395,7 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
     <div class="proofs-topbar">
       ${kernelPill}
       <div class="proofs-actions">
+        <button type="button" class="btn btn-sm" id="proofsAstRefactorBtn" title="Lean 4 AST Refactorings (Extract Lemma, Promote Invariant, Generalize, Harden Tactics)">🛠 Refactor</button>
         <button type="button" class="btn btn-sm btn-primary" id="proofsAddRuleBtn">+ Proof Rule</button>
         <button type="button" class="btn btn-sm btn-emerald" id="proofsRunLeanBtn">λ Prove</button>
       </div>
@@ -412,6 +414,10 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
     notifyIdeStateDirty('proof_workbench');
     renderProofsPanel(state, callbacks);
   };
+
+  container.querySelector('#proofsAstRefactorBtn')?.addEventListener('click', () => {
+    openAstRefactoringModal({ domain: 'lean4' });
+  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-pv-notation]').forEach((btn) => {
     btn.addEventListener('click', () => {

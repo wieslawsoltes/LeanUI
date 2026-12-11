@@ -14,22 +14,26 @@ import {
   PRESETS,
   PRESET_LIST,
   SOLUTION_TEMPLATES,
+  applyRefactoringPlan,
   auditGraphFeatureCoverage,
   captureDotMemorySnapshot,
   clonePreset,
   createDefaultSolution,
   createSolutionFromTemplate,
+  discoverAvailableRefactorings,
   evaluateAtomicRuntime,
   exportDesignFile,
   getAllModules,
   importDesignFile,
   parseAndNormalizeSolution,
+  planRefactoring,
   resolveModuleGraph,
   runDotTraceProfile,
   sanitizeIdent,
   serializeSolution,
   type LeanUISolution,
   type PresetKey,
+  type RefactorKind,
   type SpecGraph
 } from '@leanui/core';
 import {
@@ -255,6 +259,7 @@ Interactive & Desktop Subcommands:
   leanui lang|lui emit|parse|format|check|prove|lsp-info   LeanUI Graph Language (.lui) & LSP 3.17 CLI
   leanui test run|gen|prove|examples|targets               Automated Testing Studio & Universal E2E
   leanui profile [preset] [--mode cpu|memory|all] [--speedscope out.json] [--heapsnapshot out.json] [--json]
+  leanui refactor [preset] [--list] [--kind <kind>] [--node <idOrName>] [--new-name <name>] [--apply] [--json]
   leanui doctor | build | codegen | verify | prove | git | tui | preview | vfs
 `);
       process.exit(0);
@@ -1164,6 +1169,81 @@ async function main() {
       }
       if (ssOut) console.log(`  ✓ Wrote Speedscope flamegraph to ${ssOut}`);
       if (hsOut) console.log(`  ✓ Wrote dotMemory heap snapshot to ${hsOut}`);
+    }
+    return;
+  }
+  if (rawArgv[0] === 'refactor') {
+    const rest = rawArgv.slice(1);
+    const presetArg = (rest.find((a) => !a.startsWith('-')) || 'counter') as PresetKey;
+    const asJson = rest.includes('--json');
+    const listOnly = rest.includes('--list');
+    const doApply = rest.includes('--apply');
+    const getFlag = (flag: string): string | undefined => {
+      const idx = rest.indexOf(flag);
+      return idx >= 0 && rest[idx + 1] ? rest[idx + 1] : undefined;
+    };
+    const kindArg = (getFlag('--kind') || 'ast_rename_symbol') as RefactorKind;
+    const nodeArg = getFlag('--node');
+    const newNameArg = getFlag('--new-name');
+    const lemmaNameArg = getFlag('--lemma-name');
+
+    if (!(presetArg in PRESETS)) {
+      console.error(`[LeanUI] Unknown preset '${presetArg}'.`);
+      process.exit(1);
+    }
+    const sln = createDefaultSolution();
+    const graph = clonePreset(presetArg);
+    const targetNode = nodeArg ? graph.nodes.find((n) => n.id === nodeArg || n.name === nodeArg) : graph.nodes[0];
+    const targetIds = targetNode ? [targetNode.id] : [];
+
+    if (listOnly) {
+      const items = discoverAvailableRefactorings(sln, graph, { selectedNodeIds: targetIds, domain: 'all' });
+      if (asJson) {
+        console.log(JSON.stringify({ preset: presetArg, count: items.length, items }, null, 2));
+      } else {
+        console.log(`\n[LeanUI AST Refactoring Catalog] Preset: ${presetArg} (${items.length} refactorings)`);
+        for (const it of items) {
+          console.log(`  ${it.applicable ? '✓' : '·'} [${it.domain.padEnd(5)}] ${it.kind} — ${it.title}`);
+        }
+      }
+      return;
+    }
+
+    const plan = planRefactoring(sln, graph, {
+      kind: kindArg,
+      targetNodeIds: targetIds,
+      params: {
+        ...(newNameArg ? { newName: newNameArg } : {}),
+        ...(lemmaNameArg ? { lemmaName: lemmaNameArg } : {})
+      }
+    });
+    const applied = doApply && plan.canApply ? applyRefactoringPlan(sln, graph, plan) : null;
+    if (asJson) {
+      console.log(
+        JSON.stringify(
+          {
+            preset: presetArg,
+            kind: plan.kind,
+            domain: plan.domain,
+            canApply: plan.canApply,
+            safe: plan.safe,
+            summary: plan.summary,
+            proofImpact: plan.proofImpact,
+            edits: plan.edits,
+            luiDiff: { additions: plan.luiDiff.additions, deletions: plan.luiDiff.deletions, unifiedText: plan.luiDiff.unifiedText },
+            leanDiff: { additions: plan.leanDiff.additions, deletions: plan.leanDiff.deletions, unifiedText: plan.leanDiff.unifiedText },
+            applied: applied ? applied.transaction.meta : null
+          },
+          null,
+          2
+        )
+      );
+    } else {
+      console.log(`\n[LeanUI AST Refactoring Preview] ${plan.title} (${plan.domain})`);
+      console.log(`  Status: ${plan.canApply ? '✓ READY' : '✗ BLOCKED'} | ${plan.proofImpact.summary}`);
+      console.log(`  Summary: ${plan.summary}`);
+      console.log(`  Diffs: .lui (+${plan.luiDiff.additions}/-${plan.luiDiff.deletions}) | Lean 4 (+${plan.leanDiff.additions}/-${plan.leanDiff.deletions})`);
+      if (applied) console.log(`  ✓ Applied transaction: ${applied.transaction.meta.id}`);
     }
     return;
   }

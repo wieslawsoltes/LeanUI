@@ -37,3 +37,4 @@ export * from './lang/index.js';
 export * from './tutorials/index.js';
 export * from './ide-workbench/index.js';
 export * from './profiling/index.js';
+export * from './refactoring/index.js';

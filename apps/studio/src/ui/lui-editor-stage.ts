@@ -28,6 +28,7 @@ import { pushHistory, toSpecGraph, type StudioCallbacks, type StudioState } from
 import { downloadFile, showToast } from './dom.js';
 import { notifyIdeStateDirty } from './ide-state-events.js';
 import { verifyWithLeanKernel } from './lean-bridge.js';
+import { openAstRefactoringModal } from './refactoring-workbench-ui.js';
 
 interface LuiEditorUiState {
   source: string;
@@ -360,6 +361,7 @@ export function renderLuiEditorStage(
       <div class="lui-toolbar-group" role="group" aria-label="LSP 3.17 Editing Tools">
         <button type="button" class="lui-btn" data-lui-format title="Format Document (Shift+Alt+F)">✦<span class="lui-btn-ext"> Format</span></button>
         <button type="button" class="lui-btn" data-lui-rename title="Rename Symbol (F2)">✎<span class="lui-btn-ext"> Rename</span></button>
+        <button type="button" class="lui-btn" data-lui-refactor title="AST Refactoring &amp; Diff Preview for .lui, Graph &amp; Lean 4 (Ctrl+Alt+T)">🛠<span class="lui-btn-ext"> Refactor</span></button>
         <button type="button" class="lui-btn" data-lui-refs title="Find All References (Shift+F12)">⊕<span class="lui-btn-ext"> Refs</span></button>
         <button type="button" class="lui-btn" data-lui-sync-from-graph title="Regenerate .lui from Visual Graph">↺<span class="lui-btn-ext"> Sync</span></button>
         <button type="button" class="lui-btn" data-lui-dl-lui title="Download .lui Source File">⬇<span class="lui-btn-ext"> .lui</span></button>
@@ -722,6 +724,13 @@ export function renderLuiEditorStage(
       rerender();
       showToast(`Renamed '${prep.placeholder}' → '${nextName.trim()}' (${fileEdits.length} edits)`);
     }
+  });
+  host.querySelector<HTMLButtonElement>('[data-lui-refactor]')?.addEventListener('click', () => {
+    const hitNodeId = compiled.sourceMap.lineToNodeId.get(uiState.cursorLine);
+    openAstRefactoringModal({
+      domain: 'lui',
+      targetNodeIds: hitNodeId ? [hitNodeId] : undefined
+    });
   });
   host.querySelector<HTMLButtonElement>('[data-lui-refs]')?.addEventListener('click', () => {
     const refs = getLuiReferences(uiState.source, { line: uiState.cursorLine, character: uiState.cursorCol });

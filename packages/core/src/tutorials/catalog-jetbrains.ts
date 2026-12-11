@@ -737,5 +737,263 @@ export const JETBRAINS_TUTORIALS: readonly FeatureTutorialModule[] = [
       { id: 'prof_dm_b4', caption: 'Toggle 🧠 Mem Heat to show retained KB telemetry pills directly on canvas nodes', targetSelector: '#dmMemHeatBtn, #panel-profiler', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '#dmMemHeatBtn' }] },
       { id: 'prof_dm_b5', caption: 'Turn off Mem Heat cleanly after inspection', targetSelector: '#dmMemHeatBtn, #panel-profiler', durationMs: 1600, cursorClick: true, actions: [{ kind: 'click', selector: '#dmMemHeatBtn' }] }
     ]
+  },
+
+  /* =========================================================================
+   * 7. UNIFIED AST REFACTORING WORKBENCH (VISUAL GRAPH <-> .LUI <-> LEAN 4)
+   * ========================================================================= */
+  {
+    id: 'ast_refactoring_workbench',
+    title: 'AST Refactoring Engine (Visual Graph, .lui & Lean 4)',
+    shortTitle: 'AST Refactoring',
+    tagline: 'Execute 22 capture-avoiding AST refactorings across Visual Graph, .lui AST, and Lean 4 Proofs with live Graph / .lui / Lean 4 unified diffs and Canvas Ghost Preview.',
+    category: 'language_codegen',
+    difficulty: 'intermediate',
+    estimatedMinutes: 7,
+    order: 40,
+    dockPanels: ['navigate', 'proofs'],
+    learningPresetKey: 'counter',
+    tags: ['refactoring', 'ast', 'lean4', 'lui', 'rename', 'extract-lemma', 'de-morgan', 'preview', 'diff'],
+    steps: [
+      {
+        id: 'ref_ast_1_open',
+        title: 'Launch the Unified AST Refactoring Workbench (Ctrl+Alt+T)',
+        body: 'Press Ctrl+Alt+T (or click 🛠 AST Refactor in Navigator, the .lui Editor toolbar, or the Proofs panel) to open all 22 AST refactorings grouped across Cross-AST, Visual Graph, .lui AST, and Lean 4 AST.',
+        what: 'Unified 22-transform AST refactoring catalog covering Visual Graph, .lui, and Lean 4 simultaneously.',
+        why: 'Regex find-and-replace breaks string literals, member properties, comments, and proofs; AST rewriting guarantees capture-avoiding soundness across all 3 representations.',
+        how: 'Powered by ExprAst Rewriter, LuiProgramAst, and LeanUI’s recursive-descent Lean 4 AST Parser.',
+        targetSelector: '#jbOpenAstRefactorBtn, #panel-navigate',
+        placement: 'right',
+        tryItLabel: 'Open AST Refactoring Workbench',
+        tryItActions: [{ kind: 'click', selector: '#jbOpenAstRefactorBtn' }],
+        liveAppHint: 'You can launch AST Refactoring from any stage—Graph, .lui Split, or Proofs—and filter by domain.',
+        prepareActions: [
+          { kind: 'close_dialogs' },
+          { kind: 'focus_dock', panel: 'navigate' },
+          { kind: 'click', selector: '[data-nav-tab="jetbrains"]' },
+          { kind: 'click', selector: '[data-jb-sub="refactor"]' }
+        ]
+      },
+      {
+        id: 'ref_ast_2_preview',
+        title: 'Inspect Live Multi-Representation Diffs (Graph + .lui + Lean 4)',
+        body: 'Type a new symbol name or parameter and watch Safety Checks, Formal Proof Impact, Atomic Checkable Edits, `.lui` unified `+`/`−` hunks, and Lean 4 AST hunks recompute live before touching a single node.',
+        what: 'Transactional dry-run planner (`planRefactoring`) with Myers line-by-line unified diffs.',
+        why: 'Lets you verify that every ViewModel field, Action assignment, `{binding}`, `.lui` wire, and Lean 4 theorem updates cleanly BEFORE committing.',
+        how: 'Toggle individual edit checkboxes to apply only the exact subset of AST edits you want.',
+        targetSelector: '#astRefactorModalBackdrop, #panel-navigate',
+        placement: 'top',
+        liveAppHint: 'Switch between ⬡ Graph & Edits, λ .lui AST Diff, and ∀ Lean 4 AST Diff inside the modal.',
+        prepareActions: [
+          { kind: 'focus_dock', panel: 'navigate' },
+          { kind: 'click', selector: '[data-nav-tab="jetbrains"]' },
+          { kind: 'click', selector: '[data-jb-sub="refactor"]' }
+        ]
+      },
+      {
+        id: 'ref_ast_3_ghost',
+        title: 'Toggle Canvas Ghost Preview Before Committing',
+        body: 'Click 👁 Ghost Preview on Canvas to highlight added (emerald), modified (amber), and removed (crimson) nodes directly on the live Visual Graph before applying.',
+        what: 'Live spatial diff overlay on canvas nodes (`+ ADD`, `~ MOD`, `− DEL`).',
+        why: 'Gives instant spatial intuition of how a structural refactoring impacts your canvas architecture.',
+        how: 'applyRefactorGhostOverlayToDom() maps `SpecGraphDiff.statusByNodeId` directly to live node cards.',
+        targetSelector: '#canvasViewport, #panel-navigate',
+        placement: 'top',
+        liveAppHint: 'Use Ghost Preview before running Extract Sub-Program, Wrap in Container, or Safe Delete.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'navigate' }]
+      },
+      {
+        id: 'ref_ast_4_lean4',
+        title: 'Run Dedicated Lean 4 AST Refactorings',
+        body: 'Filter by Lean 4 AST to Promote Invariants to explicit `lean_theorem` nodes, Extract Helper Lemmas from tactic blocks, Generalize constants to typed `(bound : Nat)` binders, Toggle `theorem ↔ lemma`, Convert `tactic ↔ term`, or Harden `sorry`/bare `simp`.',
+        what: 'Real Lean 4 lexer, AST parser, and proof-preserving rewriter.',
+        why: 'Eliminates repetitive theorem boilerplate and keeps formal proofs modular and sorry-free.',
+        how: 'Also available via CLI (`leanui refactor`) and MCP (`leanui_refactor_preview`, `leanui_refactor_apply`, `leanui_refactor_lean4_ast`).',
+        targetSelector: '#jbOpenLeanRefactorBtn, #panel-navigate',
+        placement: 'right',
+        tryItLabel: 'Open Lean 4 AST Refactorings',
+        tryItActions: [{ kind: 'click', selector: '#jbOpenLeanRefactorBtn' }],
+        liveAppHint: 'Click 🛠 Refactor directly inside the Proofs panel header for 1-click Lean 4 theorem refactorings.',
+        prepareActions: [
+          { kind: 'focus_dock', panel: 'navigate' },
+          { kind: 'click', selector: '[data-nav-tab="jetbrains"]' },
+          { kind: 'click', selector: '[data-jb-sub="refactor"]' }
+        ]
+      },
+      {
+        id: 'ref_ast_5_lui_lsp',
+        title: 'AST Refactorings Inside the .lui Editor & LSP 3.17',
+        body: 'Open the `.lui` Code Editor and click 🛠 Refactor to run Canonical Declaration Sorting, Explicit LeanType Inference, Block ↔ Shorthand Conversion, and AST-Safe Rename via LSP 3.17.',
+        what: 'Native `.lui` AST transforms exposed both in Studio and `@leanui/lsp-server` (`refactor.rewrite`).',
+        why: 'Keeps text-first `.lui` files 100% bidirectionally synchronized with the Visual Graph and Lean 4.',
+        how: 'Every applied refactoring records a semantic Undo/Redo transaction automatically.',
+        targetSelector: '#jbOpenLuiRefactorBtn, #panel-navigate',
+        placement: 'right',
+        liveAppHint: 'Use `leanui refactor counter --kind lui_normalize_and_sort_ast` in CI or scripts.',
+        prepareActions: [
+          { kind: 'focus_dock', panel: 'navigate' },
+          { kind: 'click', selector: '[data-nav-tab="jetbrains"]' },
+          { kind: 'click', selector: '[data-jb-sub="refactor"]' }
+        ]
+      },
+      {
+        id: 'ref_ast_6_mcp_cli',
+        title: 'Automate Refactorings via CLI & Rule 11 MCP Tools',
+        body: 'Run `leanui refactor <preset> --list` in CI or invoke `leanui_refactor_discover`, `leanui_refactor_preview`, `leanui_refactor_apply`, and `leanui_refactor_lean4_ast` from any MCP agent.',
+        what: 'Full CLI + 4 typed MCP tools (108 total) mirroring every Studio AST refactoring.',
+        why: 'AI coding agents can inspect formal proof impact and `.lui` / Lean 4 diffs before mutating any workspace graph.',
+        how: 'Every MCP apply call returns a structured `UndoRedoTransaction` metadata record.',
+        targetSelector: '#panel-navigate, #dockLeft',
+        placement: 'right',
+        liveAppHint: 'Ask the Studio Agent to run `leanui_refactor_preview` before applying large renames.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'navigate' }]
+      }
+    ],
+    help: {
+      summary: 'Complete AST Refactoring Engine spanning Visual Graph, `.lui` AST, and Lean 4 AST with 22 verified transforms, capture-avoiding rename, De Morgan negation, algebraic simplification, Lean 4 lemma extraction, live multi-representation unified diffs, checkable atomic edits, and Canvas Ghost Preview.',
+      whenToUse: 'Use whenever renaming symbols, extracting computed metrics or helper Lean 4 lemmas, simplifying expressions, normalizing `.lui` AST, or restructuring graph subprograms safely.',
+      keyConcepts: [
+        { term: 'Capture-Avoiding Cross-AST Rename', detail: 'Updates Graph nodes, ExprAst variables, Action assignments, `{bindings}`, `.lui` AST, and Lean 4 AST while never corrupting strings, comments, or `.property` members.' },
+        { term: 'Lean 4 AST Parser & Rewriter', detail: 'Parses Lean 4 imports, declarations, binders, and tactic scripts to extract helper lemmas, generalize parameters, toggle theorem/lemma, convert proof modes, and harden tactics.' },
+        { term: 'Transactional Dry-Run Preview', detail: 'Computes Graph diff, `.lui` Myers diff, Lean 4 Myers diff, safety audit, and formal proof impact before mutating workspace state.' }
+      ],
+      shortcuts: [
+        { keys: 'Ctrl+Alt+T', action: 'Open AST Refactoring Workbench & Live Diff Preview' },
+        { keys: 'Ctrl+Alt+Z', action: 'Open Transactional Undo / Redo Timeline Preview' }
+      ],
+      proTips: [
+        'Use `leanui_refactor_preview` and `leanui_refactor_apply` via MCP so AI agents always audit formal proof impact before applying structural edits.',
+        'Check individual edit checkboxes in the preview dialog to cherry-pick exact AST changes.'
+      ],
+      docsPath: 'guide-ast-refactoring-and-undo-preview.html',
+      relatedFeatureIds: ['undo_redo_preview_timeline', 'jb_local_history_and_live_templates']
+    },
+    showcase: [
+      { id: 'ref_ast_b1', caption: 'Open Unified AST Refactoring Workbench (Ctrl+Alt+T)', targetSelector: '#jbOpenAstRefactorBtn, #panel-navigate', durationMs: 2000, cursorClick: true, actions: [{ kind: 'focus_dock', panel: 'navigate' }, { kind: 'click', selector: '[data-nav-tab="jetbrains"]' }, { kind: 'click', selector: '[data-jb-sub="refactor"]' }, { kind: 'click', selector: '#jbOpenAstRefactorBtn' }] },
+      { id: 'ref_ast_b2', caption: 'Inspect live .lui AST unified diff (+ / − hunks)', targetSelector: '[data-ref-tab="lui"], #astRefactorModalBackdrop', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-ref-tab="lui"]' }] },
+      { id: 'ref_ast_b3', caption: 'Inspect live Lean 4 AST unified diff (ViewModel & Invariants)', targetSelector: '[data-ref-tab="lean4"], #astRefactorModalBackdrop', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-ref-tab="lean4"]' }] },
+      { id: 'ref_ast_b4', caption: 'Toggle Canvas Ghost Preview to highlight affected nodes live', targetSelector: '#refGhostToggleBtn, #astRefactorModalBackdrop', durationMs: 1800, cursorClick: true, actions: [{ kind: 'click', selector: '#refGhostToggleBtn' }] },
+      { id: 'ref_ast_b5', caption: 'Apply refactoring atomically as a labeled Undoable transaction', targetSelector: '#refApplyBtn, #astRefactorModalBackdrop', durationMs: 1800, cursorClick: true, actions: [{ kind: 'click', selector: '#refApplyBtn' }] }
+    ]
+  },
+
+  /* =========================================================================
+   * 8. TRANSACTIONAL UNDO / REDO TIMELINE & MULTI-REPRESENTATION PREVIEW
+   * ========================================================================= */
+  {
+    id: 'undo_redo_preview_timeline',
+    title: 'Transactional Undo / Redo Timeline & Diff Preview',
+    shortTitle: 'Undo/Redo Preview',
+    tagline: 'Preview exact Graph, .lui, and Lean 4 diffs plus live Canvas Ghost highlights for every past Undo and future Redo state before jumping N steps.',
+    category: 'debugging_testing',
+    difficulty: 'beginner',
+    estimatedMinutes: 5,
+    order: 41,
+    dockPanels: ['navigate'],
+    learningPresetKey: 'counter',
+    tags: ['undo', 'redo', 'preview', 'timeline', 'diff', 'history', 'transactions', 'rollback'],
+    steps: [
+      {
+        id: 'ur_prev_1_open',
+        title: 'Open Undo / Redo Timeline Preview (▾ or Ctrl+Alt+Z)',
+        body: 'Click the compact ▾ button right next to ↶ ↷ in the top bar (or press Ctrl+Alt+Z) to inspect your full Undo Stack (Past), HEAD, and Redo Stack (Future) with semantic transaction labels.',
+        what: 'Visual multi-step Undo/Redo transaction explorer with zero toolbar clutter.',
+        why: 'Blindly mashing Ctrl+Z loses track of what each step changed; the Timeline Preview lets you see every labeled edit and jump N steps safely.',
+        how: 'Every AST refactoring and graph edit pushes a labeled `GraphSnapshotMeta` record onto `state.history`.',
+        targetSelector: '#historyPreviewBtn, #undoBtn',
+        placement: 'bottom',
+        tryItLabel: 'Open Undo/Redo Timeline Preview',
+        tryItActions: [{ kind: 'click', selector: '#historyPreviewBtn' }],
+        liveAppHint: 'Press Ctrl+Alt+Z at any moment to compare HEAD against any prior or undone state.',
+        prepareActions: [{ kind: 'close_dialogs' }]
+      },
+      {
+        id: 'ur_prev_2_diff',
+        title: 'Inspect Graph, .lui & Lean 4 Diffs Before Jumping',
+        body: 'Select any Undo or Redo row to preview the exact node/wire delta, `.lui` line diff, and Lean 4 proof diff between HEAD and that checkpoint—with live Canvas Ghost highlights.',
+        what: 'Live `previewUndoRedoStep()` diff across all three LeanUI representations.',
+        why: 'Guarantees you never accidentally revert an important Lean 4 invariant or UI edit.',
+        how: 'Switch freely between ⬡ Graph, λ .lui, and ∀ Lean 4 diff tabs inside the preview popover.',
+        targetSelector: '#undoRedoPreviewPopover, #historyPreviewBtn',
+        placement: 'bottom',
+        liveAppHint: 'Look at the `+ / −` line counters on the `.lui` and `Lean 4` tabs to spot proof-affecting steps instantly.',
+        prepareActions: [{ kind: 'click', selector: '#historyPreviewBtn' }]
+      },
+      {
+        id: 'ur_prev_3_ghost',
+        title: 'Inspect Live Canvas Ghost Highlights on Target Checkpoint',
+        body: 'While previewing any Undo or Redo checkpoint, LeanUI overlays amber (`~ MOD`), emerald (`+ ADD`), and crimson (`− DEL`) badges directly on the visual canvas nodes.',
+        what: 'Real-time spatial preview of node additions, modifications, and removals.',
+        why: 'Lets you verify visual layout and dataflow consequences before restoring a historical snapshot.',
+        how: 'Automatically clears all ghost badges when you close the popover or commit the jump.',
+        targetSelector: '#canvasViewport, #undoRedoPreviewPopover',
+        placement: 'bottom',
+        liveAppHint: 'Click different checkpoints in the left timeline to animate the spatial diff live on the canvas.',
+        prepareActions: [{ kind: 'click', selector: '#historyPreviewBtn' }]
+      },
+      {
+        id: 'ur_prev_4_jump',
+        title: 'Jump N Steps Backward or Forward in One Atomic Click',
+        body: 'Click ↶ Undo N Step(s) or ↷ Redo N Step(s) to jump straight to your chosen checkpoint while preserving the entire opposite stack so you can jump right back if needed.',
+        what: 'Atomic multi-step transactional time-travel (`jumpHistory`).',
+        why: 'Moves effortlessly across multiple edits without losing intermediate history.',
+        how: 'Every intermediate snapshot is preserved cleanly on the Redo/Undo stack with its original label.',
+        targetSelector: '#undoJumpApplyBtn, #undoRedoPreviewPopover',
+        placement: 'bottom',
+        liveAppHint: 'Combine with JetBrains Local History Labels for long-term named milestones across sessions.',
+        prepareActions: [{ kind: 'click', selector: '#historyPreviewBtn' }]
+      },
+      {
+        id: 'ur_prev_5_labels',
+        title: 'Track Semantic Labels & Domain Badges Across Edits',
+        body: 'Every AST refactoring stamps its exact summary, category, and domain (`cross`, `graph`, `lui`, `lean4`) onto the snapshot so standard `Cmd/Ctrl+Z` toasts also tell you precisely what changed.',
+        what: 'Human-readable labeled transaction history integrated with standard Undo/Redo shortcuts.',
+        why: 'Eliminates guesswork when rapidly iterating across visual canvas, `.lui` code, and Lean 4 proofs.',
+        how: 'Stored in `GraphSnapshot.meta` with full backward compatibility.',
+        targetSelector: '#undoBtn, #redoBtn',
+        placement: 'bottom',
+        liveAppHint: 'Watch the semantic toast notification whenever you press `Cmd/Ctrl+Z` or `Cmd/Ctrl+Shift+Z`.',
+        prepareActions: [{ kind: 'close_dialogs' }]
+      },
+      {
+        id: 'ur_prev_6_refactor_bridge',
+        title: 'Jump Directly Between Undo/Redo Preview and AST Refactoring',
+        body: 'Click 🛠 AST Refactor… inside the Timeline Preview header to start a new refactoring immediately after rolling back to any clean baseline.',
+        what: 'Tight iterative loop between Transactional Undo/Redo Preview and the 22-transform AST Refactoring Workbench.',
+        why: 'Encourages fearless architectural exploration with mathematically verified safety nets.',
+        how: 'Backed by `previewUndoRedoStep` in `@leanui/core`.',
+        targetSelector: '#urOpenRefactorBtn, #undoRedoPreviewPopover',
+        placement: 'bottom',
+        liveAppHint: 'Try rolling back, trying an alternative Lean 4 lemma extraction, and comparing both diffs.',
+        prepareActions: [{ kind: 'click', selector: '#historyPreviewBtn' }]
+      }
+    ],
+    help: {
+      summary: 'Interactive Transactional Undo/Redo Preview System displaying semantic transaction labels, Graph structural deltas, `.lui` unified diffs, Lean 4 proof diffs, and live Canvas Ghost overlays before jumping N steps backward or forward.',
+      whenToUse: 'Use whenever reviewing a sequence of refactorings, checking what an Undo/Redo will change in `.lui` or Lean 4, or jumping multiple steps in one click.',
+      keyConcepts: [
+        { term: 'Semantic Transaction Labels', detail: 'Every AST refactoring records its human-readable summary, category, and domain (`graph`, `lui`, `lean4`, `cross`).' },
+        { term: 'Multi-Representation Preview', detail: 'Preview Graph, `.lui`, and Lean 4 unified diffs side-by-side before reverting or redoing.' },
+        { term: 'Atomic N-Step Jump', detail: 'Jump directly to any past or future state while preserving every intermediate checkpoint on the opposite stack.' }
+      ],
+      shortcuts: [
+        { keys: 'Ctrl+Alt+Z', action: 'Toggle Undo / Redo Timeline & Live Diff Preview' },
+        { keys: 'Cmd/Ctrl+Z', action: 'Undo 1 Step with Semantic Toast' },
+        { keys: 'Cmd/Ctrl+Shift+Z', action: 'Redo 1 Step with Semantic Toast' }
+      ],
+      proTips: [
+        'Use Canvas Ghost Preview inside the Undo/Redo Popover to see visually which nodes will revert before clicking Undo.',
+        'Switch to the ∀ Lean 4 diff tab inside Undo/Redo Preview to verify whether rolling back restores or removes a formal theorem.'
+      ],
+      docsPath: 'guide-ast-refactoring-and-undo-preview.html',
+      relatedFeatureIds: ['ast_refactoring_workbench', 'jb_local_history_and_live_templates']
+    },
+    showcase: [
+      { id: 'ur_prev_b1', caption: 'Open Undo / Redo Timeline Preview (Ctrl+Alt+Z / topbar ▾)', targetSelector: '#historyPreviewBtn', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '#historyPreviewBtn' }] },
+      { id: 'ur_prev_b2', caption: 'Inspect live .lui unified diff for any historical checkpoint', targetSelector: '[data-ur-tab="lui"], #undoRedoPreviewPopover', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '[data-ur-tab="lui"]' }] },
+      { id: 'ur_prev_b3', caption: 'Switch to ∀ Lean 4 diff tab to inspect proof deltas', targetSelector: '[data-ur-tab="lean4"], #undoRedoPreviewPopover', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '[data-ur-tab="lean4"]' }] },
+      { id: 'ur_prev_b4', caption: 'Inspect Graph delta cards and Canvas Ghost highlights', targetSelector: '[data-ur-tab="graph"], #undoRedoPreviewPopover', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '[data-ur-tab="graph"]' }] },
+      { id: 'ur_prev_b5', caption: 'Close popover cleanly', targetSelector: '#urCloseBtn', durationMs: 1400, cursorClick: true, actions: [{ kind: 'click', selector: '#urCloseBtn' }] }
+    ]
   }
 ];

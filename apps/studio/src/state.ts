@@ -48,10 +48,19 @@ export interface WiringSession {
   startY: number;
 }
 
+export interface GraphSnapshotMeta {
+  label: string;
+  category?: 'refactor' | 'edit' | 'lui' | 'lean4' | 'layout' | 'ai';
+  domain?: 'graph' | 'lui' | 'lean4' | 'cross';
+  timestamp?: number;
+  summary?: string;
+}
+
 export interface GraphSnapshot {
   appTitle: string;
   nodes: GraphNode[];
   edges: GraphEdge[];
+  meta?: GraphSnapshotMeta;
 }
 
 export interface SubProgramNavFrame {
@@ -688,16 +697,31 @@ export function getPrimarySelectedNodeId(state: StudioState): string | null {
   return null;
 }
 
-export function captureSnapshot(state: StudioState): GraphSnapshot {
-  return cloneGraph({
+export function captureSnapshot(state: StudioState, meta?: GraphSnapshotMeta): GraphSnapshot {
+  const snap: GraphSnapshot = cloneGraph({
     appTitle: state.appTitle,
     nodes: state.nodes,
     edges: state.edges
   });
+  if (meta) {
+    snap.meta = { ...meta, timestamp: meta.timestamp ?? Date.now() };
+  }
+  return snap;
 }
 
-export function pushHistory(state: StudioState): void {
-  state.history.past.push(captureSnapshot(state));
+export function pushHistory(
+  state: StudioState,
+  label?: string,
+  category: GraphSnapshotMeta['category'] = 'edit',
+  domain: GraphSnapshotMeta['domain'] = 'graph'
+): void {
+  const meta: GraphSnapshotMeta = {
+    label: label || `Graph Edit (${state.nodes.length}n · ${state.edges.length}w)`,
+    category,
+    domain,
+    timestamp: Date.now()
+  };
+  state.history.past.push(captureSnapshot(state, meta));
   if (state.history.past.length > MAX_HISTORY) {
     state.history.past.shift();
   }

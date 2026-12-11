@@ -160,6 +160,10 @@ import {
   PROFILING_MCP_TOOLS,
   handleProfilingMcpTool
 } from './profiling-tools.js';
+import {
+  REFACTORING_MCP_TOOLS,
+  handleRefactoringMcpTool
+} from './refactoring-tools.js';
 
 export interface LeanUIMcpServerOptions {
   leanProjectDir?: string;
@@ -821,14 +825,15 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'list_ide_capabilities',
-    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 104 MCP tools, 246 node kinds, 66 presets, 45 codegen targets, Solution/Project/Item templates, data providers, layout modes, Xcode/VS/JetBrains IDE workbench & dotTrace/dotMemory profiling tools, and GenUI cards.',
+    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 108 MCP tools, 246 node kinds, 66 presets, 45 codegen targets, Solution/Project/Item templates, data providers, layout modes, Xcode/VS/JetBrains IDE workbench, dotTrace/dotMemory profiling, AST Refactoring & Undo/Redo Preview tools, and GenUI cards.',
     inputSchema: { type: 'object', properties: {} }
   },
   ...EXTRA_MCP_TOOLS,
   ...VCS_AGENT_MCP_TOOLS,
   ...IDE_WORKBENCH_MCP_TOOLS,
   ...JETBRAINS_MCP_TOOLS,
-  ...PROFILING_MCP_TOOLS
+  ...PROFILING_MCP_TOOLS,
+  ...REFACTORING_MCP_TOOLS
 ];
 
 export const LEANUI_MCP_RESOURCES: McpResourceDefinition[] = [
@@ -2908,6 +2913,16 @@ export class LeanUIMcpServer {
           syncActiveGraphToSolution: () => this.syncActiveGraphToSolution()
         });
         if (profRes) return profRes;
+        const refRes = await handleRefactoringMcpTool(name, args, {
+          getSolution: () => this.solution,
+          getActiveGraph: () => this.graph,
+          applySolutionAndGraph: (sln, g) => {
+            this.solution = sln;
+            this.graph = g;
+            this.syncActiveGraphToSolution();
+          }
+        });
+        if (refRes) return refRes;
         return toolJsonResult({ error: `Unknown tool '${name}'` }, true);
       }
     }

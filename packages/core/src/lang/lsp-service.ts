@@ -12,9 +12,17 @@ import { TIER0_ATOMIC_NODE_KINDS } from '../atomic/index.js';
 import { createDefaultNode, findPortDef, getNodePorts, isPortCompatible } from '../graph/index.js';
 import { lowerSpecGraphToGraphIr } from '../llvm/graph-ir.js';
 import { escapeHtml } from '../utils.js';
+import {
+  invertBooleanExprAst,
+  renameIdentInExprAst,
+  renameIdentInTemplateText,
+  simplifyExprAst
+} from '../refactoring/expr-ast-rewriter.js';
+import { renameLean4Identifier } from '../refactoring/lean4-ast.js';
 import { pointInSpan, type LuiDiagnostic, type LuiSpan } from './ast.js';
 import { compileLuiToSpecGraph, formatLuiSource } from './compiler.js';
 import { computeLineStarts, positionToOffset, tokenizeLui } from './lexer.js';
+import { printSpecGraphToLui } from './printer.js';
 
 /* =========================================================================
  * LSP 3.17 STANDARD DATA TYPES (ZERO EXTERNAL DEPENDENCIES)
@@ -83,7 +91,7 @@ export interface LspTextEdit {
 
 export interface LspCodeAction {
   title: string;
-  kind: 'quickfix' | 'refactor' | 'source.organizeImports' | 'source.format';
+  kind: 'quickfix' | 'refactor' | 'refactor.extract' | 'refactor.inline' | 'refactor.rewrite' | 'source.organizeImports' | 'source.format';
   diagnostics?: LspDiagnostic[];
   edit?: { changes: Record<string, LspTextEdit[]> };
   command?: { title: string; command: string; arguments?: unknown[] };
@@ -557,6 +565,8 @@ export function getLuiRenameEdits(source: string, position: LspPosition, newName
   const edits: LspTextEdit[] = [];
 
   const declIdx = hit.compiled.graph.nodes.findIndex((n) => n.id === hit.nodeId);
+  const oldName = gNode.name;
+  let renamedSymbolName = false;
   if (declIdx >= 0) {
     const decl = hit.compiled.ast.nodes[declIdx];
     const idAnn = decl.annotations.find((a) => a.name === 'id');
@@ -564,6 +574,7 @@ export function getLuiRenameEdits(source: string, position: LspPosition, newName
       edits.push({ range: spanToRange(idAnn.args[0].span), newText: newName });
     } else {
       edits.push({ range: spanToRange(decl.nameSpan), newText: newName });
+      renamedSymbolName = true;
     }
   }
 
@@ -575,6 +586,34 @@ export function getLuiRenameEdits(source: string, position: LspPosition, newName
       edits.push({ range: spanToRange(w.toNodeSpan), newText: newName });
     }
   }
+
+  // Also AST-safely rename identifier references inside `.lui` expr, template & Lean 4 props!
+  if (renamedSymbolName && oldName && oldName !== newName) {
+    for (let i = 0; i < hit.compiled.ast.nodes.length; i++) {
+      const decl = hit.compiled.ast.nodes[i];
+      const isAct = decl.nodeKind === 'action';
+      if (decl.shorthandValue && decl.shorthandValue.kind === 'string') {
+        const r = renameIdentInExprAst(decl.shorthandValue.value, oldName, newName, isAct);
+        if (r.changed) {
+          edits.push({ range: spanToRange(decl.shorthandValue.span), newText: JSON.stringify(r.expr) });
+        }
+      }
+      for (const prop of decl.props) {
+        if (prop.value.kind !== 'string') continue;
+        if (prop.key === 'expr') {
+          const r = renameIdentInExprAst(prop.value.value, oldName, newName, isAct);
+          if (r.changed) edits.push({ range: spanToRange(prop.value.span), newText: JSON.stringify(r.expr) });
+        } else if (prop.key === 'staticText' || prop.key === 'label') {
+          const tr = renameIdentInTemplateText(prop.value.value, oldName, newName);
+          if (tr.changed) edits.push({ range: spanToRange(prop.value.span), newText: JSON.stringify(tr.text) });
+        } else if (prop.key === 'statement' || prop.key === 'tactics' || prop.key === 'body') {
+          const lr = renameLean4Identifier(prop.value.value, oldName, newName);
+          if (lr.changed) edits.push({ range: spanToRange(prop.value.span), newText: JSON.stringify(lr.source) });
+        }
+      }
+    }
+  }
+
   return { changes: { [uri]: edits } };
 }
 
@@ -709,10 +748,78 @@ export function getLuiCodeActions(source: string, range: LspRange, uri = 'file:/
     }
   }
 
+  // AST-Based Refactoring Code Actions at cursor range (Simplify, De Morgan Invert, Sort/Normalize .lui AST)
+  const lines = source.split('\n');
+  const fullDocRange: LspRange = {
+    start: { line: 0, character: 0 },
+    end: { line: lines.length, character: 0 }
+  };
+
+  for (let i = 0; i < compiled.ast.nodes.length; i++) {
+    const decl = compiled.ast.nodes[i];
+    if (decl.span.end.line < range.start.line || decl.span.start.line > range.end.line) continue;
+    const exprProp = decl.props.find((p) => p.key === 'expr' && p.value.kind === 'string');
+    const exprStr =
+      exprProp && exprProp.value.kind === 'string'
+        ? exprProp.value.value
+        : decl.shorthandExpr || '';
+    if (exprStr) {
+      const simp = simplifyExprAst(exprStr, decl.nodeKind === 'action');
+      if (simp.changed && exprProp) {
+        actions.push({
+          title: `Refactor (AST): Simplify '${decl.name}' → ${simp.expr}`,
+          kind: 'refactor.rewrite',
+          edit: { changes: { [uri]: [{ range: spanToRange(exprProp.value.span), newText: JSON.stringify(simp.expr) }] } }
+        });
+      }
+      if (decl.nodeKind === 'predicate' || decl.nodeKind === 'invariant') {
+        const inv = invertBooleanExprAst(exprStr);
+        if (inv.changed && exprProp) {
+          actions.push({
+            title: `Refactor (De Morgan AST): Invert '${decl.name}' → ${inv.expr}`,
+            kind: 'refactor.rewrite',
+            edit: { changes: { [uri]: [{ range: spanToRange(exprProp.value.span), newText: JSON.stringify(inv.expr) }] } }
+          });
+        }
+      }
+    }
+  }
+
+  // Canonical .lui AST sort & normalize action
+  if (compiled.ok && compiled.graph.nodes.length > 1) {
+    const rankOf = (k: string, cat: string) =>
+      k === 'state' || k === 'collection'
+        ? 0
+        : k === 'computed' || k === 'predicate'
+          ? 1
+          : k === 'action'
+            ? 2
+            : k === 'invariant' || k === 'proof_rule' || k.startsWith('lean_')
+              ? 3
+              : cat === 'view'
+                ? 4
+                : 5;
+    const sortedGraph = {
+      ...compiled.graph,
+      nodes: [...compiled.graph.nodes].sort((a, b) => {
+        const ra = rankOf(a.kind, a.category);
+        const rb = rankOf(b.kind, b.category);
+        return ra !== rb ? ra - rb : a.name.localeCompare(b.name);
+      })
+    };
+    const sortedSrc = printSpecGraphToLui(sortedGraph);
+    if (sortedSrc !== source) {
+      actions.push({
+        title: 'Refactor (.lui AST): Normalize & Canonically Sort Declarations',
+        kind: 'refactor.rewrite',
+        edit: { changes: { [uri]: [{ range: fullDocRange, newText: sortedSrc }] } }
+      });
+    }
+  }
+
   // Always offer canonical Format & Lean 4 Proof actions
   const fmt = formatLuiSource(source);
   if (fmt.ok && fmt.changed) {
-    const lines = source.split('\n');
     actions.push({
       title: 'Format LeanUI (.lui) Document',
       kind: 'source.format',
@@ -720,10 +827,7 @@ export function getLuiCodeActions(source: string, range: LspRange, uri = 'file:/
         changes: {
           [uri]: [
             {
-              range: {
-                start: { line: 0, character: 0 },
-                end: { line: lines.length, character: 0 }
-              },
+              range: fullDocRange,
               newText: fmt.formatted
             }
           ]

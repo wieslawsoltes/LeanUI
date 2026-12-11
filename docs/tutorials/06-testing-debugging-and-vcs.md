@@ -4,7 +4,7 @@ Run deterministic time-travel debugging, visual regression diffs, Playwright/App
 
 <!-- screen: track-testing-e2e | Track 6 Live Studio Screen · Automated Testing Studio, Visual Regression & E2E Proof Runner -->
 
-## Included Feature Tutorials (11 Modules)
+## Included Feature Tutorials (12 Modules)
 
 1. **Instruments Profiler, Build Schemes & Code Metrics** (6 steps · 5 showcase beats · `intermediate`)
 2. **State & Invariant Time-Travel Timeline** (6 steps · 5 showcase beats · `beginner`)
@@ -17,6 +17,7 @@ Run deterministic time-travel debugging, visual regression diffs, Playwright/App
 9. **Data Watchpoints, Watch Expressions & Exception Settings** (6 steps · 5 showcase beats · `intermediate`)
 10. **JetBrains dotTrace CPU, Timeline Swimlanes & Flame Graph** (6 steps · 5 showcase beats · `intermediate`)
 11. **JetBrains dotMemory Heap, Dominators & Leak Inspections** (6 steps · 5 showcase beats · `intermediate`)
+12. **Transactional Undo / Redo Timeline & Diff Preview** (6 steps · 5 showcase beats · `beginner`)
 
 ---
 
@@ -1016,4 +1017,106 @@ Click 🧠 Mem Heat to show retained KB badges directly on canvas nodes, click �
 
 - **Pro Tip:** Run `leanui_profile_memory_inspections` with `autoFixRuleId: "MEM002"` via MCP to let AI agents optimize view style sharing automatically.
 - **Pro Tip:** Take a dotMemory snapshot before and after inserting a new feature to verify zero unexpected LOH allocations.
+
+---
+
+## 12. Transactional Undo / Redo Timeline & Diff Preview
+
+> **Preview exact Graph, .lui, and Lean 4 diffs plus live Canvas Ghost highlights for every past Undo and future Redo state before jumping N steps.**
+> **Difficulty:** `beginner` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Interactive Transactional Undo/Redo Preview System displaying semantic transaction labels, Graph structural deltas, `.lui` unified diffs, Lean 4 proof diffs, and live Canvas Ghost overlays before jumping N steps backward or forward.
+
+**When to use:** Use whenever reviewing a sequence of refactorings, checking what an Undo/Redo will change in `.lui` or Lean 4, or jumping multiple steps in one click.
+
+### Key Concepts
+
+- **Semantic Transaction Labels:** Every AST refactoring records its human-readable summary, category, and domain (`graph`, `lui`, `lean4`, `cross`).
+- **Multi-Representation Preview:** Preview Graph, `.lui`, and Lean 4 unified diffs side-by-side before reverting or redoing.
+- **Atomic N-Step Jump:** Jump directly to any past or future state while preserving every intermediate checkpoint on the opposite stack.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open Undo / Redo Timeline Preview (▾ or Ctrl+Alt+Z)
+
+Click the compact ▾ button right next to ↶ ↷ in the top bar (or press Ctrl+Alt+Z) to inspect your full Undo Stack (Past), HEAD, and Redo Stack (Future) with semantic transaction labels.
+
+- **What:** Visual multi-step Undo/Redo transaction explorer with zero toolbar clutter.
+- **Why:** Blindly mashing Ctrl+Z loses track of what each step changed; the Timeline Preview lets you see every labeled edit and jump N steps safely.
+- **How:** Every AST refactoring and graph edit pushes a labeled `GraphSnapshotMeta` record onto `state.history`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Press Ctrl+Alt+Z at any moment to compare HEAD against any prior or undone state.
+
+<!-- screen: refactor-undo-redo-preview | Transactional Undo / Redo Timeline Preview — Multi-Step History with Live Graph, .lui & Lean 4 Diffs -->
+
+#### Step 2: Inspect Graph, .lui & Lean 4 Diffs Before Jumping
+
+Select any Undo or Redo row to preview the exact node/wire delta, `.lui` line diff, and Lean 4 proof diff between HEAD and that checkpoint—with live Canvas Ghost highlights.
+
+- **What:** Live `previewUndoRedoStep()` diff across all three LeanUI representations.
+- **Why:** Guarantees you never accidentally revert an important Lean 4 invariant or UI edit.
+- **How:** Switch freely between ⬡ Graph, λ .lui, and ∀ Lean 4 diff tabs inside the preview popover.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Look at the `+ / −` line counters on the `.lui` and `Lean 4` tabs to spot proof-affecting steps instantly.
+
+#### Step 3: Inspect Live Canvas Ghost Highlights on Target Checkpoint
+
+While previewing any Undo or Redo checkpoint, LeanUI overlays amber (`~ MOD`), emerald (`+ ADD`), and crimson (`− DEL`) badges directly on the visual canvas nodes.
+
+- **What:** Real-time spatial preview of node additions, modifications, and removals.
+- **Why:** Lets you verify visual layout and dataflow consequences before restoring a historical snapshot.
+- **How:** Automatically clears all ghost badges when you close the popover or commit the jump.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click different checkpoints in the left timeline to animate the spatial diff live on the canvas.
+
+#### Step 4: Jump N Steps Backward or Forward in One Atomic Click
+
+Click ↶ Undo N Step(s) or ↷ Redo N Step(s) to jump straight to your chosen checkpoint while preserving the entire opposite stack so you can jump right back if needed.
+
+- **What:** Atomic multi-step transactional time-travel (`jumpHistory`).
+- **Why:** Moves effortlessly across multiple edits without losing intermediate history.
+- **How:** Every intermediate snapshot is preserved cleanly on the Redo/Undo stack with its original label.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Combine with JetBrains Local History Labels for long-term named milestones across sessions.
+
+#### Step 5: Track Semantic Labels & Domain Badges Across Edits
+
+Every AST refactoring stamps its exact summary, category, and domain (`cross`, `graph`, `lui`, `lean4`) onto the snapshot so standard `Cmd/Ctrl+Z` toasts also tell you precisely what changed.
+
+- **What:** Human-readable labeled transaction history integrated with standard Undo/Redo shortcuts.
+- **Why:** Eliminates guesswork when rapidly iterating across visual canvas, `.lui` code, and Lean 4 proofs.
+- **How:** Stored in `GraphSnapshot.meta` with full backward compatibility.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Watch the semantic toast notification whenever you press `Cmd/Ctrl+Z` or `Cmd/Ctrl+Shift+Z`.
+
+#### Step 6: Jump Directly Between Undo/Redo Preview and AST Refactoring
+
+Click 🛠 AST Refactor… inside the Timeline Preview header to start a new refactoring immediately after rolling back to any clean baseline.
+
+- **What:** Tight iterative loop between Transactional Undo/Redo Preview and the 22-transform AST Refactoring Workbench.
+- **Why:** Encourages fearless architectural exploration with mathematically verified safety nets.
+- **How:** Backed by `previewUndoRedoStep` in `@leanui/core`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Try rolling back, trying an alternative Lean 4 lemma extraction, and comparing both diffs.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open Undo / Redo Timeline Preview (Ctrl+Alt+Z / topbar ▾) | `#historyPreviewBtn` | 2000ms |
+| 2 | Inspect live .lui unified diff for any historical checkpoint | `[data-ur-tab="lui"], #undoRedoPreviewPopover` | 2000ms |
+| 3 | Switch to ∀ Lean 4 diff tab to inspect proof deltas | `[data-ur-tab="lean4"], #undoRedoPreviewPopover` | 2000ms |
+| 4 | Inspect Graph delta cards and Canvas Ghost highlights | `[data-ur-tab="graph"], #undoRedoPreviewPopover` | 1900ms |
+| 5 | Close popover cleanly | `#urCloseBtn` | 1400ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Ctrl+Alt+Z` | Toggle Undo / Redo Timeline & Live Diff Preview |
+| `Cmd/Ctrl+Z` | Undo 1 Step with Semantic Toast |
+| `Cmd/Ctrl+Shift+Z` | Redo 1 Step with Semantic Toast |
+
+- **Pro Tip:** Use Canvas Ghost Preview inside the Undo/Redo Popover to see visually which nodes will revert before clicking Undo.
+- **Pro Tip:** Switch to the ∀ Lean 4 diff tab inside Undo/Redo Preview to verify whether rolling back restores or removes a formal theorem.
 
