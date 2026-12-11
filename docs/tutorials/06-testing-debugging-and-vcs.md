@@ -4,7 +4,7 @@ Run deterministic time-travel debugging, visual regression diffs, Playwright/App
 
 <!-- screen: track-testing-e2e | Track 6 Live Studio Screen · Automated Testing Studio, Visual Regression & E2E Proof Runner -->
 
-## Included Feature Tutorials (9 Modules)
+## Included Feature Tutorials (11 Modules)
 
 1. **Instruments Profiler, Build Schemes & Code Metrics** (6 steps · 5 showcase beats · `intermediate`)
 2. **State & Invariant Time-Travel Timeline** (6 steps · 5 showcase beats · `beginner`)
@@ -15,6 +15,8 @@ Run deterministic time-travel debugging, visual regression diffs, Playwright/App
 7. **Static Analyzer Ruleset, Live Coverage & Memory Ownership** (6 steps · 5 showcase beats · `intermediate`)
 8. **Integrated Multi-Terminal & Virtual FS** (6 steps · 5 showcase beats · `intermediate`)
 9. **Data Watchpoints, Watch Expressions & Exception Settings** (6 steps · 5 showcase beats · `intermediate`)
+10. **JetBrains dotTrace CPU, Timeline Swimlanes & Flame Graph** (6 steps · 5 showcase beats · `intermediate`)
+11. **JetBrains dotMemory Heap, Dominators & Leak Inspections** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -804,4 +806,214 @@ AI agents can evaluate Watch Expressions and simulate Data Watchpoint transition
 
 - **Pro Tip:** Use Log mode on a Data Watchpoint to monitor noisy state writes without pausing the UI.
 - **Pro Tip:** Combine Watch Expressions with Timeline scrubbing to watch derived formulas evolve backward and forward in time.
+
+---
+
+## 10. JetBrains dotTrace CPU, Timeline Swimlanes & Flame Graph
+
+> **Record live runtime spans, inspect 60 FPS Timeline Swimlanes, zoom Interactive SVG Flame Graphs, compare runs, toggle Canvas Perf Heat, and export Speedscope.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `6 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Full JetBrains dotTrace & Async Profiler engine integrated into LeanUI Studio, CLI, and MCP: live recording, 60 FPS Timeline Swimlanes, Interactive SVG Flame Graph, Call Tree, Hot Spots, Run Diff, Canvas Perf Heat Overlay, and Speedscope JSON export.
+
+**When to use:** Use whenever measuring frame budgets, diagnosing slow views/expressions, comparing performance before/after refactors, or exporting CI flamegraphs.
+
+### Key Concepts
+
+- **Timeline Swimlanes & 16.67ms Budget:** Multi-lane frame breakdown across GraphEval, PreviewDOM/CanvasRender, LeanVerify, and GC/CoW.
+- **Interactive SVG Flame Graph:** Hierarchical Root → Subsystem → Node flame graph where clicking any bar focuses that exact node.
+- **Canvas Perf Heat Overlay:** Outlines hot/warm nodes spatially and displays inline `ms · KB` telemetry badges directly on the canvas.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open the JetBrains dotTrace Performance Profiler
+
+Press Alt+Shift+I or click 📊 dotTrace inside Instruments to inspect real-time CPU frame budgets, Timeline Swimlanes, Flame Graphs, and Hot Spots.
+
+- **What:** Full JetBrains dotTrace & Async Profiler workbench integrated directly with LeanUI’s runtime.
+- **Why:** Pinpoints frame-time bottlenecks across GraphEval, ActionDispatch, PreviewDOM, CanvasRender, LeanVerify, and CodeGen.
+- **How:** globalProfilerCollector instruments live refreshAll passes with zero overhead when idle.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Open 📊 dotTrace on your own app to confirm avg & P95 frame times stay comfortably under 16.67ms (60 FPS).
+
+**Shortcut:** `Alt+Shift+I`
+
+<!-- screen: prof-dottrace-flamegraph | JetBrains dotTrace — 60 FPS Timeline Swimlanes, Interactive SVG Flame Graph, Hot Spots & Speedscope Export -->
+
+#### Step 2: Choose Mode (Timeline / Tracing / Sampling) & Record Live
+
+Select Timeline, Tracing, or Sampling mode, click ● Record Live while clicking your Live Preview, or click ▶ Benchmark to run a deterministic 36-frame stress trace.
+
+- **What:** Live high-resolution `performance.now()` recording + repeatable multi-frame benchmark runner.
+- **Why:** Separates real user interaction latency from deterministic baseline benchmarks.
+- **How:** Records live spans across verifyGraph, renderCodePanels, renderNodes, and PreviewDOM updates.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Run ▶ Benchmark before and after optimizing a view or computed node to measure exact FPS gains.
+
+#### Step 3: Inspect Timeline Swimlanes & Interactive SVG Flame Graph
+
+Check the stacked 60 FPS Timeline Swimlanes for janky frames (> 16.67ms) and click any node bar inside the hierarchical SVG Flame Graph to jump straight to that node.
+
+- **What:** Visual multi-lane CPU timeline + clickable Root → Subsystem → Node Flame Graph.
+- **Why:** Reveals immediately which subsystem or individual node dominates total frame execution time.
+- **How:** Hover any flame bar for exact Total ms, Self ms, %, and sample counts; click to focus on canvas.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click the widest bar in the Flame Graph to jump straight to your hottest node.
+
+#### Step 4: Compare Hot Spots, Top-Down Call Tree & Run Diff
+
+Switch between 🔥 Hot Spots, 🌲 Call Tree, and ⇄ Run Diff to inspect exact Own Time, Total Time, Call Counts, and `+ms / -ms` regressions across benchmarks.
+
+- **What:** Bottom-up Hot Spots, Top-Down Call Tree, and before/after Run Comparison table.
+- **Why:** Catches performance regressions immediately before committing or cutting a Release Archive.
+- **How:** compareDotTraceRuns() diffs every frame and symbol between consecutive recorded runs.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Run two benchmarks around a refactor and switch to ⇄ Run Diff to confirm zero CPU regressions.
+
+#### Step 5: Toggle Live Canvas Performance Heat Overlay (Alt+⇧+P)
+
+Click 🔥 Perf Heat (or 🔥 Heat in the Jump Bar / Alt+Shift+P) to outline hot & warm nodes directly on the canvas with inline `ms · KB` Rider/dotTrace badges.
+
+- **What:** Spatial performance heat overlay + inline per-node telemetry pills on the Graph Canvas.
+- **Why:** Lets you see hot paths right in the context of your visual architecture.
+- **How:** Applies `.perf-hot` / `.perf-warm` rings and mounts `.idew-node-prof-badge` pills dynamically.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Turn on 🔥 Perf Heat while reviewing a complex graph to spot expensive nodes instantly.
+
+**Shortcut:** `Alt+Shift+P`
+
+<!-- screen: prof-canvas-heat-overlay | Live Canvas Performance & Memory Heat Overlay — Inline Per-Node ms & KB Telemetry Badges -->
+
+#### Step 6: Export Speedscope JSON, Run CLI `leanui profile` & MCP
+
+Click ⬇ .speedscope to export standard Speedscope JSON, run `leanui profile counter --speedscope out.json` in CI, or call `leanui_profile_dottrace_cpu` via MCP.
+
+- **What:** Full cross-tool profiling ecosystem across Studio UI, Terminal CLI, Speedscope, and MCP Agents.
+- **Why:** Enables automated performance budgets in GitHub Actions and AI-assisted optimization.
+- **How:** Emits standard `$schema: speedscope.app/file-format-schema.json` evented profiles.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Export `.speedscope.json` to share interactive flame graphs in PR reviews or open in Speedscope.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 📊 dotTrace (Alt+Shift+I) to inspect 60 FPS Timeline Swimlanes & KPIs | `[data-prof-tab="instruments"], #panel-profiler` | 1900ms |
+| 2 | Run ▶ Benchmark to capture a fresh 36-frame performance trace | `#dtBenchmarkBtn, #panel-profiler` | 2000ms |
+| 3 | Inspect the interactive SVG Flame Graph (click any node bar to jump) | `#dtFlameGraphHost, #panel-profiler` | 2100ms |
+| 4 | Toggle 🔥 Perf Heat to display live inline `ms · KB` badges on canvas nodes | `#dtPerfHeatBtn, #panel-profiler` | 2100ms |
+| 5 | Turn off Perf Heat cleanly after inspecting hot paths | `#dtPerfHeatBtn, #panel-profiler` | 1600ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Alt+Shift+I` | Open JetBrains dotTrace Performance Profiler |
+| `Alt+Shift+P` | Cycle Canvas Heat Overlay (Off → Perf → Memory) |
+
+- **Pro Tip:** Use `leanui profile <preset> --mode cpu --speedscope trace.json` in CI pipelines to fail builds on frame budget regressions.
+- **Pro Tip:** Click ✨ Optimize to send the #1 dotTrace hotspot directly to the Studio Agent with exact timing and allocation telemetry.
+
+---
+
+## 11. JetBrains dotMemory Heap, Dominators & Leak Inspections
+
+> **Capture heap snapshots, compare New/Survived/Dead objects, inspect Dominator Trees & Shortest Retention Paths to GC Root, and auto-fix MEM001–MEM005 leaks.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `6 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Complete JetBrains dotMemory Heap Profiler for LeanUI: GC Generation breakdown, Rule 8 CoW Deduplication %, New/Survived/Dead Snapshot Comparison, Dominator Tree, Shortest Retention Path to GC Root, MEM001–MEM005 Leak Inspections with Auto-Fix, Canvas Memory Heat Overlay, and `.heapsnapshot.json` export.
+
+**When to use:** Use whenever auditing heap footprint, hunting leaked orphan nodes, verifying Rule 8 CoW prototype sharing, or tracing why an object stays retained.
+
+### Key Concepts
+
+- **Dominator Tree & Retained Size:** Shows both Shallow Size and total Retained Size owned by each module and node.
+- **Shortest Retention Path to GC Root:** BFS chain from `gc_root::solution` explaining exactly why a target object remains alive.
+- **MEM001–MEM005 Leak Inspections:** Automatically flags unbounded collections, unshared view styles (auto-fixable), orphan leaks (auto-fixable), high fan-out, and large payloads.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open the JetBrains dotMemory Heap Profiler (Alt+⇧+M)
+
+Press Alt+Shift+M or click 🧠 dotMemory inside Instruments to inspect Total Managed Heap, Rule 8 CoW Deduplication %, and GC Generation breakdown (Gen0/Gen1/Gen2/LOH).
+
+- **What:** Complete JetBrains dotMemory heap analysis workbench for SpecGraphs and live RuntimeState.
+- **Why:** Verifies Rule 8 Copy-on-Write memory efficiency and catches unbounded collections or leaked orphan subgraphs early.
+- **How:** captureDotMemorySnapshot() builds a real object retention graph across every module in your Solution.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Press Alt+Shift+M on your own app to audit managed heap size and Rule 8 CoW savings.
+
+**Shortcut:** `Alt+Shift+M`
+
+<!-- screen: prof-dotmemory-dominators | JetBrains dotMemory — GC Generations, Snapshot Diff, Dominator Tree, Retention Path to GC Root & Leak Inspections -->
+
+#### Step 2: Capture & Compare Snapshots (New / Survived / Dead)
+
+Click 📸 Get Snapshot before and after edits (or 🧹 Force GC) to open dotMemory’s Snapshot Comparison showing exact New (+), Survived, and Dead (-) objects and byte deltas.
+
+- **What:** Object-level heap diffing across every heap category (`StateSlot`, `ViewVNode`, `StyleToken`, `ProofAST`, `DataSourceCache`).
+- **Why:** Immediately proves whether an operation leaked retained objects or cleaned them up cleanly.
+- **How:** compareDotMemorySnapshots() tracks object IDs across snapshots and ranks top growing allocations.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Capture Snap #1, interact or edit your graph, capture Snap #2, and check New/Survived/Dead deltas.
+
+#### Step 3: Inspect Dominator Tree (Biggest Retained Objects)
+
+Review the Dominator Tree ranked by Retained Bytes and % of total heap to see which modules, collections, views, or caches dominate memory usage.
+
+- **What:** Hierarchical Module → Object dominator breakdown with Shallow vs Retained KB.
+- **Why:** Shows where optimizing a single dominator frees the largest subtree of retained bytes.
+- **How:** Computes both Shallow Size and dominated Retained Size for every object in the Solution.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click any child row in the Dominator Tree to jump to that node AND trace its GC Root path.
+
+#### Step 4: Trace Shortest Retention Path to GC Root
+
+Click any object in the Dominator Tree to display its exact BFS Shortest Retention Path (`GC Root → Module → Node → Target`) showing why it stays alive in memory.
+
+- **What:** Exact dotMemory "Shortest Paths to Roots" retention chain.
+- **Why:** Answers the #1 memory debugging question: "Why wasn’t this object garbage-collected?"
+- **How:** findShortestRetentionPath() runs upward BFS along `retainedByIds` to `gc_root::solution`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click any suspected leaked node to verify which module or parent wire is keeping it alive.
+
+#### Step 5: Auto-Fix Leak & Traffic Inspections (MEM001–MEM005)
+
+Review automatic dotMemory inspections (Unbounded Collections, Unshared Styles, Leaked Orphan Nodes, High Fan-Out, Large Payloads) and click Fix to reclaim bytes cleanly.
+
+- **What:** 5 automated memory inspections with 1-click undoable Auto-Fixes (`MEM002` CoW StyleToken, `MEM003` Orphan Prune).
+- **Why:** Turns memory profiling insights into instant verified heap optimizations.
+- **How:** applyDotMemoryAutoFix() applies the fix and captures a fresh Post-Fix snapshot automatically.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Use the MEM002 Fix button to promote duplicate view styles into a shared Rule 8 CoW StyleToken.
+
+#### Step 6: Toggle Canvas Memory Heat Overlay & Export `.heapsnapshot`
+
+Click 🧠 Mem Heat to show retained KB badges directly on canvas nodes, click ⬇ .heapsnapshot to export JSON, or call `leanui_profile_dotmemory_heap` via MCP.
+
+- **What:** Spatial Canvas Memory Pressure overlay + `.heapsnapshot.json` export + full CLI/MCP parity.
+- **Why:** Makes heavy memory consumers visually unmistakable right on your architecture diagram.
+- **How:** Applies `.mem-heavy` / `.mem-mod` outlines and `🧠 X.XKB` inline pills across all canvas nodes.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Use `leanui profile <preset> --mode memory --heapsnapshot heap.json` to archive heap snapshots in CI.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 🧠 dotMemory (Alt+Shift+M) to inspect Total Managed Heap & Rule 8 CoW savings | `[data-prof-tab="memory"], #panel-profiler` | 1900ms |
+| 2 | Capture 📸 Get Snapshot to populate New / Survived / Dead Snapshot Comparison | `#dmGetSnapBtn, #panel-profiler` | 2000ms |
+| 3 | Inspect Dominator Tree & Shortest Retention Path to GC Root | `#dmRetentionPathBox, #panel-profiler` | 2100ms |
+| 4 | Toggle 🧠 Mem Heat to show retained KB telemetry pills directly on canvas nodes | `#dmMemHeatBtn, #panel-profiler` | 2100ms |
+| 5 | Turn off Mem Heat cleanly after inspection | `#dmMemHeatBtn, #panel-profiler` | 1600ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Alt+Shift+M` | Open JetBrains dotMemory Heap & Leak Profiler |
+| `Alt+Shift+P` | Cycle Canvas Heat Overlay (Off → Perf → Memory) |
+
+- **Pro Tip:** Run `leanui_profile_memory_inspections` with `autoFixRuleId: "MEM002"` via MCP to let AI agents optimize view style sharing automatically.
+- **Pro Tip:** Take a dotMemory snapshot before and after inserting a new feature to verify zero unexpected LOH allocations.
 

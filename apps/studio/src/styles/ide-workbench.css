@@ -832,3 +832,106 @@
   background: color-mix(in oklab, var(--signal-focus, #2563eb) 14%, transparent);
   color: var(--signal-focus, #2563eb);
 }
+
+/* =========================================================================
+ * JetBrains dotTrace & dotMemory Profiling Visuals & Canvas Heat Overlays
+ * ========================================================================= */
+
+.idew-prof-svg-wrap {
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  padding: 6px 8px;
+  overflow-x: auto;
+}
+
+.idew-prof-svg-wrap svg {
+  display: block;
+}
+
+.idew-retention-chain {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface, var(--bg-card));
+  font-size: 11px;
+}
+
+.idew-retention-hop {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  color: var(--text-primary);
+}
+
+/* Live Canvas Performance & Memory Heat Overlays (Rider / dotTrace / dotMemory inline style) */
+.graph-node.perf-hot {
+  outline: 2.5px solid var(--signal-danger, #b91c1c);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px color-mix(in oklab, var(--signal-danger, #b91c1c) 18%, transparent);
+}
+
+.graph-node.perf-warm {
+  outline: 2px solid var(--signal-warning, #b45309);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--signal-warning, #b45309) 15%, transparent);
+}
+
+.graph-node.mem-heavy {
+  outline: 2.5px solid #7c3aed;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px color-mix(in oklab, #7c3aed 18%, transparent);
+}
+
+.graph-node.mem-mod {
+  outline: 2px dashed var(--signal-focus, #2563eb);
+  outline-offset: 2px;
+}
+
+.idew-node-prof-badge {
+  position: absolute;
+  top: -11px;
+  right: 8px;
+  z-index: 6;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-family: var(--font-mono, monospace);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong, var(--border));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.idew-node-prof-badge.is-hot {
+  background: var(--signal-danger, #b91c1c);
+  color: #ffffff;
+  border-color: var(--signal-danger, #b91c1c);
+}
+
+.idew-node-prof-badge.is-warm {
+  background: var(--signal-warning, #b45309);
+  color: #ffffff;
+  border-color: var(--signal-warning, #b45309);
+}
+
+.idew-node-prof-badge.is-mem {
+  background: #6d28d9;
+  color: #ffffff;
+  border-color: #6d28d9;
+}

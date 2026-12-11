@@ -36,7 +36,6 @@ import {
   computeStructuralGraphDiff,
   createGraphStashRecord,
   createReleaseArchive,
-  diffProfilerHeapSnapshots,
   escapeHtml,
   evaluateDataWatchpoints,
   extractAssetAndStringCatalogs,
@@ -49,7 +48,6 @@ import {
   indexSolutionSymbols,
   instantiateIdeSnippet,
   previewSafeRenameSymbol,
-  profileSolutionGraph,
   recordLocalHistoryRevision,
   replaceInWorkspace,
   revertNodeChange,
@@ -75,7 +73,6 @@ import {
   type LocalHistoryRevision,
   type PackageEcosystem,
   type PreviewEnvironmentOverrides,
-  type ProfilerSnapshot,
   type PublishProfileId,
   type QuickOpenCategory,
   type ReleaseArchiveRecord,
@@ -102,11 +99,18 @@ import {
   type JetBrainsNavSubView,
   type JetBrainsUiContext
 } from './jetbrains-workbench-ui.js';
+import {
+  applyCanvasHeatOverlayToDom,
+  renderDotMemoryTab,
+  renderDotTraceTab,
+  type CanvasHeatOverlayMode,
+  type ProfilingUiContext
+} from './profiling-workbench-ui.js';
 
 const STORAGE_KEY = 'leanui_ide_workbench_v1';
 
 export type NavigateSubTab = 'search' | 'symbols' | 'snippets' | 'tests' | 'changes' | 'jetbrains' | 'bookmarks';
-export type ProfilerSubTab = 'instruments' | 'schemes' | 'analyzer' | 'architecture' | 'organizer' | 'http_cleanup' | 'packages' | 'metrics';
+export type ProfilerSubTab = 'instruments' | 'memory' | 'schemes' | 'analyzer' | 'architecture' | 'organizer' | 'http_cleanup' | 'packages' | 'metrics';
 
 class IdeWorkbenchController {
   private state: StudioState | null = null;
@@ -147,7 +151,7 @@ class IdeWorkbenchController {
   private focusedSymbolNodeId = '';
   private renameDraft = '';
   private lastBuildReport: BuildPipelineReport | null = null;
-  private heapSnapshots: ProfilerSnapshot[] = [];
+  private canvasHeatMode: CanvasHeatOverlayMode = 'off';
   private pkgEcosystemFilter: PackageEcosystem | 'all' = 'all';
   private pkgManifestEco: PackageEcosystem = 'lean-lake';
   private envBarOpen = false;
@@ -714,6 +718,55 @@ class IdeWorkbenchController {
     this.renderProfilerPanel();
   }
 
+  public openDotMemory(): void {
+    this.profTab = 'memory';
+    this.focusPanelFn?.('profiler');
+    this.renderProfilerPanel();
+  }
+
+  public setCanvasHeatMode(mode: CanvasHeatOverlayMode): void {
+    this.canvasHeatMode = mode;
+    if (this.state) applyCanvasHeatOverlayToDom(this.state, mode);
+    this.renderJumpBar();
+    this.renderProfilerPanel();
+  }
+
+  public cycleCanvasHeatMode(): void {
+    const next: CanvasHeatOverlayMode =
+      this.canvasHeatMode === 'off' ? 'perf' : this.canvasHeatMode === 'perf' ? 'memory' : 'off';
+    this.setCanvasHeatMode(next);
+    showToast(
+      next === 'perf'
+        ? '🔥 Canvas Performance Heat Overlay ON (dotTrace)'
+        : next === 'memory'
+          ? '🧠 Canvas Memory Pressure Overlay ON (dotMemory)'
+          : 'Canvas Heat Overlay OFF'
+    );
+  }
+
+  private createProfilingUiContext(): ProfilingUiContext {
+    return {
+      state: this.state!,
+      getHeatMode: () => this.canvasHeatMode,
+      setHeatMode: (mode) => {
+        this.canvasHeatMode = mode;
+      },
+      applyGraph: (g, pushUndo = true) => {
+        this.applyGraphFn?.(g, pushUndo);
+        this.renderAll();
+      },
+      focusNode: (nodeId) => {
+        this.callbacks?.focusNodeEverywhere(nodeId, { pan: true, flashPreview: true });
+      },
+      openAgentWithPrompt: (prompt) => {
+        this.openAgentWithPromptFn?.(prompt);
+        this.focusPanelFn?.('mcp');
+      },
+      rerenderProf: () => this.renderProfilerPanel(),
+      rerenderJumpBar: () => this.renderJumpBar()
+    };
+  }
+
   public recordLocalHistory(label: string, trigger: LocalHistoryRevision['trigger'] = 'auto', graph?: SpecGraph): void {
     if (!this.state) return;
     const g = graph ?? toRuntimeGraph(this.state);
@@ -1015,6 +1068,9 @@ class IdeWorkbenchController {
       <span class="idew-jump-spacer"></span>
       <button type="button" class="idew-jump-action" id="idewJumpQuickOpenBtn" title="Xcode Open Quickly / Visual Studio Go To All (⇧⌘O / Ctrl+T)">⌘O Quick</button>
       <button type="button" class="idew-jump-action" id="idewJumpPeekBtn" title="Visual Studio Peek Definition (Alt+F12)">👁 Peek</button>
+      <button type="button" class="idew-jump-action${this.canvasHeatMode !== 'off' ? ' active' : ''}" id="idewJumpHeatBtn" title="Cycle Live Canvas Heat Overlay: Off → Perf (dotTrace) → Memory (dotMemory) (Alt+⇧+P)">${
+        this.canvasHeatMode === 'perf' ? '🔥 Perf' : this.canvasHeatMode === 'memory' ? '🧠 Mem' : '🔥 Heat'
+      }</button>
       <button type="button" class="idew-jump-action${this.coverageOverlayEnabled ? ' active' : ''}" id="idewJumpCovBtn" title="Toggle Live Execution Coverage Overlay on Canvas">🎨 Cov</button>
     `;
 
@@ -1061,6 +1117,7 @@ class IdeWorkbenchController {
     bar.querySelector<HTMLElement>('#idewJumpPeekBtn')?.addEventListener('click', (ev) =>
       this.openPeekDefinition(undefined, ev.currentTarget as HTMLElement)
     );
+    bar.querySelector('#idewJumpHeatBtn')?.addEventListener('click', () => this.cycleCanvasHeatMode());
     bar.querySelector('#idewJumpCovBtn')?.addEventListener('click', () => this.toggleCanvasCoverageOverlay());
   }
 
@@ -1072,6 +1129,9 @@ class IdeWorkbenchController {
     this.renderProfilerPanel();
     this.applyPreviewEnvironmentOverrides();
     this.applyCanvasCoverageOverlay();
+    if (this.state && this.canvasHeatMode !== 'off') {
+      applyCanvasHeatOverlayToDom(this.state, this.canvasHeatMode);
+    }
   }
 
   /* =========================================================================
@@ -1932,8 +1992,9 @@ class IdeWorkbenchController {
 
     host.innerHTML = `
       <div class="idew-panel">
-        <div class="idew-tabs" role="tablist" aria-label="Instruments, Schemes, Analyzer, Organizer, Packages and Metrics">
-          <button type="button" class="idew-tab${this.profTab === 'instruments' ? ' active' : ''}" data-prof-tab="instruments">📊 Instruments</button>
+        <div class="idew-tabs" role="tablist" aria-label="dotTrace, dotMemory, Schemes, Analyzer, Architecture, Organizer, HTTP, Packages and Metrics">
+          <button type="button" class="idew-tab${this.profTab === 'instruments' ? ' active' : ''}" data-prof-tab="instruments">📊 dotTrace</button>
+          <button type="button" class="idew-tab${this.profTab === 'memory' ? ' active' : ''}" data-prof-tab="memory">🧠 dotMemory</button>
           <button type="button" class="idew-tab${this.profTab === 'schemes' ? ' active' : ''}" data-prof-tab="schemes">⚙ Schemes</button>
           <button type="button" class="idew-tab${this.profTab === 'analyzer' ? ' active' : ''}" data-prof-tab="analyzer">🔬 Analyzer</button>
           <button type="button" class="idew-tab${this.profTab === 'architecture' ? ' active' : ''}" data-prof-tab="architecture">🏛 Architecture</button>
@@ -1957,91 +2018,9 @@ class IdeWorkbenchController {
     const graph = toRuntimeGraph(this.state);
 
     if (this.profTab === 'instruments') {
-      const snap = profileSolutionGraph(graph, this.state.runtimeTrace, 'Live Capture');
-      const heapDiff =
-        this.heapSnapshots.length >= 2
-          ? diffProfilerHeapSnapshots(this.heapSnapshots[this.heapSnapshots.length - 2], this.heapSnapshots[this.heapSnapshots.length - 1])
-          : null;
-
-      body.innerHTML = `
-        <div class="idew-row">
-          <button type="button" class="idew-btn is-primary" id="idewTakeHeapSnapBtn">📸 Capture Heap Snapshot (${this.heapSnapshots.length})</button>
-          <button type="button" class="idew-btn" id="idewOptAgentBtn">✨ Ask Agent to Optimize</button>
-        </div>
-        <div class="idew-kpi-grid">
-          <div class="idew-kpi"><span class="idew-kpi-val">${snap.estimatedFps} FPS</span><span class="idew-kpi-lbl">Frame (${snap.estimatedFrameMs}ms)</span></div>
-          <div class="idew-kpi"><span class="idew-kpi-val">${snap.totalEvalMs} ms</span><span class="idew-kpi-lbl">ViewModel Eval</span></div>
-          <div class="idew-kpi"><span class="idew-kpi-val">${(snap.totalMemoryBytes / 1024).toFixed(1)} KB</span><span class="idew-kpi-lbl">Live Graph Heap</span></div>
-          <div class="idew-kpi"><span class="idew-kpi-val" style="color:var(--signal-success)">${(snap.cowSavedBytes / 1024).toFixed(1)} KB</span><span class="idew-kpi-lbl">Rule 8 CoW Saved</span></div>
-        </div>
-
-        <div class="idew-section-hdr"><span>Execution Flamegraph (Frame Budget)</span></div>
-        <div class="idew-flame">
-          ${snap.flameSpans
-            .map((sp) => {
-              const tone = sp.category === 'eval' ? 'is-focus' : sp.category === 'verify' ? 'is-ok' : '';
-              return `<div class="idew-flame-row">
-                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(sp.label)}</span>
-                <div class="idew-bar-track"><div class="idew-bar-fill ${tone}" style="left:0;width:${sp.pct}%"></div></div>
-                <span style="text-align:right;font-family:var(--font-mono,monospace)">${sp.durationMs}ms</span>
-              </div>`;
-            })
-            .join('')}
-        </div>
-
-        <div class="idew-section-hdr"><span>Hot Nodes &amp; Render Triggers (${snap.hotNodes.length})</span></div>
-        <div class="idew-list">
-          ${snap.hotNodes
-            .slice(0, 8)
-            .map(
-              (n) => `<button type="button" class="idew-item" data-prof-node="${escapeHtml(n.nodeId)}">
-                <div class="idew-item-main">
-                  <span class="idew-item-title">${escapeHtml(n.name)} <span style="font-weight:400;color:var(--text-muted)">(${escapeHtml(n.kind)})</span></span>
-                  <span class="idew-item-sub">${n.evalCostMs}ms · ${n.renderTriggers} triggers · ${(n.estimatedBytes / 1024).toFixed(1)} KB${n.cowSavedBytes > 0 ? ` · CoW -${(n.cowSavedBytes / 1024).toFixed(1)}KB` : ''}</span>
-                </div>
-                <span class="idew-pill ${n.heatLevel === 'hot' ? 'is-err' : n.heatLevel === 'warm' ? 'is-warn' : 'is-ok'}">${escapeHtml(n.heatLevel.toUpperCase())}</span>
-              </button>`
-            )
-            .join('')}
-        </div>
-
-        ${
-          heapDiff
-            ? `<div class="idew-section-hdr"><span>Heap Snapshot Diff (#${this.heapSnapshots.length - 1} → #${this.heapSnapshots.length})</span></div>
-               <table class="idew-table"><thead><tr><th>Bucket</th><th>Before</th><th>After</th><th>Delta</th></tr></thead><tbody>
-               ${heapDiff
-                 .map(
-                   (d) => `<tr><td>${escapeHtml(d.bucket)}</td><td>${(d.beforeBytes / 1024).toFixed(1)}KB</td><td>${(d.afterBytes / 1024).toFixed(1)}KB</td><td style="color:${d.deltaBytes > 0 ? 'var(--signal-warning)' : 'var(--signal-success)'}">${d.deltaBytes >= 0 ? '+' : ''}${(d.deltaBytes / 1024).toFixed(1)}KB</td></tr>`
-                 )
-                 .join('')}
-               </tbody></table>`
-            : ''
-        }
-
-        <div class="idew-section-hdr"><span>Instruments Insights</span></div>
-        <div class="idew-list">
-          ${snap.recommendations.map((r) => `<div class="idew-item" style="cursor:default"><span>💡 ${escapeHtml(r)}</span></div>`).join('')}
-        </div>
-      `;
-
-      body.querySelector('#idewTakeHeapSnapBtn')?.addEventListener('click', () => {
-        this.heapSnapshots.push(profileSolutionGraph(graph, this.state?.runtimeTrace || [], `Snap #${this.heapSnapshots.length + 1}`));
-        showToast(`📸 Captured Heap Snapshot #${this.heapSnapshots.length}`);
-        this.renderProfilerPanel();
-      });
-      body.querySelector('#idewOptAgentBtn')?.addEventListener('click', () => {
-        const top = snap.hotNodes[0];
-        const prompt = top
-          ? `Analyze Instruments hotspot '${top.name}' (${top.kind}, ${top.evalCostMs}ms) in '${graph.title}' and propose a safe Sub-Program or memoization optimization.`
-          : `Audit '${graph.title}' for performance and formal invariant completeness.`;
-        this.openAgentWithPromptFn?.(prompt);
-        this.focusPanelFn?.('mcp');
-      });
-      body.querySelectorAll<HTMLButtonElement>('[data-prof-node]').forEach((b) => {
-        b.addEventListener('click', () => {
-          this.callbacks?.focusNodeEverywhere(b.dataset.profNode || '', { pan: true, flashPreview: true });
-        });
-      });
+      renderDotTraceTab(body, this.createProfilingUiContext());
+    } else if (this.profTab === 'memory') {
+      renderDotMemoryTab(body, this.createProfilingUiContext());
     } else if (this.profTab === 'schemes') {
       const scheme = this.getActiveScheme();
       const dest = getRunDestination(this.activeDestinationId);

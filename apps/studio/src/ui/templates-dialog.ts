@@ -403,6 +403,9 @@ export function initSearchDialog(
     { id: 'cmd_jb_templates', label: 'JetBrains Parameterized Live Templates ($VAR$)', extra: '⚡ Templates', run: () => ideWorkbenchController.openJetBrainsTab('templates') },
     { id: 'cmd_jb_history', label: 'JetBrains Local History Time Machine', extra: '⏱ Local History', run: () => ideWorkbenchController.openJetBrainsTab('history') },
     { id: 'cmd_jb_http', label: 'JetBrains .http Client & Batch Code Cleanup', extra: 'Alt+⇧+H · HTTP', run: () => ideWorkbenchController.openJetBrainsHttpClient() },
+    { id: 'cmd_dottrace', label: 'Open JetBrains dotTrace CPU, Timeline & Flame Graph Profiler', extra: 'Alt+⇧+I · dotTrace', run: () => ideWorkbenchController.openProfilerTab('instruments') },
+    { id: 'cmd_dotmemory', label: 'Open JetBrains dotMemory Heap, Dominators & Leak Analyzer', extra: 'Alt+⇧+M · dotMemory', run: () => ideWorkbenchController.openDotMemory() },
+    { id: 'cmd_heat_cycle', label: 'Cycle Live Canvas Performance / Memory Heat Overlay', extra: 'Alt+⇧+P · Heat', run: () => ideWorkbenchController.cycleCanvasHeatMode() },
     { id: 'cmd_wf', label: 'Open Solution Workflow & Dependency Graph', extra: 'Architecture', run: () => callbacks.openWorkflowTab() },
     {
       id: 'cmd_scale',

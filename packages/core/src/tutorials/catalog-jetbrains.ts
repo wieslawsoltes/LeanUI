@@ -492,5 +492,250 @@ export const JETBRAINS_TUTORIALS: readonly FeatureTutorialModule[] = [
       { id: 'jb_http_b4', caption: 'Click + Generate DataSource Node to drop a typed DataSource straight onto the canvas', targetSelector: '#jbGenDsFromHttpBtn, #panel-profiler', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '#jbGenDsFromHttpBtn' }] },
       { id: 'jb_http_b5', caption: 'Verify the newly created typed DataSourceNode right on the live graph', targetSelector: '#canvasViewport', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '#canvasViewport' }] }
     ]
+  },
+
+  /* =========================================================================
+   * 5. JETBRAINS dotTrace CPU, TIMELINE SWIMLANES, FLAME GRAPH & HEAT OVERLAY
+   * ========================================================================= */
+  {
+    id: 'jb_dottrace_performance_profiler',
+    title: 'JetBrains dotTrace CPU, Timeline Swimlanes & Flame Graph',
+    shortTitle: 'dotTrace Performance',
+    tagline: 'Record live runtime spans, inspect 60 FPS Timeline Swimlanes, zoom Interactive SVG Flame Graphs, compare runs, toggle Canvas Perf Heat, and export Speedscope.',
+    category: 'debugging_testing',
+    difficulty: 'intermediate',
+    estimatedMinutes: 6,
+    order: 38,
+    dockPanels: ['profiler'],
+    learningPresetKey: 'counter',
+    tags: ['jetbrains', 'dottrace', 'performance', 'flamegraph', 'timeline', 'cpu', 'speedscope', 'heat-overlay', 'profiling'],
+    steps: [
+      {
+        id: 'prof_dt_1_open',
+        title: 'Open the JetBrains dotTrace Performance Profiler',
+        body: 'Press Alt+Shift+I or click 📊 dotTrace inside Instruments to inspect real-time CPU frame budgets, Timeline Swimlanes, Flame Graphs, and Hot Spots.',
+        what: 'Full JetBrains dotTrace & Async Profiler workbench integrated directly with LeanUI’s runtime.',
+        why: 'Pinpoints frame-time bottlenecks across GraphEval, ActionDispatch, PreviewDOM, CanvasRender, LeanVerify, and CodeGen.',
+        how: 'globalProfilerCollector instruments live refreshAll passes with zero overhead when idle.',
+        targetSelector: '[data-prof-tab="instruments"], #panel-profiler',
+        placement: 'top',
+        shortcut: 'Alt+Shift+I',
+        liveAppHint: 'Open 📊 dotTrace on your own app to confirm avg & P95 frame times stay comfortably under 16.67ms (60 FPS).',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="instruments"]' }]
+      },
+      {
+        id: 'prof_dt_2_record_bench',
+        title: 'Choose Mode (Timeline / Tracing / Sampling) & Record Live',
+        body: 'Select Timeline, Tracing, or Sampling mode, click ● Record Live while clicking your Live Preview, or click ▶ Benchmark to run a deterministic 36-frame stress trace.',
+        what: 'Live high-resolution `performance.now()` recording + repeatable multi-frame benchmark runner.',
+        why: 'Separates real user interaction latency from deterministic baseline benchmarks.',
+        how: 'Records live spans across verifyGraph, renderCodePanels, renderNodes, and PreviewDOM updates.',
+        targetSelector: '#dtRecordBtn, #panel-profiler',
+        placement: 'top',
+        tryItLabel: 'Run 36-Frame Benchmark',
+        tryItActions: [{ kind: 'click', selector: '#dtBenchmarkBtn' }],
+        liveAppHint: 'Run ▶ Benchmark before and after optimizing a view or computed node to measure exact FPS gains.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="instruments"]' }]
+      },
+      {
+        id: 'prof_dt_3_flamegraph',
+        title: 'Inspect Timeline Swimlanes & Interactive SVG Flame Graph',
+        body: 'Check the stacked 60 FPS Timeline Swimlanes for janky frames (> 16.67ms) and click any node bar inside the hierarchical SVG Flame Graph to jump straight to that node.',
+        what: 'Visual multi-lane CPU timeline + clickable Root → Subsystem → Node Flame Graph.',
+        why: 'Reveals immediately which subsystem or individual node dominates total frame execution time.',
+        how: 'Hover any flame bar for exact Total ms, Self ms, %, and sample counts; click to focus on canvas.',
+        targetSelector: '#dtFlameGraphHost, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Click the widest bar in the Flame Graph to jump straight to your hottest node.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="instruments"]' }]
+      },
+      {
+        id: 'prof_dt_4_calltree_diff',
+        title: 'Compare Hot Spots, Top-Down Call Tree & Run Diff',
+        body: 'Switch between 🔥 Hot Spots, 🌲 Call Tree, and ⇄ Run Diff to inspect exact Own Time, Total Time, Call Counts, and `+ms / -ms` regressions across benchmarks.',
+        what: 'Bottom-up Hot Spots, Top-Down Call Tree, and before/after Run Comparison table.',
+        why: 'Catches performance regressions immediately before committing or cutting a Release Archive.',
+        how: 'compareDotTraceRuns() diffs every frame and symbol between consecutive recorded runs.',
+        targetSelector: '[data-dt-view="calltree"], #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Run two benchmarks around a refactor and switch to ⇄ Run Diff to confirm zero CPU regressions.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="instruments"]' }]
+      },
+      {
+        id: 'prof_dt_5_heat_overlay',
+        title: 'Toggle Live Canvas Performance Heat Overlay (Alt+⇧+P)',
+        body: 'Click 🔥 Perf Heat (or 🔥 Heat in the Jump Bar / Alt+Shift+P) to outline hot & warm nodes directly on the canvas with inline `ms · KB` Rider/dotTrace badges.',
+        what: 'Spatial performance heat overlay + inline per-node telemetry pills on the Graph Canvas.',
+        why: 'Lets you see hot paths right in the context of your visual architecture.',
+        how: 'Applies `.perf-hot` / `.perf-warm` rings and mounts `.idew-node-prof-badge` pills dynamically.',
+        targetSelector: '#dtPerfHeatBtn, #panel-profiler',
+        placement: 'top',
+        shortcut: 'Alt+Shift+P',
+        tryItLabel: 'Toggle Perf Heat Overlay',
+        tryItActions: [{ kind: 'click', selector: '#dtPerfHeatBtn' }],
+        liveAppHint: 'Turn on 🔥 Perf Heat while reviewing a complex graph to spot expensive nodes instantly.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="instruments"]' }]
+      },
+      {
+        id: 'prof_dt_6_speedscope_cli',
+        title: 'Export Speedscope JSON, Run CLI `leanui profile` & MCP',
+        body: 'Click ⬇ .speedscope to export standard Speedscope JSON, run `leanui profile counter --speedscope out.json` in CI, or call `leanui_profile_dottrace_cpu` via MCP.',
+        what: 'Full cross-tool profiling ecosystem across Studio UI, Terminal CLI, Speedscope, and MCP Agents.',
+        why: 'Enables automated performance budgets in GitHub Actions and AI-assisted optimization.',
+        how: 'Emits standard `$schema: speedscope.app/file-format-schema.json` evented profiles.',
+        targetSelector: '#dtExportSpeedscopeBtn, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Export `.speedscope.json` to share interactive flame graphs in PR reviews or open in Speedscope.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="instruments"]' }]
+      }
+    ],
+    help: {
+      summary: 'Full JetBrains dotTrace & Async Profiler engine integrated into LeanUI Studio, CLI, and MCP: live recording, 60 FPS Timeline Swimlanes, Interactive SVG Flame Graph, Call Tree, Hot Spots, Run Diff, Canvas Perf Heat Overlay, and Speedscope JSON export.',
+      whenToUse: 'Use whenever measuring frame budgets, diagnosing slow views/expressions, comparing performance before/after refactors, or exporting CI flamegraphs.',
+      keyConcepts: [
+        { term: 'Timeline Swimlanes & 16.67ms Budget', detail: 'Multi-lane frame breakdown across GraphEval, PreviewDOM/CanvasRender, LeanVerify, and GC/CoW.' },
+        { term: 'Interactive SVG Flame Graph', detail: 'Hierarchical Root → Subsystem → Node flame graph where clicking any bar focuses that exact node.' },
+        { term: 'Canvas Perf Heat Overlay', detail: 'Outlines hot/warm nodes spatially and displays inline `ms · KB` telemetry badges directly on the canvas.' }
+      ],
+      shortcuts: [
+        { keys: 'Alt+Shift+I', action: 'Open JetBrains dotTrace Performance Profiler' },
+        { keys: 'Alt+Shift+P', action: 'Cycle Canvas Heat Overlay (Off → Perf → Memory)' }
+      ],
+      proTips: [
+        'Use `leanui profile <preset> --mode cpu --speedscope trace.json` in CI pipelines to fail builds on frame budget regressions.',
+        'Click ✨ Optimize to send the #1 dotTrace hotspot directly to the Studio Agent with exact timing and allocation telemetry.'
+      ],
+      docsPath: 'guide-memory-performance-profiling.html',
+      relatedFeatureIds: ['jb_dotmemory_heap_and_leaks', 'panel_profiler']
+    },
+    showcase: [
+      { id: 'prof_dt_b1', caption: 'Open 📊 dotTrace (Alt+Shift+I) to inspect 60 FPS Timeline Swimlanes & KPIs', targetSelector: '[data-prof-tab="instruments"], #panel-profiler', durationMs: 1900, cursorClick: true, actions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="instruments"]' }] },
+      { id: 'prof_dt_b2', caption: 'Run ▶ Benchmark to capture a fresh 36-frame performance trace', targetSelector: '#dtBenchmarkBtn, #panel-profiler', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '#dtBenchmarkBtn' }] },
+      { id: 'prof_dt_b3', caption: 'Inspect the interactive SVG Flame Graph (click any node bar to jump)', targetSelector: '#dtFlameGraphHost, #panel-profiler', durationMs: 2100, cursorClick: false, actions: [{ kind: 'pulse', selector: '#dtFlameGraphHost' }] },
+      { id: 'prof_dt_b4', caption: 'Toggle 🔥 Perf Heat to display live inline `ms · KB` badges on canvas nodes', targetSelector: '#dtPerfHeatBtn, #panel-profiler', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '#dtPerfHeatBtn' }] },
+      { id: 'prof_dt_b5', caption: 'Turn off Perf Heat cleanly after inspecting hot paths', targetSelector: '#dtPerfHeatBtn, #panel-profiler', durationMs: 1600, cursorClick: true, actions: [{ kind: 'click', selector: '#dtPerfHeatBtn' }] }
+    ]
+  },
+
+  /* =========================================================================
+   * 6. JETBRAINS dotMemory HEAP, DOMINATORS, RETENTION PATHS & LEAK INSPECTIONS
+   * ========================================================================= */
+  {
+    id: 'jb_dotmemory_heap_and_leaks',
+    title: 'JetBrains dotMemory Heap, Dominators & Leak Inspections',
+    shortTitle: 'dotMemory Heap & Leaks',
+    tagline: 'Capture heap snapshots, compare New/Survived/Dead objects, inspect Dominator Trees & Shortest Retention Paths to GC Root, and auto-fix MEM001–MEM005 leaks.',
+    category: 'debugging_testing',
+    difficulty: 'intermediate',
+    estimatedMinutes: 6,
+    order: 39,
+    dockPanels: ['profiler'],
+    learningPresetKey: 'counter',
+    tags: ['jetbrains', 'dotmemory', 'memory', 'heap', 'dominators', 'retention-path', 'gc', 'cow', 'leaks', 'profiling'],
+    steps: [
+      {
+        id: 'prof_dm_1_open',
+        title: 'Open the JetBrains dotMemory Heap Profiler (Alt+⇧+M)',
+        body: 'Press Alt+Shift+M or click 🧠 dotMemory inside Instruments to inspect Total Managed Heap, Rule 8 CoW Deduplication %, and GC Generation breakdown (Gen0/Gen1/Gen2/LOH).',
+        what: 'Complete JetBrains dotMemory heap analysis workbench for SpecGraphs and live RuntimeState.',
+        why: 'Verifies Rule 8 Copy-on-Write memory efficiency and catches unbounded collections or leaked orphan subgraphs early.',
+        how: 'captureDotMemorySnapshot() builds a real object retention graph across every module in your Solution.',
+        targetSelector: '[data-prof-tab="memory"], #panel-profiler',
+        placement: 'top',
+        shortcut: 'Alt+Shift+M',
+        liveAppHint: 'Press Alt+Shift+M on your own app to audit managed heap size and Rule 8 CoW savings.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="memory"]' }]
+      },
+      {
+        id: 'prof_dm_2_snapshots',
+        title: 'Capture & Compare Snapshots (New / Survived / Dead)',
+        body: 'Click 📸 Get Snapshot before and after edits (or 🧹 Force GC) to open dotMemory’s Snapshot Comparison showing exact New (+), Survived, and Dead (-) objects and byte deltas.',
+        what: 'Object-level heap diffing across every heap category (`StateSlot`, `ViewVNode`, `StyleToken`, `ProofAST`, `DataSourceCache`).',
+        why: 'Immediately proves whether an operation leaked retained objects or cleaned them up cleanly.',
+        how: 'compareDotMemorySnapshots() tracks object IDs across snapshots and ranks top growing allocations.',
+        targetSelector: '#dmGetSnapBtn, #panel-profiler',
+        placement: 'top',
+        tryItLabel: 'Capture dotMemory Snapshot',
+        tryItActions: [{ kind: 'click', selector: '#dmGetSnapBtn' }],
+        liveAppHint: 'Capture Snap #1, interact or edit your graph, capture Snap #2, and check New/Survived/Dead deltas.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="memory"]' }]
+      },
+      {
+        id: 'prof_dm_3_dominators',
+        title: 'Inspect Dominator Tree (Biggest Retained Objects)',
+        body: 'Review the Dominator Tree ranked by Retained Bytes and % of total heap to see which modules, collections, views, or caches dominate memory usage.',
+        what: 'Hierarchical Module → Object dominator breakdown with Shallow vs Retained KB.',
+        why: 'Shows where optimizing a single dominator frees the largest subtree of retained bytes.',
+        how: 'Computes both Shallow Size and dominated Retained Size for every object in the Solution.',
+        targetSelector: '#idewProfBody .idew-table, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Click any child row in the Dominator Tree to jump to that node AND trace its GC Root path.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="memory"]' }]
+      },
+      {
+        id: 'prof_dm_4_retention',
+        title: 'Trace Shortest Retention Path to GC Root',
+        body: 'Click any object in the Dominator Tree to display its exact BFS Shortest Retention Path (`GC Root → Module → Node → Target`) showing why it stays alive in memory.',
+        what: 'Exact dotMemory "Shortest Paths to Roots" retention chain.',
+        why: 'Answers the #1 memory debugging question: "Why wasn’t this object garbage-collected?"',
+        how: 'findShortestRetentionPath() runs upward BFS along `retainedByIds` to `gc_root::solution`.',
+        targetSelector: '#dmRetentionPathBox, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Click any suspected leaked node to verify which module or parent wire is keeping it alive.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="memory"]' }]
+      },
+      {
+        id: 'prof_dm_5_inspections_fix',
+        title: 'Auto-Fix Leak & Traffic Inspections (MEM001–MEM005)',
+        body: 'Review automatic dotMemory inspections (Unbounded Collections, Unshared Styles, Leaked Orphan Nodes, High Fan-Out, Large Payloads) and click Fix to reclaim bytes cleanly.',
+        what: '5 automated memory inspections with 1-click undoable Auto-Fixes (`MEM002` CoW StyleToken, `MEM003` Orphan Prune).',
+        why: 'Turns memory profiling insights into instant verified heap optimizations.',
+        how: 'applyDotMemoryAutoFix() applies the fix and captures a fresh Post-Fix snapshot automatically.',
+        targetSelector: '#idewProfBody .idew-list, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Use the MEM002 Fix button to promote duplicate view styles into a shared Rule 8 CoW StyleToken.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="memory"]' }]
+      },
+      {
+        id: 'prof_dm_6_mem_heat_export',
+        title: 'Toggle Canvas Memory Heat Overlay & Export `.heapsnapshot`',
+        body: 'Click 🧠 Mem Heat to show retained KB badges directly on canvas nodes, click ⬇ .heapsnapshot to export JSON, or call `leanui_profile_dotmemory_heap` via MCP.',
+        what: 'Spatial Canvas Memory Pressure overlay + `.heapsnapshot.json` export + full CLI/MCP parity.',
+        why: 'Makes heavy memory consumers visually unmistakable right on your architecture diagram.',
+        how: 'Applies `.mem-heavy` / `.mem-mod` outlines and `🧠 X.XKB` inline pills across all canvas nodes.',
+        targetSelector: '#dmMemHeatBtn, #panel-profiler',
+        placement: 'top',
+        tryItLabel: 'Toggle Memory Heat Overlay',
+        tryItActions: [{ kind: 'click', selector: '#dmMemHeatBtn' }],
+        liveAppHint: 'Use `leanui profile <preset> --mode memory --heapsnapshot heap.json` to archive heap snapshots in CI.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="memory"]' }]
+      }
+    ],
+    help: {
+      summary: 'Complete JetBrains dotMemory Heap Profiler for LeanUI: GC Generation breakdown, Rule 8 CoW Deduplication %, New/Survived/Dead Snapshot Comparison, Dominator Tree, Shortest Retention Path to GC Root, MEM001–MEM005 Leak Inspections with Auto-Fix, Canvas Memory Heat Overlay, and `.heapsnapshot.json` export.',
+      whenToUse: 'Use whenever auditing heap footprint, hunting leaked orphan nodes, verifying Rule 8 CoW prototype sharing, or tracing why an object stays retained.',
+      keyConcepts: [
+        { term: 'Dominator Tree & Retained Size', detail: 'Shows both Shallow Size and total Retained Size owned by each module and node.' },
+        { term: 'Shortest Retention Path to GC Root', detail: 'BFS chain from `gc_root::solution` explaining exactly why a target object remains alive.' },
+        { term: 'MEM001–MEM005 Leak Inspections', detail: 'Automatically flags unbounded collections, unshared view styles (auto-fixable), orphan leaks (auto-fixable), high fan-out, and large payloads.' }
+      ],
+      shortcuts: [
+        { keys: 'Alt+Shift+M', action: 'Open JetBrains dotMemory Heap & Leak Profiler' },
+        { keys: 'Alt+Shift+P', action: 'Cycle Canvas Heat Overlay (Off → Perf → Memory)' }
+      ],
+      proTips: [
+        'Run `leanui_profile_memory_inspections` with `autoFixRuleId: "MEM002"` via MCP to let AI agents optimize view style sharing automatically.',
+        'Take a dotMemory snapshot before and after inserting a new feature to verify zero unexpected LOH allocations.'
+      ],
+      docsPath: 'guide-memory-performance-profiling.html',
+      relatedFeatureIds: ['jb_dottrace_performance_profiler', 'ide_static_analyzer_and_coverage']
+    },
+    showcase: [
+      { id: 'prof_dm_b1', caption: 'Open 🧠 dotMemory (Alt+Shift+M) to inspect Total Managed Heap & Rule 8 CoW savings', targetSelector: '[data-prof-tab="memory"], #panel-profiler', durationMs: 1900, cursorClick: true, actions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="memory"]' }] },
+      { id: 'prof_dm_b2', caption: 'Capture 📸 Get Snapshot to populate New / Survived / Dead Snapshot Comparison', targetSelector: '#dmGetSnapBtn, #panel-profiler', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '#dmGetSnapBtn' }] },
+      { id: 'prof_dm_b3', caption: 'Inspect Dominator Tree & Shortest Retention Path to GC Root', targetSelector: '#dmRetentionPathBox, #panel-profiler', durationMs: 2100, cursorClick: false, actions: [{ kind: 'pulse', selector: '#dmRetentionPathBox' }] },
+      { id: 'prof_dm_b4', caption: 'Toggle 🧠 Mem Heat to show retained KB telemetry pills directly on canvas nodes', targetSelector: '#dmMemHeatBtn, #panel-profiler', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '#dmMemHeatBtn' }] },
+      { id: 'prof_dm_b5', caption: 'Turn off Mem Heat cleanly after inspection', targetSelector: '#dmMemHeatBtn, #panel-profiler', durationMs: 1600, cursorClick: true, actions: [{ kind: 'click', selector: '#dmMemHeatBtn' }] }
+    ]
   }
 ];

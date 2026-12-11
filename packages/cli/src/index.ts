@@ -15,6 +15,8 @@ import {
   PRESET_LIST,
   SOLUTION_TEMPLATES,
   auditGraphFeatureCoverage,
+  captureDotMemorySnapshot,
+  clonePreset,
   createDefaultSolution,
   createSolutionFromTemplate,
   evaluateAtomicRuntime,
@@ -23,6 +25,7 @@ import {
   importDesignFile,
   parseAndNormalizeSolution,
   resolveModuleGraph,
+  runDotTraceProfile,
   sanitizeIdent,
   serializeSolution,
   type LeanUISolution,
@@ -251,6 +254,7 @@ Interactive & Desktop Subcommands:
   leanui llvm emit|verify|opt|tv|audit-ct|wcet|cfg|build|to-lean|verify-graph|lift [--profile ...] [--write]
   leanui lang|lui emit|parse|format|check|prove|lsp-info   LeanUI Graph Language (.lui) & LSP 3.17 CLI
   leanui test run|gen|prove|examples|targets               Automated Testing Studio & Universal E2E
+  leanui profile [preset] [--mode cpu|memory|all] [--speedscope out.json] [--heapsnapshot out.json] [--json]
   leanui doctor | build | codegen | verify | prove | git | tui | preview | vfs
 `);
       process.exit(0);
@@ -1115,6 +1119,54 @@ async function runDesktopSubcommand(argv: string[]): Promise<boolean> {
 
 async function main() {
   const rawArgv = process.argv.slice(2);
+  if (rawArgv[0] === 'profile') {
+    const rest = rawArgv.slice(1);
+    const presetArg = (rest.find((a) => !a.startsWith('-')) as PresetKey | undefined) || 'counter';
+    const asJson = rest.includes('--json');
+    const modeIdx = rest.indexOf('--mode');
+    const mode = modeIdx >= 0 && rest[modeIdx + 1] ? rest[modeIdx + 1] : 'all';
+    const ssIdx = rest.indexOf('--speedscope');
+    const ssOut = ssIdx >= 0 && rest[ssIdx + 1] ? resolve(rest[ssIdx + 1]) : null;
+    const hsIdx = rest.indexOf('--heapsnapshot');
+    const hsOut = hsIdx >= 0 && rest[hsIdx + 1] ? resolve(rest[hsIdx + 1]) : null;
+
+    const sln = createDefaultSolution();
+    const graph = PRESETS[presetArg] ? clonePreset(presetArg) : clonePreset('counter');
+    const dotTrace = mode === 'memory' ? null : runDotTraceProfile(sln, graph, { mode: 'timeline', frameCount: 36 });
+    const dotMemory = mode === 'cpu' ? null : captureDotMemorySnapshot(sln, graph, { label: `CLI (${presetArg})` });
+
+    if (ssOut && dotTrace) {
+      mkdirSync(dirname(ssOut), { recursive: true });
+      writeFileSync(ssOut, dotTrace.speedscopeJson, 'utf8');
+    }
+    if (hsOut && dotMemory) {
+      mkdirSync(dirname(hsOut), { recursive: true });
+      writeFileSync(hsOut, JSON.stringify(dotMemory, null, 2), 'utf8');
+    }
+
+    if (asJson) {
+      console.log(JSON.stringify({ preset: presetArg, dotTrace, dotMemory }, null, 2));
+    } else {
+      console.log(`\n[LeanUI Profiler — JetBrains dotTrace & dotMemory] Preset: ${presetArg}`);
+      if (dotTrace) {
+        console.log(
+          `  dotTrace CPU: ${dotTrace.estimatedFps} FPS (avg ${dotTrace.avgFrameMs}ms, p95 ${dotTrace.p95FrameMs}ms, total ${dotTrace.totalDurationMs}ms, ${dotTrace.totalSamples} samples)`
+        );
+        console.log(
+          `  Top Hot Spots: ${dotTrace.hotSpots.slice(0, 4).map((h) => `${h.name}(${h.totalMs}ms)`).join(', ')}`
+        );
+      }
+      if (dotMemory) {
+        console.log(
+          `  dotMemory Heap: ${(dotMemory.totalShallowBytes / 1024).toFixed(1)} KB (${dotMemory.objectCount} objects, Rule 8 CoW saved ${(dotMemory.totalCowSavedBytes / 1024).toFixed(1)} KB / ${dotMemory.cowDeduplicationPct}%)`
+        );
+        console.log(`  Leak Inspections: ${dotMemory.inspections.length} finding(s)`);
+      }
+      if (ssOut) console.log(`  ✓ Wrote Speedscope flamegraph to ${ssOut}`);
+      if (hsOut) console.log(`  ✓ Wrote dotMemory heap snapshot to ${hsOut}`);
+    }
+    return;
+  }
   if (rawArgv.length > 0 && DESKTOP_SUBCOMMANDS.has(rawArgv[0])) {
     const ok = await runDesktopSubcommand(rawArgv);
     if (!ok) process.exit(1);

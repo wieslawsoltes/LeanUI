@@ -69,7 +69,10 @@ const STEP_SCREENS = {
   jb_ssr_1_open: { id: 'jb-structural-search', cap: 'JetBrains Structural Search & Replace (SSR) — AST/Graph Pattern Matching & Atomic Batch Replace' },
   jb_ref_1_open: { id: 'jb-refactor-safe-delete', cap: 'JetBrains Refactor This & Safe Delete Audit — Cross-Solution Usages, Inline Computed & Introduce State' },
   jb_lt_1_open: { id: 'jb-local-history-templates', cap: 'JetBrains Parameterized Live Templates ($VAR$/$MAX$) & Local History Time Machine' },
-  jb_http_1_open: { id: 'jb-http-client', cap: 'JetBrains .http Scratch Client, Response Assertions, 1-Click Typed DataSource Generator & Code Cleanup' }
+  jb_http_1_open: { id: 'jb-http-client', cap: 'JetBrains .http Scratch Client, Response Assertions, 1-Click Typed DataSource Generator & Code Cleanup' },
+  prof_dt_1_open: { id: 'prof-dottrace-flamegraph', cap: 'JetBrains dotTrace — 60 FPS Timeline Swimlanes, Interactive SVG Flame Graph, Hot Spots & Speedscope Export' },
+  prof_dt_5_heat_overlay: { id: 'prof-canvas-heat-overlay', cap: 'Live Canvas Performance & Memory Heat Overlay — Inline Per-Node ms & KB Telemetry Badges' },
+  prof_dm_1_open: { id: 'prof-dotmemory-dominators', cap: 'JetBrains dotMemory — GC Generations, Snapshot Diff, Dominator Tree, Retention Path to GC Root & Leak Inspections' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

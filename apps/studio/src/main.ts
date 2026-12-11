@@ -43,6 +43,7 @@ import {
   PRESETS,
   SINGLE_INPUT_PORTS,
   alignNodes,
+  globalProfilerCollector,
   applyAutoSizeToNodes,
   applyLayoutMode,
   autoFitGroupFrames,
@@ -1243,7 +1244,12 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   syncActiveSubProgramBack(state);
   syncActiveModuleToSolution(state);
 
-  const result = verifyGraph(toRuntimeGraph(state), { contextResourceBundle: getActiveContextResourceBundle(state) });
+  const result = globalProfilerCollector.measure(
+    'LeanVerify',
+    `verifyGraph(${state.appTitle || 'Module'})`,
+    () => verifyGraph(toRuntimeGraph(state), { contextResourceBundle: getActiveContextResourceBundle(state) }),
+    { allocBytes: state.nodes.length * 320, cowReusedBytes: state.nodes.length * 192 }
+  );
   state.diagnostics = result.diagnostics;
   state.invalidEdgeIds = result.invalidEdgeIds;
   state.invalidNodeIds = result.invalidNodeIds;
@@ -1283,16 +1289,27 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
 
   renderDocumentTabs();
   renderBreadcrumbs();
-  renderCodePanels(state, callbacks);
+  globalProfilerCollector.measure('CodeGen', 'renderCodePanels', () => renderCodePanels(state, callbacks), {
+    allocBytes: state.nodes.length * 220
+  });
   renderDocSplitPane(state, callbacks);
   renderVerificationUI(state, callbacks);
   renderProofsPanel(state, callbacks);
-  renderNodes(state, callbacks);
+  globalProfilerCollector.measure('CanvasRender', `renderNodes(${state.nodes.length})`, () => renderNodes(state, callbacks), {
+    allocBytes: state.edges.length * 280
+  });
   syncLiveCanvasDiffOverlay(state, callbacks);
   applyCanvasDiffHighlights();
   if (!skipInspector) renderInspector(state, callbacks);
-  if (rebuildPreview) renderPreviewStructure(state, callbacks);
-  else updatePreviewBindings(state, callbacks);
+  globalProfilerCollector.measure(
+    'PreviewDOM',
+    rebuildPreview ? 'renderPreviewStructure' : 'updatePreviewBindings',
+    () => {
+      if (rebuildPreview) renderPreviewStructure(state, callbacks);
+      else updatePreviewBindings(state, callbacks);
+    },
+    { allocBytes: state.nodes.length * 512, cowReusedBytes: state.nodes.length * 320 }
+  );
   if (state.centerStageMode === 'lui_split' || state.centerStageMode === 'lui_code') {
     syncLuiEditorFromGraph(state);
     renderLuiEditorStage(state, callbacks, {
@@ -5549,6 +5566,16 @@ function bootstrap(): void {
     if (e.altKey && e.shiftKey && !mod && key === 'h') {
       e.preventDefault();
       ideWorkbenchController.openJetBrainsHttpClient();
+      return;
+    }
+    if (e.altKey && e.shiftKey && !mod && key === 'm') {
+      e.preventDefault();
+      ideWorkbenchController.openDotMemory();
+      return;
+    }
+    if (e.altKey && e.shiftKey && !mod && key === 'p') {
+      e.preventDefault();
+      ideWorkbenchController.cycleCanvasHeatMode();
       return;
     }
 
