@@ -148,6 +148,10 @@ import {
   createInitialMcpVcsRepo,
   handleVcsAgentMcpTool
 } from './vcs-agent-tools.js';
+import {
+  IDE_WORKBENCH_MCP_TOOLS,
+  handleIdeWorkbenchMcpTool
+} from './ide-workbench-tools.js';
 
 export interface LeanUIMcpServerOptions {
   leanProjectDir?: string;
@@ -809,11 +813,12 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'list_ide_capabilities',
-    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 84 MCP tools, 246 node kinds, 66 presets, 45 codegen targets, Solution/Project/Item templates, data providers, layout modes, and GenUI cards.',
+    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 89 MCP tools, 246 node kinds, 66 presets, 45 codegen targets, Solution/Project/Item templates, data providers, layout modes, Xcode/VS IDE workbench tools, and GenUI cards.',
     inputSchema: { type: 'object', properties: {} }
   },
   ...EXTRA_MCP_TOOLS,
-  ...VCS_AGENT_MCP_TOOLS
+  ...VCS_AGENT_MCP_TOOLS,
+  ...IDE_WORKBENCH_MCP_TOOLS
 ];
 
 export const LEANUI_MCP_RESOURCES: McpResourceDefinition[] = [
@@ -2866,6 +2871,15 @@ export class LeanUIMcpServer {
           getChangeSets: () => this.changeSets
         });
         if (vcsAgent) return vcsAgent;
+        const ideWb = await handleIdeWorkbenchMcpTool(name, args, {
+          getGraph: () => this.graph,
+          setGraph: (g) => {
+            this.graph = g;
+          },
+          getSolution: () => this.solution,
+          syncActiveGraphToSolution: () => this.syncActiveGraphToSolution()
+        });
+        if (ideWb) return ideWb;
         return toolJsonResult({ error: `Unknown tool '${name}'` }, true);
       }
     }

@@ -20,6 +20,7 @@ import './styles/ide-state-manager.css';
 import './styles/math-notation.css';
 import './styles/lui-editor.css';
 import './styles/tutorials.css';
+import './styles/ide-workbench.css';
 
 import {
   COMPACT_VIEW_CSS,
@@ -261,6 +262,7 @@ import {
 import { ideStateManager } from './ui/ide-state-manager.js';
 import { openIdeStateManagerDialog } from './ui/ide-state-manager-dialog.js';
 import { tutorialController } from './ui/tutorial-engine.js';
+import { ideWorkbenchController } from './ui/ide-workbench-panels.js';
 import { renderInspector } from './ui/inspector.js';
 import {
   ensureCrossOriginIsolation,
@@ -1300,6 +1302,7 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   }
   renderDebuggerPanel(state, callbacks);
   renderScmPanel(state, callbacks);
+  ideWorkbenchController.renderAll();
   syncAgenticIdeSignals(state);
   syncTerminalVfs();
   solutionExplorer?.render();
@@ -4054,6 +4057,8 @@ function bootstrap(): void {
             { kind: 'heading', label: 'AI, Source Control & Diff' },
             { id: 'mob_inline_agent', icon: '✨', label: 'Inline Agent Bar (⌘I)', onSelect: () => openInlineAgentBar(state, callbacks, { source: 'mobile-menu' }) },
             { id: 'mob_scm', icon: 'ico:gitBranch', label: 'Source Control & Changes', checked: state.mobileTab === 'scm', onSelect: () => setMobileTab('scm') },
+            { id: 'mob_navigate', icon: 'ico:search', label: 'Symbols, Search & Refactor', checked: state.mobileTab === 'navigate', onSelect: () => setMobileTab('navigate') },
+            { id: 'mob_profiler', icon: 'ico:timeline', label: 'Instruments, Schemes & Metrics', checked: state.mobileTab === 'profiler', onSelect: () => setMobileTab('profiler') },
             { id: 'mob_vdiff', icon: 'ico:gitCompare', label: 'Visual Graph & Code Diff…', onSelect: () => openGraphDiffDialog(state, callbacks) },
             { id: 'mob_mcp', icon: '🤖', label: 'AI Agent & MCP Workbench', checked: state.mobileTab === 'mcp', onSelect: () => setMobileTab('mcp') }
           ],
@@ -4808,6 +4813,8 @@ function bootstrap(): void {
       ['explorer', '⊞ Solution Explorer'],
       ['inspector', '⚙ Property Inspector'],
       ['scm', '⎇ Source Control & Visual Diff'],
+      ['navigate', '⑂ Symbols, Workspace Search & Refactor'],
+      ['profiler', '📊 Instruments, Build Schemes & Packages'],
       ['preview', '▶ Live Preview'],
       ['code', `</> Generated Code (${ALL_CODE_TARGETS.length} Targets)`],
       ['monitor', '⏱ State & Invariant Timeline'],
@@ -5445,6 +5452,38 @@ function bootstrap(): void {
       return;
     }
 
+    // Xcode / Visual Studio Pro IDE Shortcuts: ⇧⌘F (Search), ⇧⌘B (Build Scheme), ⇧F12 (Find Refs), ⌘. (Quick Actions), Alt+Shift+I (Instruments)
+    if (mod && e.shiftKey && key === 'f') {
+      e.preventDefault();
+      ideWorkbenchController.openWorkspaceSearch();
+      return;
+    }
+    if (mod && e.shiftKey && key === 'b') {
+      e.preventDefault();
+      ideWorkbenchController.runActiveBuild(true);
+      return;
+    }
+    if (e.shiftKey && !mod && e.key === 'F12') {
+      e.preventDefault();
+      ideWorkbenchController.findReferencesForSelection();
+      return;
+    }
+    if (mod && !e.shiftKey && e.key === '.') {
+      e.preventDefault();
+      ideWorkbenchController.openQuickRefactorMenu();
+      return;
+    }
+    if (e.altKey && e.shiftKey && !mod && key === 'i') {
+      e.preventDefault();
+      ideWorkbenchController.openProfilerTab('instruments');
+      return;
+    }
+    if (e.altKey && e.shiftKey && !mod && key === 'b') {
+      e.preventDefault();
+      ideWorkbenchController.toggleBookmarkForSelection();
+      return;
+    }
+
     // Alt+Shift+S = Open IDE State & Snapshot Manager, Alt+Shift+K = Instant Quick Snapshot, Alt+G = Guided Tutorials Hub
     if (e.altKey && !e.shiftKey && !mod && key === 'g') {
       e.preventDefault();
@@ -5613,6 +5652,29 @@ function bootstrap(): void {
 
   window.addEventListener('resize', () => {
     requestAnimationFrame(() => callbacks.renderEdges());
+  });
+
+  // Initialize Xcode & Visual Studio Pro IDE Workbench (Symbols, Search, Instruments, Build Schemes, Packages, Catalogs & Metrics)
+  ideWorkbenchController.init({
+    state,
+    callbacks,
+    focusPanel: (panel) => {
+      dockManager.focusPanel(panel);
+    },
+    applyGraph: (nextGraph, pushHistory = true) => {
+      if (pushHistory) callbacks.recordHistory();
+      loadSpecGraph(nextGraph, false);
+    },
+    openAgentWithPrompt: (promptText) => {
+      dockManager.focusPanel('mcp');
+      requestAnimationFrame(() => {
+        const inp = document.querySelector<HTMLTextAreaElement | HTMLInputElement>('#panel-mcp textarea, #panel-mcp input[type="text"]');
+        if (inp) {
+          inp.value = promptText;
+          inp.focus();
+        }
+      });
+    }
   });
 
   // Initialize Rule 12 Interactive Guided Visual Tutorials, Feature Help, From-Scratch Builder & Compact Showcase Player

@@ -51,7 +51,9 @@ export type TutorialDockPanelId =
   | 'console'
   | 'terminal'
   | 'mcp'
-  | 'scm';
+  | 'scm'
+  | 'navigate'
+  | 'profiler';
 
 export const REQUIRED_TUTORIAL_STAGE_MODES: readonly TutorialStageModeId[] = [
   'graph',
@@ -83,7 +85,9 @@ export const REQUIRED_TUTORIAL_DOCK_PANELS: readonly TutorialDockPanelId[] = [
   'console',
   'terminal',
   'mcp',
-  'scm'
+  'scm',
+  'navigate',
+  'profiler'
 ] as const;
 
 export interface TutorialCategoryMeta {

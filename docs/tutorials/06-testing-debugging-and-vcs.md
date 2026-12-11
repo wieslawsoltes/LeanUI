@@ -4,17 +4,126 @@ Run deterministic time-travel debugging, visual regression diffs, Playwright/App
 
 <!-- screen: track-testing-e2e | Track 6 Live Studio Screen · Automated Testing Studio, Visual Regression & E2E Proof Runner -->
 
-## Included Feature Tutorials (5 Modules)
+## Included Feature Tutorials (7 Modules)
 
-1. **State & Invariant Time-Travel Timeline** (6 steps · 5 showcase beats · `beginner`)
-2. **Omnidirectional Debugger & Breakpoints** (6 steps · 5 showcase beats · `intermediate`)
-3. **Automated Testing Studio & Universal E2E** (6 steps · 5 showcase beats · `intermediate`)
-4. **Interactive Scratchpad & Live Fixtures** (6 steps · 5 showcase beats · `intermediate`)
-5. **Integrated Multi-Terminal & Virtual FS** (6 steps · 5 showcase beats · `intermediate`)
+1. **Instruments Profiler, Build Schemes & Code Metrics** (6 steps · 5 showcase beats · `intermediate`)
+2. **State & Invariant Time-Travel Timeline** (6 steps · 5 showcase beats · `beginner`)
+3. **Omnidirectional Debugger & Breakpoints** (6 steps · 5 showcase beats · `intermediate`)
+4. **Immediate REPL, Tracepoints, View Hierarchy & Preview Env** (6 steps · 5 showcase beats · `intermediate`)
+5. **Automated Testing Studio & Universal E2E** (6 steps · 5 showcase beats · `intermediate`)
+6. **Interactive Scratchpad & Live Fixtures** (6 steps · 5 showcase beats · `intermediate`)
+7. **Integrated Multi-Terminal & Virtual FS** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
-## 1. State & Invariant Time-Travel Timeline
+## 1. Instruments Profiler, Build Schemes & Code Metrics
+
+> **Profile CPU/CoW memory & heap diffs like Xcode Instruments, run multi-target Build Schemes with Gantt timelines (⇧⌘B), and inspect Code Metrics & DocC.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `6 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Unifies Xcode Instruments performance/heap profiling, Xcode/VS Build Schemes & Run Destinations with Gantt Build Timeline, Visual Studio Code Metrics, and Xcode DocC auto-documentation.
+
+**When to use:** Use to profile hot nodes & CoW memory, switch Debug/Release/FormalStrict build schemes across 8 target platforms, audit Maintainability Index, or export Project DocC.
+
+### Key Concepts
+
+- **Build Schemes & Destinations:** 4 built-in schemes (Debug, Release, FormalStrict, Profile) paired with 8 platform destinations (Web, iOS, iPadOS, macOS, Android, WinUI, Rust, WASM/LLVM).
+- **Instruments & Heap Diff:** Live frame budget, hot-node detection, Rule 8 CoW savings telemetry, and Before/After heap allocation diffs.
+- **Maintainability Index & DocC:** 0–100 Visual Studio quality score + formal proof coverage % + 1-click Markdown architecture compiler.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open the Instruments & Build Panel
+
+The Instruments dock panel combines Xcode Instruments, Visual Studio Diagnostic Tools, Build Schemes & Destinations, Packages/Catalogs, and Code Metrics.
+
+- **What:** Live frame budget (FPS/ms), ViewModel eval flamegraph, Rule 8 CoW memory savings, and Heap Snapshot diffing.
+- **Why:** Catch expensive expressions, heavy fan-out nodes, or memory regressions before deploying to mobile or web.
+- **How:** profileSolutionGraph() deterministically profiles node evaluation cost, wire routing budget, and CoW prototype sharing.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Open Instruments on your live project to inspect hot nodes and Rule 8 CoW memory savings.
+
+**Shortcut:** `Alt+Shift+I`
+
+<!-- screen: ide-instruments-profiler | Instruments Performance Profiler — Flamegraph, Hot Nodes, CoW Savings & Heap Diff -->
+
+#### Step 2: Capture & Diff Heap Snapshots + Optimize with Agent
+
+Click 📸 Capture Heap Snapshot before and after graph changes to inspect per-category byte deltas, or click ✨ Ask Agent to Optimize on hot nodes.
+
+- **What:** Before/After Heap Snapshot comparison table + one-click Agentic optimization prompt.
+- **Why:** Verifies that adding complex components stays O(1) via Rule 8 Copy-on-Write sharing.
+- **How:** diffProfilerHeapSnapshots() compares allocation buckets across snapshots and flags regressions cleanly.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Take two Heap Snapshots while editing your app to confirm zero unintended allocation spikes.
+
+#### Step 3: Topbar Build Scheme & Run Destination Pill
+
+Just like Xcode and Visual Studio, the topbar pill lets you switch Schemes (Debug, Release, FormalStrict, Profile) and Run Destinations (Web, iOS, macOS, Android, WinUI, Rust, WASM/LLVM).
+
+- **What:** Compact topbar switcher synchronizing Build Configuration, Target CodeGen, and Preview device viewport.
+- **Why:** Switch between rapid Debug iteration and zero-warning FormalStrict verification in one click.
+- **How:** Persists activeSchemeId and activeDestinationId in the ideWorkbench state slice across reloads.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Switch your Run Destination to iPhone or WinUI to sync viewport sizing and target CodeGen.
+
+**Shortcut:** `⇧⌘B`
+
+#### Step 4: Run Multi-Stage Build Pipeline & Gantt Timeline
+
+Open Build & Schemes and click ▶ Build Solution (⇧⌘B) to run GraphIR Lowering → Static Verify → Lean 4 Proofs → Multi-Target CodeGen → Bundle with a visual Gantt timeline.
+
+- **What:** Structured per-module Build Timeline bars with proof obligation counts and build logs.
+- **Why:** Pinpoints slow modules, proof bottlenecks, or strict warning failures immediately.
+- **How:** runSolutionBuildPipeline() executes every stage deterministically and reports timing spans.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Run FormalStrict scheme (⇧⌘B) on your app before committing to verify 0 errors & warnings.
+
+<!-- screen: ide-build-schemes | Build Schemes & Run Destinations — Multi-Stage Gantt Build Timeline -->
+
+#### Step 5: Visual Studio Code Metrics & Maintainability Index
+
+Switch to Metrics & DocC to inspect per-module Maintainability Index (0–100 with A–D grade), Cyclomatic Complexity, and Formal Proof Coverage %.
+
+- **What:** Sortable per-module quality dashboard combining VS Code Metrics with Lean 4 Proof Coverage.
+- **Why:** Quantifies architectural complexity and highlights modules that need decomposition or invariants.
+- **How:** computeSolutionCodeMetrics() evaluates branching expressions, FSMs, atomic ratios, and proof density.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click any module row in Metrics to jump directly to modules with lower Maintainability or Proof %.
+
+#### Step 6: Generate & Export Xcode DocC Architecture Spec
+
+Click 📖 Generate Project DocC to compile a live Markdown specification of your Solution’s ViewModels, Actions, Formal Theorems, Views, and Metrics.
+
+- **What:** Auto-generated Markdown documentation ready for READMEs, architecture reviews, or CI artifacts.
+- **Why:** Documentation never drifts out of sync because it compiles directly from your verified SpecGraph.
+- **How:** generateProjectDocC() synthesizes structured tables and symbol references from all Solution modules.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Generate & download DocC Markdown for your project to share verified architecture specs with your team.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open Instruments Profiler & inspect live Frame Budget + CoW savings | `#panel-profiler, #dockBottom` | 1900ms |
+| 2 | Capture a Heap Snapshot to track memory deltas | `#idewTakeHeapSnapBtn, #panel-profiler` | 1800ms |
+| 3 | Switch to Build & Schemes and run the multi-stage Build Pipeline | `#idewRunBuildBtn, #panel-profiler` | 2100ms |
+| 4 | Audit Maintainability Index & Proof Coverage in Metrics & DocC | `[data-prof-tab="metrics"], #panel-profiler` | 1900ms |
+| 5 | Compile live Project DocC Markdown specification | `#idewGenDocCBtn, #panel-profiler` | 2000ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `⇧⌘B / Ctrl+Shift+B` | Build Active Scheme & open Build Timeline |
+| `Alt+Shift+I` | Open Instruments Performance Profiler |
+
+- **Pro Tip:** Use the FormalStrict scheme before merging to treat warnings as errors and check all Lean 4 obligations.
+- **Pro Tip:** AI agents can invoke leanui_run_build_scheme and leanui_profile_performance via MCP for automated CI diagnostics.
+
+---
+
+## 2. State & Invariant Time-Travel Timeline
 
 > **Scrub backward and forward through live execution traces, state diffs & invariant checks.**
 > **Difficulty:** `beginner` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
@@ -90,7 +199,7 @@ Open Views ▾ → Testing Studio to replay recorded traces automatically alongs
 
 ---
 
-## 2. Omnidirectional Debugger & Breakpoints
+## 3. Omnidirectional Debugger & Breakpoints
 
 > **Set conditional node breakpoints, evaluate live watches, step causal paths & inspect UI widgets.**
 > **Difficulty:** `intermediate` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
@@ -166,7 +275,110 @@ Press `Alt+Shift+K` while paused at a breakpoint to freeze breakpoints, watches,
 
 ---
 
-## 3. Automated Testing Studio & Universal E2E
+## 4. Immediate REPL, Tracepoints, View Hierarchy & Preview Env
+
+> **Evaluate & mutate live state in the Immediate Window REPL, set non-blocking Tracepoints, inspect Xcode Debug View Hierarchy, and preview Light/Dark/RTL/Dynamic Type matrices.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Supercharges LeanUI debugging and live previewing with a Visual Studio Immediate Window REPL, non-blocking Tracepoints/Logpoints, Mute All Breakpoints, Xcode Debug View Hierarchy, and Xcode Preview Environment Overrides & Side-by-Side Variant Matrices.
+
+**When to use:** Use when debugging live state transitions interactively, auditing accessibility & bindings across your UI tree, or verifying Light/Dark, Dynamic Type, and RTL layouts simultaneously.
+
+### Key Concepts
+
+- **Immediate Window REPL:** Supports expressions, :state, :invariants, :set field = expr, :dispatch Action, and ↑/↓ command history.
+- **Tracepoints / Logpoints:** Prefix breakpoint condition with log: to emit interpolated values without pausing execution.
+- **Preview Environment Matrix:** Override Light/Dark, Dynamic Type (85%–150%), Locale/RTL, High Contrast, and render Light|Dark or LTR|RTL side-by-side.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Visual Studio / LLDB Immediate Window REPL
+
+Inside the Debug panel, type any expression (`count + 1`), `:state`, `:invariants`, `:set count = 5`, or `:dispatch Increment` in the Immediate Window REPL with ↑/↓ history.
+
+- **What:** Live interactive REPL executing against your active SpecGraph runtime state.
+- **Why:** Test edge cases, check invariants on custom state values, and trigger actions without modifying the graph.
+- **How:** evaluateImmediateCommand() uses ExprEngine to safely parse, evaluate, and apply state mutations live.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Type `:invariants` in the Immediate Window to verify all invariants on your current live app state.
+
+<!-- screen: ide-debug-repl-hierarchy | Debugger — Immediate Window REPL, Tracepoints & Live View Hierarchy -->
+
+#### Step 2: Non-Blocking Tracepoints & Mute All Breakpoints
+
+Prefix any breakpoint condition with `log: count={count}` to log formatted telemetry to the Immediate log without pausing execution, or click Mute All to silence all breakpoints.
+
+- **What:** Xcode Logpoints / Visual Studio Tracepoints plus a global Mute All toggle.
+- **Why:** Inspect rapid UI interactions and state transitions without interrupting live app flow.
+- **How:** evaluateDebugBreakpoint() interpolates `{var}` tokens from the live environment into the Immediate log.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Use `log: {stateVar}` tracepoints to trace live values during user interaction in your own app.
+
+#### Step 3: Xcode Debug View Hierarchy & A11y Constraint Tree
+
+Inspect the nested Live View Hierarchy tree showing HTML tags, computed bounds (W×H), reactive bindings (`text ← count.val`), and WCAG A11y status badges.
+
+- **What:** Structured live VNode tree with binding lineage and accessibility checks.
+- **Why:** Instantly trace which State or Action drives any UI control and catch missing accessible labels.
+- **How:** buildLiveViewHierarchy() walks container/parent edges and highlights any clicked view directly on the canvas.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click any row in the Live View Hierarchy to highlight and pan to its owning View node.
+
+#### Step 4: Xcode Canvas Preview Environment Overrides (🎛)
+
+Click the 🎛 button in the Live Preview toolbar to reveal live Environment Overrides: Light/Dark Theme, Dynamic Type Scale (85%–150%), Locale/RTL, High Contrast & Reduced Motion.
+
+- **What:** Non-destructive runtime environment testing bar right inside Live Preview.
+- **Why:** Test accessibility, dark mode, large fonts, and Arabic RTL layouts without changing global IDE settings.
+- **How:** Applies scoped CSS variables, dir="rtl", font-size scale, and contrast filters to #previewMount.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Open 🎛 in Preview to test your own app at 130% Dynamic Type and RTL direction.
+
+#### Step 5: Side-by-Side Preview Variant Matrix (Light | Dark & LTR | RTL)
+
+Choose "Split: Light | Dark" or "Split: LTR | RTL" in the Env Overrides strip to compare two live visual variants simultaneously—just like Xcode SwiftUI Preview Variants.
+
+- **What:** Dual side-by-side live rendering panes comparing theme or text-direction variants in real time.
+- **Why:** Spotting contrast, alignment, or RTL mirroring regressions side-by-side takes 1 second instead of toggling back and forth.
+- **How:** Projects synchronized Light/Dark or LTR/RTL preview panes inside #previewVariantHost on every edit.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Enable Split: Light | Dark while designing components to guarantee dual-theme visual parity.
+
+<!-- screen: ide-preview-variants | Preview Environment Overrides — Side-by-Side Light | Dark Variant Matrix & Dynamic Type -->
+
+#### Step 6: Persisted Automatically in IDE State & Snapshots
+
+Your active Preview Environment Overrides, Build Scheme, Run Destination, Bookmarks, and Packages are saved automatically in the ideWorkbench slice across reloads.
+
+- **What:** Zero-loss session persistence integrated with IDE State & Snapshot Manager.
+- **Why:** Reloading the browser or switching snapshots restores your exact debugging and preview setup.
+- **How:** Registered as slice #16 (`ideWorkbench`) in studioStateRegistry.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Take a named IDE Snapshot whenever you set up a specific debugging/preview configuration.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open the Debugger panel with Immediate Window REPL & View Hierarchy | `#panel-debug, #dockBottom` | 1900ms |
+| 2 | Toggle Mute All Breakpoints or configure non-blocking log: Tracepoints | `#dbgMuteBpsBtn, #panel-debug` | 1800ms |
+| 3 | Inspect Live View Hierarchy bounds, reactive bindings & WCAG A11y status | `#panel-debug .idew-list, #panel-debug` | 1900ms |
+| 4 | Open Xcode Preview Environment Overrides (🎛) in Live Preview | `#previewEnvBtn, #panel-preview` | 2000ms |
+| 5 | Test Light/Dark, Dynamic Type, RTL & Side-by-Side Variant Matrices live | `#previewEnvStrip, #panel-preview` | 2100ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `↑ / ↓ (in Immediate)` | Cycle Immediate Window REPL command history |
+| `🎛 (Preview Toolbar)` | Toggle Xcode Environment Overrides & Variant Matrix |
+
+- **Pro Tip:** Use `:set count = 99` followed by `:invariants` in the Immediate REPL to verify how your invariant guards catch out-of-bounds state.
+- **Pro Tip:** Pair Split: Light | Dark with Dynamic Type 130% to verify layout resilience in one glance.
+
+---
+
+## 5. Automated Testing Studio & Universal E2E
 
 > **Run trace tests, pixel Visual Diffs, UI/Logic Tree Diffs, Lean 4 test proofs & Universal E2E suites.**
 > **Difficulty:** `intermediate` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
@@ -240,7 +452,7 @@ Audit formal Lean 4 test obligations in the Lean Proofs tab and export machine-r
 
 ---
 
-## 4. Interactive Scratchpad & Live Fixtures
+## 6. Interactive Scratchpad & Live Fixtures
 
 > **Stress-test multiple components side-by-side with live fixtures, transforms & preview-to-preview wiring.**
 > **Difficulty:** `intermediate` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
@@ -314,7 +526,7 @@ Create separate Scratchpad boards (e.g., "Design Kit States", "Checkout Edge Cas
 
 ---
 
-## 5. Integrated Multi-Terminal & Virtual FS
+## 7. Integrated Multi-Terminal & Virtual FS
 
 > **Run leanui CLI, inspect the live POSIX Virtual File System & split multiple terminal panes.**
 > **Difficulty:** `intermediate` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`

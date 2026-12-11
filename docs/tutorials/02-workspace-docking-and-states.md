@@ -4,13 +4,15 @@ Master multi-zone panel docking, automatic layout persistence, Reset to Default 
 
 <!-- screen: track-workspace-layout | Track 2 Live Studio Screen · Multi-Zone Docking IDE, Auto-Saved Split Layout & IDE State Manager -->
 
-## Included Feature Tutorials (5 Modules)
+## Included Feature Tutorials (7 Modules)
 
 1. **Solution Explorer & Multi-Module Projects** (6 steps · 5 showcase beats · `beginner`)
 2. **66 Verified Samples & Solution Manager** (6 steps · 5 showcase beats · `beginner`)
 3. **Docking Zones & Multi-Pane Document Splits** (6 steps · 5 showcase beats · `intermediate`)
 4. **IDE State Manager, Auto-Save & Snapshots** (6 steps · 5 showcase beats · `intermediate`)
 5. **Command Palette, Shortcuts & Industrial Themes** (6 steps · 5 showcase beats · `beginner`)
+6. **Symbol Navigator, Workspace Search & Safe Refactoring** (6 steps · 5 showcase beats · `beginner`)
+7. **Package Manager, Asset Color Sets & String Catalogs** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -403,4 +405,215 @@ Click the Book icon next to 🎓 to open the full Light/Dark Docs Portal complet
 
 - **Pro Tip:** Type "tutorial:" or "showcase:" inside ⌘K to launch any feature guide or animated showcase directly.
 - **Pro Tip:** Theme, contrast, and density preferences persist automatically with your IDE state.
+
+---
+
+## 6. Symbol Navigator, Workspace Search & Safe Refactoring
+
+> **Search & replace across every module, trace Call Hierarchy & References (Shift+F12), Safe Rename (F2), Quick Refactorings (Ctrl+.) & Bookmarks.**
+> **Difficulty:** `beginner` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Brings Xcode Symbol Navigator, Visual Studio Find & Replace in Files, Find All References (Shift+F12), Call Hierarchy, Safe Rename (F2), Quick Actions (Ctrl+.), Bookmarks, and Task List directly to LeanUI Solutions.
+
+**When to use:** Use whenever navigating multi-module Solutions, refactoring identifiers safely without breaking Lean 4 proofs, or tracking TODO/PROVE tasks.
+
+### Key Concepts
+
+- **Safe Cross-Solution Rename:** Validates Lean 4 identifier rules and updates node names, expressions, actions, invariants, and {var} bindings atomically.
+- **Call & Dataflow Hierarchy:** Traces incoming callers/mutators and outgoing readers/proofs/views for any selected node.
+- **Quick Refactorings (Ctrl+.):** One-click Add Safety Invariant, Promote Style Token, Ensure A11y Label, and Extract Sub-Program.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open the Symbols & Search Navigator
+
+Dock Panel "Symbols" unites Visual Studio Find in Files (Ctrl+Shift+F), Xcode Symbol Navigator, Call Hierarchy, and Bookmarks in one fast panel.
+
+- **What:** Solution-wide search, symbol index, reference lookup, refactoring, and TODO/PROVE task list.
+- **Why:** Large multi-project Solutions need instant cross-module navigation without hunting through individual graphs.
+- **How:** Indexes every SpecGraph node, expression, wire, invariant, and view across all projects in memory.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Press Ctrl+Shift+F anytime in your own Solution to jump straight to any symbol or expression.
+
+**Shortcut:** `Ctrl+Shift+F`
+
+<!-- screen: ide-symbols-search | Symbols & Search Navigator — Solution-Wide Find & Replace, Call Hierarchy & Safe Rename -->
+
+#### Step 2: Solution-Wide Find & Replace (Regex & Case)
+
+Type any identifier, expression, or label to search every module at once, toggle Aa (Case) or .* (Regex), and Replace All safely with undo support.
+
+- **What:** Cross-module search across node names, expressions, static text, labels, and Lean 4 code.
+- **Why:** Bulk edits across 10–1,000 modules stay atomic and reversible via undo history.
+- **How:** searchWorkspace() & replaceInWorkspace() scan every project/module and jump right to the exact node on click.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Search for an identifier or label in your current project to see every occurrence across all modules.
+
+#### Step 3: Symbol Navigator & CodeLens Reference Counts
+
+Switch to the Symbols tab to browse every State, Action, Invariant, and View with live reference counts and λ proof badges.
+
+- **What:** Filterable symbol directory displaying CodeLens-style reference counts and formal proof indicators.
+- **Why:** Spot unused nodes or unproven state fields at a glance before shipping.
+- **How:** Click any symbol row to focus it on the canvas and open its Call Hierarchy + Find All References view.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Select any node in your app and press Shift+F12 to inspect all its references and Call Hierarchy.
+
+**Shortcut:** `Shift+F12`
+
+#### Step 4: Call & Dataflow Hierarchy + Safe Rename (F2)
+
+Click Shift+F12 to inspect Incoming Callers/Mutators and Outgoing Callees/Proofs, and use Safe Rename to update every expression & binding atomically.
+
+- **What:** Bidirectional Incoming/Outgoing Call Hierarchy and dry-run Safe Rename preview.
+- **Why:** Manual renames break ExprEngine formulas and Lean 4 theorems; Safe Rename guarantees zero broken references.
+- **How:** previewSafeRenameSymbol() validates Lean 4 identifier rules and rewrites node names, exprs, and {interpolations}.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click Shift+F12 on your selected node to preview a zero-breakage cross-solution rename.
+
+#### Step 5: Visual Studio Quick Actions & Refactorings (Ctrl+.)
+
+Press Ctrl+. or click 💡 Ctrl+. to trigger contextual refactorings: Add Safety Invariant, Promote Style Token, Ensure A11y Label, or Extract Sub-Program.
+
+- **What:** Context-sensitive lightbulb refactorings tailored to the selected node kind.
+- **Why:** Eliminates repetitive manual wiring when hardening state invariants or extracting design tokens.
+- **How:** computeQuickRefactorActions() & applyQuickRefactorToGraph() emit undoable SpecGraph edits in one click.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Select a State or View node in your own app and press Ctrl+. to add a safety invariant or style token instantly.
+
+**Shortcut:** `Ctrl+.`
+
+#### Step 6: Bookmarks & Solution Task List (TODO / FIXME / PROVE)
+
+Pin important nodes as persistent Bookmarks (Alt+Shift+B) and track every TODO, FIXME, or unproven State module in the Task List.
+
+- **What:** Persisted Bookmarks + automated TODO / FIXME / PROVE / sorry scanner across the Solution.
+- **Why:** Keeps complex refactors and formal proof obligations organized across page reloads and IDE snapshots.
+- **How:** Bookmarks persist inside the ideWorkbench IDE State slice and jump straight to the exact module & node.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Bookmark key nodes in your app and clear any PROVE reminders in the Task List before release.
+
+**Shortcut:** `Alt+Shift+B`
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open the Symbols & Search Navigator (Ctrl+Shift+F) | `#panel-navigate, #dockLeft` | 1800ms |
+| 2 | Switch to Symbol Navigator & CodeLens reference counts | `[data-nav-tab="symbols"], #panel-navigate` | 1900ms |
+| 3 | Inspect Call Hierarchy & All References (Shift+F12) | `#idewFindSelRefsBtn, #panel-navigate` | 2100ms |
+| 4 | Trigger Quick Actions & Refactorings (Ctrl+.) | `#idewQuickActBtn, #panel-navigate` | 1800ms |
+| 5 | Track Bookmarks & TODO/PROVE Tasks across the Solution | `[data-nav-tab="bookmarks"], #panel-navigate` | 1900ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Ctrl+Shift+F / ⇧⌘F` | Open Solution-Wide Find & Replace |
+| `Shift+F12` | Find All References & Call Hierarchy for selected node |
+| `Ctrl+. / ⌘.` | Open Quick Actions & Refactorings menu |
+| `Alt+Shift+B` | Toggle Bookmark on selected node |
+
+- **Pro Tip:** Use the PROVE filter in the Marks/Tasks tab to immediately spot any module with State nodes but zero formal Invariants.
+- **Pro Tip:** All search, reference, and Safe Rename operations are also exposed to AI agents via leanui_search_workspace and leanui_refactor_rename_symbol MCP tools.
+
+---
+
+## 7. Package Manager, Asset Color Sets & String Catalogs
+
+> **Manage Lake/SPM/NuGet/npm/Cargo packages, inspect Light/Dark/High-Contrast Color Sets with WCAG checks, and edit multi-locale String Catalogs synced to your graph.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Brings Visual Studio NuGet, Xcode SwiftPM, Lean Lake package management, Xcode Asset Color Sets (.xcassets), and String Catalogs (.xcstrings) natively into LeanUI Studio.
+
+**When to use:** Use to manage cross-platform dependencies, inspect Light/Dark/High-Contrast WCAG color sets, and edit multi-locale strings synced directly to your SpecGraph.
+
+### Key Concepts
+
+- **Multi-Ecosystem Packages:** Unified catalog across Lean Lake, npm, NuGet, SwiftPM, and Cargo with λ Proof-Verified badges.
+- **Color Asset Sets:** Light, Dark, and High-Contrast swatches paired with live WCAG 2.2 contrast ratios.
+- **String Catalog Sync:** Inline translation matrix that writes directly to ResourceBundleNode in your graph.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open Packages & Catalogs Workbench
+
+The Packages & Catalogs tab unites Visual Studio NuGet / Xcode SwiftPM / Lean Lake package management with Xcode Asset & String Catalogs.
+
+- **What:** Unified dependency catalog, auto-generated platform manifests, Color Asset Sets, and String Catalogs.
+- **Why:** Keeps cross-platform dependencies, Light/Dark color tokens, and translations synchronized with your SpecGraph.
+- **How:** Reads and writes directly into ideWorkbench state and your graph’s ResourceBundleNode & StyleNodes.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Open Packages & Catalogs in your project to audit dependencies, WCAG colors, and localization completeness.
+
+<!-- screen: ide-packages-catalogs | Packages & Catalogs — Multi-Ecosystem Dependencies, Asset Color Sets & String Catalogs -->
+
+#### Step 2: Filter Across 5 Ecosystems (Lake, npm, NuGet, SPM, Cargo)
+
+Filter packages by ecosystem to inspect proof-verified libraries (`λ OK`), versions, licenses, and install/remove them in one click.
+
+- **What:** Curated formally verified package catalog spanning Lean 4 Lake, TypeScript npm, .NET NuGet, SwiftPM, and Rust Cargo.
+- **Why:** LeanUI compiles to 45 targets; managing dependencies per ecosystem keeps exported projects build-ready.
+- **How:** Installed packages persist across reloads and auto-update generated manifests.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Install only the verified packages your target platforms require.
+
+#### Step 3: Live Generated Manifests (lakefile.lean, Package.swift, .csproj)
+
+Switch the manifest dropdown to inspect real-time dependency snippets for lakefile.lean, Package.swift, .csproj, package.json, or Cargo.toml.
+
+- **What:** Zero-drift package manifest snippets matching your installed packages.
+- **Why:** Eliminates manual dependency copy-paste errors across multi-target exports.
+- **How:** generatePackageManifestSnippet() formats exact ecosystem syntax on every install/remove.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Switch between lean-lake, spm, nuget, and cargo to preview exported dependency manifests.
+
+#### Step 4: Xcode-Style Asset Color Sets (Light / Dark / High-Contrast)
+
+Inspect every StyleNode projected as a multi-appearance Color Set (Light, Dark, High-Contrast swatches) paired with live WCAG 2.2 AA contrast ratios.
+
+- **What:** Visual 3-appearance swatch matrix with automated contrast verification.
+- **Why:** Guarantees readable contrast across Light, Dark, and Forced-Colors accessibility modes.
+- **How:** extractAssetAndStringCatalogs() computes exact WCAG contrast ratios via computeWcagContrastX10().
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Check for any Low-contrast badges on your app’s StyleNodes and tighten contrast before shipping.
+
+#### Step 5: String Localization Catalog (.xcstrings) with Live Graph Sync
+
+View every UI label & resource key with translation completion %, and edit translations inline to sync directly back into a verified ResourceBundleNode.
+
+- **What:** Multi-locale translation matrix (`en`, `es`, `de`, `ar`) with inline editing and % translated badge.
+- **Why:** Makes internationalization visual and catches missing translations before release.
+- **How:** Editing any cell calls syncStringCatalogToGraph(), updating or creating a ResourceBundleNode cleanly.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Add an ES or AR translation in the String Catalog, then switch Preview Locale to verify it live!
+
+#### Step 6: Agentic MCP Parity (leanui_manage_packages_and_catalogs)
+
+External and built-in AI agents can audit your packages, generate manifests, and fill missing String Catalog translations through the unified MCP tool.
+
+- **What:** Rule 11 full-stack parity between Studio UI and MCP/ACP automation.
+- **Why:** Lets agents localize entire apps or audit dependency licenses automatically.
+- **How:** Exposed via leanui_manage_packages_and_catalogs in @leanui/mcp-server.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Ask the Agent panel to translate missing String Catalog keys into Spanish or German.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open Packages & Catalogs workbench inside Instruments panel | `[data-prof-tab="packages"], #panel-profiler` | 1800ms |
+| 2 | Filter Lean 4 Lake formally verified packages | `[data-pkg-eco="lean-lake"], #panel-profiler` | 1700ms |
+| 3 | Inspect SwiftPM & NuGet packages across ecosystems | `[data-pkg-eco="all"], #panel-profiler` | 1700ms |
+| 4 | Review Light / Dark / High-Contrast Color Sets & WCAG contrast | `#panel-profiler .idew-swatch-pair, #panel-profiler` | 1900ms |
+| 5 | Edit String Catalog translations synced directly to ResourceBundleNode | `[data-str-key], #panel-profiler` | 2000ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `⌘K → Packages` | Jump directly to Packages & Asset/String Catalogs |
+
+- **Pro Tip:** Combine String Catalog edits with Preview Environment Overrides (🎛) to verify RTL Arabic layouts immediately.
+- **Pro Tip:** Use the generated manifest snippets when exporting to Uno (.csproj), SwiftUI (Package.swift), or FerroUI (Cargo.toml).
 

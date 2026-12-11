@@ -12,6 +12,7 @@ import {
   type TemplateDefinition
 } from '@leanui/core';
 import { tutorialController } from './tutorial-engine.js';
+import { ideWorkbenchController } from './ide-workbench-panels.js';
 import {
   syncActiveModuleToSolution,
   syncActiveSubProgramBack,
@@ -377,6 +378,15 @@ export function initSearchDialog(
   }
 
   const ideCommands: Array<{ id: string; label: string; extra: string; run: () => void }> = [
+    { id: 'cmd_build_scheme', label: 'Build Solution & Open Build Timeline (Xcode / VS)', extra: '⇧⌘B · Scheme', run: () => ideWorkbenchController.runActiveBuild(true) },
+    { id: 'cmd_ws_search', label: 'Find & Replace Across Entire Solution', extra: '⇧⌘F · Search', run: () => ideWorkbenchController.openWorkspaceSearch() },
+    { id: 'cmd_sym_nav', label: 'Open Symbol Navigator, Call Hierarchy & Safe Rename', extra: '⑂ Symbols', run: () => ideWorkbenchController.openSymbolNavigator('symbols') },
+    { id: 'cmd_find_refs', label: 'Find All References for Selected Node', extra: '⇧F12 · Refs', run: () => ideWorkbenchController.findReferencesForSelection() },
+    { id: 'cmd_quick_ref', label: 'Quick Actions & Refactorings (Lightbulb)', extra: 'Ctrl+. · Refactor', run: () => ideWorkbenchController.openQuickRefactorMenu() },
+    { id: 'cmd_bookmark', label: 'Toggle Bookmark on Selected Node', extra: '⚑ Bookmarks', run: () => ideWorkbenchController.toggleBookmarkForSelection() },
+    { id: 'cmd_instruments', label: 'Open Instruments Performance & Heap Profiler', extra: 'Alt+Shift+I', run: () => ideWorkbenchController.openProfilerTab('instruments') },
+    { id: 'cmd_pkg_cat', label: 'Open Package Manager, Asset & String Catalogs', extra: '📦 Lake/SPM/NuGet', run: () => ideWorkbenchController.openProfilerTab('packages') },
+    { id: 'cmd_metrics_docc', label: 'Open Code Metrics & Project DocC Generator', extra: '📐 MI & DocC', run: () => ideWorkbenchController.openProfilerTab('metrics') },
     { id: 'cmd_wf', label: 'Open Solution Workflow & Dependency Graph', extra: 'Architecture', run: () => callbacks.openWorkflowTab() },
     {
       id: 'cmd_scale',

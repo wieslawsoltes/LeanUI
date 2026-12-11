@@ -477,7 +477,9 @@ const DOCK_PANEL_ICONS: Record<string, UiIconName> = {
   console: 'console',
   terminal: 'console',
   mcp: 'agent',
-  scm: 'gitBranch'
+  scm: 'gitBranch',
+  navigate: 'search',
+  profiler: 'timeline'
 };
 
 export function renderDockPanelIcon(panelId: string, size = 13): string {

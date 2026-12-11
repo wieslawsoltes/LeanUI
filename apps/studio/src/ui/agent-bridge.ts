@@ -12,6 +12,7 @@ import {
 } from '@leanui/core';
 import { toSpecGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import { showToast } from './dom.js';
+import { ideWorkbenchController } from './ide-workbench-panels.js';
 import { clearActiveSpecDiff, syncLiveCanvasDiffOverlay } from './graph-diff.js';
 import { renderIcon, renderNodeKindIcon } from './icons.js';
 import { setDraftCommitMessage } from './scm-panel.js';
@@ -95,7 +96,8 @@ export function captureLiveAgentContext(state: StudioState): AgentContextEnvelop
       secondaryTitle: secondaryTitles[0],
       secondaryTitles,
       visibleCodeOutputs: Array.from(visibleOutputs)
-    }
+    },
+    ideWorkbench: ideWorkbenchController.getContextSummary()
   });
 }
 

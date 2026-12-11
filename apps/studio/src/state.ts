@@ -340,6 +340,8 @@ export interface StudioState {
     | 'proofs'
     | 'mcp'
     | 'scm'
+    | 'navigate'
+    | 'profiler'
     | 'monitor'
     | 'console'
     | 'terminal'

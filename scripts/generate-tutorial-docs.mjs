@@ -51,7 +51,13 @@ const STEP_SCREENS = {
   lui_1_stage: { id: 'track-codegen-lui', cap: 'Track 4 · Bidirectional .lui Graph Language Editor, LSP 3.17 & 45-Target Export' },
   prf_1_dock: { id: 'track-proofs-math', cap: 'Track 5 · Mathematical Proof Workbench, Gentzen Deduction Trees & Lean 4 WASM' },
   tst_1_stage: { id: 'track-testing-e2e', cap: 'Track 6 · Automated Testing Studio, Visual Regression Diff & Universal E2E Runner' },
-  sp_1_stage: { id: 'track-spatial-ai', cap: 'Track 7 · Infinite Spatial Canvas, 3D WebGL Orbit & Agentic IDE Workbench' }
+  sp_1_stage: { id: 'track-spatial-ai', cap: 'Track 7 · Infinite Spatial Canvas, 3D WebGL Orbit & Agentic IDE Workbench' },
+  nav_1_panel: { id: 'ide-symbols-search', cap: 'Symbols & Search Navigator — Solution-Wide Find & Replace, Call Hierarchy & Safe Rename' },
+  prof_1_open: { id: 'ide-instruments-profiler', cap: 'Instruments Performance Profiler — Flamegraph, Hot Nodes, CoW Savings & Heap Diff' },
+  prof_4_build_timeline: { id: 'ide-build-schemes', cap: 'Build Schemes & Run Destinations — Multi-Stage Gantt Build Timeline' },
+  pkg_1_open: { id: 'ide-packages-catalogs', cap: 'Packages & Catalogs — Multi-Ecosystem Dependencies, Asset Color Sets & String Catalogs' },
+  dbg2_1_repl: { id: 'ide-debug-repl-hierarchy', cap: 'Debugger — Immediate Window REPL, Tracepoints & Live View Hierarchy' },
+  dbg2_5_matrix: { id: 'ide-preview-variants', cap: 'Preview Environment Overrides — Side-by-Side Light | Dark Variant Matrix & Dynamic Type' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

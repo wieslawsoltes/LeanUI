@@ -1,21 +1,50 @@
 import {
   ExprEngine,
+  buildLiveViewHierarchy,
   computeCausalTrace,
   escapeHtml,
   evaluateFullEnv,
+  evaluateImmediateCommand,
   getCollectionSchemas,
   getNodeById,
   uid,
-  type RuntimeRecord
+  type ImmediateEvalResult,
+  type RuntimeRecord,
+  type ViewHierarchyNode
 } from '@leanui/core';
 import {
   getPrimarySelectedNodeId,
+  toRuntimeGraph,
   type RuntimeTraceEntry,
   type StudioCallbacks,
   type StudioState
 } from '../state.js';
 import { showToast } from './dom.js';
 import { getPrimaryLineForNode } from './source-map.js';
+
+const immediateLog: ImmediateEvalResult[] = [];
+const immediateHistory: string[] = [];
+let immediateHistIdx = -1;
+let breakpointsMuted = false;
+
+function renderViewHierarchyRows(nodes: ViewHierarchyNode[]): string {
+  const out: string[] = [];
+  const walk = (n: ViewHierarchyNode) => {
+    const indent = n.depth * 12;
+    out.push(`
+      <button type="button" class="idew-item" style="padding-left:${8 + indent}px" data-dbg-nav-node="${escapeHtml(n.nodeId)}">
+        <div class="idew-item-main">
+          <span class="idew-item-title">${n.depth > 0 ? '└ ' : ''}${escapeHtml(n.name)} <span style="font-weight:400;color:var(--text-muted)">&lt;${escapeHtml(n.tag)}&gt; · ${n.bounds.width}×${n.bounds.height}</span></span>
+          <span class="idew-item-sub">${n.bindings.length > 0 ? escapeHtml(n.bindings.join(' · ')) : escapeHtml(n.layoutMode)}</span>
+        </div>
+        <span class="idew-pill ${n.a11yStatus === 'pass' ? 'is-ok' : 'is-warn'}" title="${escapeHtml(n.a11yNote)}">${n.a11yStatus === 'pass' ? 'A11y OK' : 'A11y ⚠'}</span>
+      </button>
+    `);
+    for (const c of n.children) walk(c);
+  };
+  for (const r of nodes) walk(r);
+  return out.join('');
+}
 
 function formatWatchValue(val: unknown): string {
   if (Array.isArray(val)) return `[${val.length} rows]`;
@@ -41,9 +70,26 @@ export function evaluateDebugBreakpoint(
   const schemas = getCollectionSchemas(state.nodes);
 
   for (let i = 0; i < steps.length; i++) {
+    if (breakpointsMuted) break;
     const nid = steps[i].nodeId;
     if (state.debug.breakpoints.has(nid)) {
       const condExpr = state.debug.breakpointConditions.get(nid)?.trim();
+      if (condExpr && condExpr.toLowerCase().startsWith('log:')) {
+        // Non-blocking Tracepoint / Logpoint (Xcode & Visual Studio style!)
+        const msgTpl = condExpr.slice(4).trim();
+        const interpolated = msgTpl.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, k) =>
+          k in postEnv ? String(postEnv[k]) : `{${k}}`
+        );
+        immediateLog.unshift({
+          id: uid('tp'),
+          command: `tracepoint@${steps[i].name}`,
+          ok: true,
+          output: interpolated || `Hit ${steps[i].name}`,
+          timestamp: Date.now()
+        });
+        if (immediateLog.length > 30) immediateLog.pop();
+        continue;
+      }
       if (condExpr) {
         let matched = false;
         try {
@@ -394,10 +440,50 @@ export function renderDebuggerPanel(state: StudioState, callbacks: StudioCallbac
 
       <div class="monitor-section">
         <div class="monitor-subhead">
-          <span>Breakpoints (${bpIds.length})</span>
-          ${bpIds.length ? `<button type="button" class="btn btn-sm" id="dbgClearBpsBtn">Clear</button>` : ''}
+          <span>Breakpoints &amp; Tracepoints (${bpIds.length})</span>
+          <div style="display:flex;gap:4px">
+            <button type="button" class="btn btn-sm${breakpointsMuted ? ' active' : ''}" id="dbgMuteBpsBtn" title="Mute / Unmute all breakpoints (Xcode / VS)">${breakpointsMuted ? '🔇 Muted' : '🔊 Active'}</button>
+            ${bpIds.length ? `<button type="button" class="btn btn-sm" id="dbgClearBpsBtn">Clear</button>` : ''}
+          </div>
         </div>
         <div class="dbg-bp-list">${bpHtml}</div>
+        <div style="font-size:10px;color:var(--text-muted);margin-top:3px">Tip: Prefix condition with <code>log: count={count}</code> for a non-blocking Tracepoint/Logpoint.</div>
+      </div>
+
+      <div class="monitor-section">
+        <div class="monitor-subhead">
+          <span>Immediate Window REPL (VS / LLDB)</span>
+          <span class="monitor-submeta">:state · :invariants · :set · :dispatch</span>
+        </div>
+        <div class="idew-repl-box">
+          <form class="dbg-watch-form" id="dbgImmediateForm" style="margin:0">
+            <input type="text" class="input-ctrl mono" id="dbgImmediateInput" placeholder="> count + 1  or  :set count = 5  or  :invariants" aria-label="Immediate Window REPL command" />
+            <button type="submit" class="btn btn-sm">Eval</button>
+          </form>
+          <div class="idew-repl-log" id="dbgImmediateLog">
+            ${
+              immediateLog.length === 0
+                ? `<div class="trace-empty">Evaluate expressions, check <code>:invariants</code>, or mutate live state with <code>:set</code>.</div>`
+                : immediateLog
+                    .slice(0, 12)
+                    .map(
+                      (r) => `<div class="idew-repl-entry ${r.ok ? 'is-ok' : 'is-err'}">
+                        <span style="color:var(--text-muted)">&gt; ${escapeHtml(r.command)}</span>
+                        <span>${escapeHtml(r.output)}</span>
+                      </div>`
+                    )
+                    .join('')
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="monitor-section">
+        <div class="monitor-subhead">
+          <span>Live View Hierarchy &amp; A11y Constraints (Xcode)</span>
+          <span class="monitor-submeta">Click any view to focus</span>
+        </div>
+        <div class="idew-list">${renderViewHierarchyRows(buildLiveViewHierarchy(toRuntimeGraph(state))) || `<div class="trace-empty">No view nodes in active module.</div>`}</div>
       </div>
 
       <div class="monitor-section">
@@ -442,6 +528,11 @@ export function renderDebuggerPanel(state: StudioState, callbacks: StudioCallbac
   });
   container.querySelector<HTMLInputElement>('#dbgBreakViolationChk')?.addEventListener('change', (e) => {
     state.debug.breakOnViolation = (e.target as HTMLInputElement).checked;
+  });
+  container.querySelector('#dbgMuteBpsBtn')?.addEventListener('click', () => {
+    breakpointsMuted = !breakpointsMuted;
+    showToast(breakpointsMuted ? '🔇 Muted all breakpoints' : '🔊 Re-enabled breakpoints');
+    renderDebuggerPanel(state, callbacks);
   });
   container.querySelector('#dbgClearBpsBtn')?.addEventListener('click', () => {
     state.debug.breakpoints.clear();
@@ -504,6 +595,42 @@ export function renderDebuggerPanel(state: StudioState, callbacks: StudioCallbac
       e.stopPropagation();
       callbacks.jumpToProof(btn.dataset.dbgNavProof!);
     });
+  });
+
+  const immInput = container.querySelector<HTMLInputElement>('#dbgImmediateInput');
+  immInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp' && immediateHistory.length > 0) {
+      e.preventDefault();
+      immediateHistIdx = Math.min(immediateHistory.length - 1, immediateHistIdx + 1);
+      immInput.value = immediateHistory[immediateHistIdx] || '';
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      immediateHistIdx = Math.max(-1, immediateHistIdx - 1);
+      immInput.value = immediateHistIdx >= 0 ? immediateHistory[immediateHistIdx] : '';
+    }
+  });
+
+  container.querySelector<HTMLFormElement>('#dbgImmediateForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const cmd = immInput?.value.trim() || '';
+    if (!cmd) return;
+    immediateHistory.unshift(cmd);
+    if (immediateHistory.length > 30) immediateHistory.pop();
+    immediateHistIdx = -1;
+
+    const res = evaluateImmediateCommand(toRuntimeGraph(state), state.runtimeState, cmd);
+    immediateLog.unshift(res);
+    if (immediateLog.length > 30) immediateLog.pop();
+
+    if (res.mutatedState) {
+      Object.assign(state.runtimeState, res.mutatedState);
+      callbacks.refreshAll({ rebuildPreview: true });
+    } else if (res.dispatchedAction) {
+      const btn = document.querySelector<HTMLButtonElement>(`#previewMount button[data-action-name="${CSS.escape(res.dispatchedAction)}"]`);
+      btn?.click();
+    }
+    renderDebuggerPanel(state, callbacks);
+    requestAnimationFrame(() => document.getElementById('dbgImmediateInput')?.focus());
   });
 
   container.querySelector<HTMLFormElement>('#dbgWatchForm')?.addEventListener('submit', (e) => {

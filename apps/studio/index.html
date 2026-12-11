@@ -498,6 +498,12 @@
         </div>
 
         <div class="control-group control-group-right">
+          <button id="ideSchemeBtn" class="idew-scheme-btn tb-secondary" type="button" aria-haspopup="menu" title="Build Scheme &amp; Run Destination (⌘B Build · ⌘⇧I Instruments)">
+            <span aria-hidden="true">⚙</span>
+            <span id="ideSchemePillLabel">Debug · Web</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+
           <button id="proveLeanBtn" class="btn btn-hero" type="button" title="Run the real Lean 4 compiler to formally verify theorems">
             <span id="proveLeanBtnText">λ Prove</span>
           </button>
@@ -1266,12 +1272,15 @@
                 </div>
                 <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="previewDesignBtn" title="Toggle Live Preview WYSIWYG Drag Mode" aria-label="Preview WYSIWYG Design Mode">✎</button>
                 <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="previewInspectBtn" title="Pick &amp; Inspect Live UI Elements" aria-label="Inspect UI Element">⌖</button>
+                <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="previewEnvBtn" title="Xcode Environment Overrides (Light/Dark, Dynamic Type, RTL, Variant Matrix)" aria-label="Preview Environment Overrides">🎛</button>
                 <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="previewDiffOverlayBtn" title="Toggle Live Preview Diff Overlay" aria-label="Toggle Live Preview Diff Overlay" aria-pressed="false">⇄</button>
                 <select id="previewLocaleSelect" class="console-select" aria-label="Preview Locale" title="Switch verified i18n resource locale" hidden></select>
                 <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="resetRuntimeBtn" title="Reset live preview state to initState" aria-label="Reset Runtime State">↺</button>
               </div>
             </div>
+            <div class="preview-env-strip" id="previewEnvStrip" hidden></div>
             <div class="preview-mount scroller" id="previewMount"></div>
+            <div id="previewVariantHost" hidden></div>
             <div class="mprev-host" id="multiPreviewHost" hidden></div>
           </div>
         </div>
@@ -1537,6 +1546,16 @@
       <!-- PANEL 10: Built-In Revision Control (VCS), Git Bridge & Visual Diff -->
       <section class="dock-panel" id="panel-scm">
         <div class="scm-panel-body scroller" id="scmPanelBody"></div>
+      </section>
+
+      <!-- PANEL 11: Symbol Navigator, Workspace Find & Replace, Call Hierarchy, Refactoring & Bookmarks -->
+      <section class="dock-panel" id="panel-navigate">
+        <div class="scroller" id="navigatePanelBody" style="height:100%"></div>
+      </section>
+
+      <!-- PANEL 12: Instruments Profiler, Build Schemes & Timeline, Package/Asset Catalogs & Code Metrics -->
+      <section class="dock-panel" id="panel-profiler">
+        <div class="scroller" id="profilerPanelBody" style="height:100%"></div>
       </section>
     </div>
 

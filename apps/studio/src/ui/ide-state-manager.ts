@@ -1,4 +1,7 @@
 import {
+  DEFAULT_BUILD_SCHEMES,
+  DEFAULT_INSTALLED_PACKAGES,
+  DEFAULT_PREVIEW_ENV_OVERRIDES,
   IDE_PROJECT_ARCHIVE_FORMAT_ID,
   IDE_PROJECT_COLORS,
   IDE_PROJECT_ICONS,
@@ -29,6 +32,7 @@ import {
   type IdeStateRecordMeta,
   type IdeStateRestoreReport,
   type IdeWorkProject,
+  type IdeWorkbenchSnapshot,
   type LayoutMode,
   type LeanUISolution,
   type ModuleKind,
@@ -43,6 +47,7 @@ import {
 } from '@leanui/core';
 import { verifySolution } from '@leanui/verifier';
 import { tutorialController } from './tutorial-engine.js';
+import { ideWorkbenchController } from './ide-workbench-panels.js';
 import { proofVizUi, type ProofVizMode } from './proof-visualizer.js';
 import {
   captureLuiEditorUiState,
@@ -1268,6 +1273,28 @@ function registerBuiltInStudioSlices(): void {
     capture: () => tutorialController.captureProgress(),
     restore: (data) => {
       tutorialController.restoreProgress(data);
+    }
+  });
+
+  // 16. Pro IDE Workbench (Build Schemes, Destinations, Bookmarks, Packages & Preview Env Overrides) (order 93)
+  studioStateRegistry.registerSlice<IdeWorkbenchSnapshot>({
+    id: 'ideWorkbench',
+    label: 'Build Schemes, Bookmarks, Packages & Preview Env',
+    description: 'Active Xcode/VS build scheme, run destination, bookmarks, installed packages, and preview environment overrides',
+    category: 'preferences',
+    version: 1,
+    restoreOrder: 93,
+    defaultData: () => ({
+      activeSchemeId: DEFAULT_BUILD_SCHEMES[0].id,
+      activeDestinationId: 'web_desktop',
+      customSchemes: [],
+      bookmarks: [],
+      installedPackages: [...DEFAULT_INSTALLED_PACKAGES],
+      previewEnv: { ...DEFAULT_PREVIEW_ENV_OVERRIDES }
+    }),
+    capture: () => ideWorkbenchController.captureSnapshot(),
+    restore: (data) => {
+      ideWorkbenchController.restoreSnapshot(data);
     }
   });
 }

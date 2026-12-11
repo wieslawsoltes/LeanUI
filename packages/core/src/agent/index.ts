@@ -84,6 +84,13 @@ export interface AgentContextEnvelope {
     visibleCodeOutputs?: string[];
   };
   pinnedContext?: string[];
+  ideWorkbench?: {
+    activeSchemeId: string;
+    activeDestinationId: string;
+    bookmarkCount: number;
+    openTaskCount: number;
+    installedPackageCount: number;
+  };
 }
 
 export type AgentChangeSetStatus = 'pending' | 'applied' | 'partial' | 'rejected';
@@ -170,6 +177,13 @@ export function buildAgentContextEnvelope(input: {
     visibleCodeOutputs?: string[];
   };
   pinnedContext?: string[];
+  ideWorkbench?: {
+    activeSchemeId: string;
+    activeDestinationId: string;
+    bookmarkCount: number;
+    openTaskCount: number;
+    installedPackageCount: number;
+  };
 }): AgentContextEnvelope {
   const selSet = new Set(input.selectedNodeIds);
   const selectedNodes: AgentContextNodeBrief[] = input.graph.nodes
@@ -226,7 +240,8 @@ export function buildAgentContextEnvelope(input: {
     },
     diffOverlay: input.diffOverlay,
     documentSplit: input.documentSplit,
-    pinnedContext: input.pinnedContext
+    pinnedContext: input.pinnedContext,
+    ideWorkbench: input.ideWorkbench
   };
 }
 
@@ -237,6 +252,11 @@ export function formatAgentContextForPrompt(ctx: AgentContextEnvelope): string {
   const lines: string[] = [
     `[LeanUI IDE Context] Solution="${ctx.solutionName}" Module="${ctx.moduleName}" Stage=${ctx.stageMode} Branch=${ctx.vcsSummary.branch}@${ctx.vcsSummary.headShortId || 'init'} Dirty=${ctx.vcsSummary.unstagedCount + ctx.vcsSummary.stagedCount}`
   ];
+  if (ctx.ideWorkbench) {
+    lines.push(
+      `IDE Workbench: Scheme=${ctx.ideWorkbench.activeSchemeId} Destination=${ctx.ideWorkbench.activeDestinationId} Bookmarks=${ctx.ideWorkbench.bookmarkCount} Tasks=${ctx.ideWorkbench.openTaskCount} Packages=${ctx.ideWorkbench.installedPackageCount}`
+    );
+  }
   if (ctx.documentSplit && (ctx.documentSplit.orientation !== 'none' || (ctx.documentSplit.visibleCodeOutputs?.length ?? 0) > 1)) {
     const secList = ctx.documentSplit.secondaryTitles?.length
       ? ctx.documentSplit.secondaryTitles.join(' | ')

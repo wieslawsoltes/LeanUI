@@ -26,7 +26,9 @@ export type DockPanelId =
   | 'console'
   | 'terminal'
   | 'mcp'
-  | 'scm';
+  | 'scm'
+  | 'navigate'
+  | 'profiler';
 export type DockPresetKey = 'ide' | 'graph' | 'design' | 'architecture';
 
 export type DockSplitDirection = 'vertical' | 'horizontal' | 'grid';
@@ -80,7 +82,9 @@ const PANEL_META: Record<DockPanelId, { label: string; short: string; icon: stri
   console: { label: 'Console', short: 'Log', icon: '▤', elId: 'panel-console' },
   terminal: { label: 'Terminal', short: 'Term', icon: '>_', elId: 'panel-terminal' },
   mcp: { label: 'Agent', short: 'Agent', icon: '🤖', elId: 'panel-mcp' },
-  scm: { label: 'Changes', short: 'Git', icon: '⎇', elId: 'panel-scm' }
+  scm: { label: 'Changes', short: 'Git', icon: '⎇', elId: 'panel-scm' },
+  navigate: { label: 'Symbols', short: 'Find', icon: '⑂', elId: 'panel-navigate' },
+  profiler: { label: 'Instruments', short: 'Prof', icon: '📊', elId: 'panel-profiler' }
 };
 
 const ZONE_LABELS: Record<DockZoneId, string> = {
@@ -90,7 +94,7 @@ const ZONE_LABELS: Record<DockZoneId, string> = {
   centerSplit: 'Center Split'
 };
 
-const STORAGE_KEY = 'leanui_dock_layout_v12';
+const STORAGE_KEY = 'leanui_dock_layout_v13';
 const CUSTOM_LAYOUT_STORAGE_KEY = 'leanui_custom_dock_layout_v1';
 const MAX_ZONE_SPLIT_PANES = 4;
 
@@ -100,9 +104,9 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
       return {
         preset: 'graph',
         zones: {
-          left: { panels: ['palette', 'explorer', 'inspector', 'scm'], active: 'palette', secondaryActive: null, splitRatio: 0.52, collapsed: false, size: 224 },
+          left: { panels: ['palette', 'explorer', 'navigate', 'inspector', 'scm'], active: 'palette', secondaryActive: null, splitRatio: 0.52, collapsed: false, size: 224 },
           right: { panels: ['preview', 'code', 'mcp', 'monitor', 'proofs'], active: 'preview', secondaryActive: null, splitRatio: 0.52, collapsed: true, size: 300 },
-          bottom: { panels: ['console', 'terminal', 'debug'], active: 'console', secondaryActive: null, splitRatio: 0.55, collapsed: true, size: 112 },
+          bottom: { panels: ['console', 'terminal', 'debug', 'profiler'], active: 'console', secondaryActive: null, splitRatio: 0.55, collapsed: true, size: 112 },
           centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 340 }
         },
         floating: []
@@ -111,9 +115,9 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
       return {
         preset: 'design',
         zones: {
-          left: { panels: ['palette', 'explorer', 'inspector', 'scm'], active: 'palette', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 220 },
+          left: { panels: ['palette', 'explorer', 'navigate', 'inspector', 'scm'], active: 'palette', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 220 },
           right: { panels: ['preview', 'code', 'mcp', 'monitor', 'proofs'], active: 'preview', secondaryActive: null, splitRatio: 0.52, collapsed: true, size: 300 },
-          bottom: { panels: ['console', 'terminal', 'debug'], active: 'console', secondaryActive: null, splitRatio: 0.52, collapsed: true, size: 108 },
+          bottom: { panels: ['console', 'terminal', 'debug', 'profiler'], active: 'console', secondaryActive: null, splitRatio: 0.52, collapsed: true, size: 108 },
           centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 340 }
         },
         floating: []
@@ -122,9 +126,9 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
       return {
         preset: 'architecture',
         zones: {
-          left: { panels: ['explorer', 'palette', 'inspector', 'scm'], active: 'explorer', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 232 },
+          left: { panels: ['explorer', 'navigate', 'palette', 'inspector', 'scm'], active: 'explorer', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 232 },
           right: { panels: ['proofs', 'code', 'mcp'], active: 'proofs', secondaryActive: 'code', splitRatio: 0.48, collapsed: false, size: 360 },
-          bottom: { panels: ['debug', 'terminal', 'monitor', 'console'], active: 'debug', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 132 },
+          bottom: { panels: ['debug', 'profiler', 'terminal', 'monitor', 'console'], active: 'debug', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 132 },
           centerSplit: { panels: ['preview'], active: 'preview', secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 340 }
         },
         floating: []
@@ -134,9 +138,9 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
       return {
         preset: 'ide',
         zones: {
-          left: { panels: ['palette', 'explorer', 'inspector', 'scm'], active: 'palette', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 224 },
+          left: { panels: ['palette', 'explorer', 'navigate', 'inspector', 'scm'], active: 'palette', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 224 },
           right: { panels: ['preview', 'code', 'mcp', 'monitor', 'proofs'], active: 'preview', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 292 },
-          bottom: { panels: ['console', 'terminal', 'debug'], active: 'console', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 108 },
+          bottom: { panels: ['console', 'terminal', 'debug', 'profiler'], active: 'console', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 108 },
           centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 340 }
         },
         floating: []
@@ -325,7 +329,9 @@ export class DockManager {
       console: 'bottom',
       terminal: 'bottom',
       mcp: 'bottom',
-      scm: 'left'
+      scm: 'left',
+      navigate: 'left',
+      profiler: 'bottom'
     };
 
     for (const pid of validIds) {
