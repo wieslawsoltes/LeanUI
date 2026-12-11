@@ -4,7 +4,7 @@ Master multi-zone panel docking, automatic layout persistence, Reset to Default 
 
 <!-- screen: track-workspace-layout | Track 2 Live Studio Screen · Multi-Zone Docking IDE, Auto-Saved Split Layout & IDE State Manager -->
 
-## Included Feature Tutorials (7 Modules)
+## Included Feature Tutorials (8 Modules)
 
 1. **Solution Explorer & Multi-Module Projects** (6 steps · 5 showcase beats · `beginner`)
 2. **66 Verified Samples & Solution Manager** (6 steps · 5 showcase beats · `beginner`)
@@ -13,6 +13,7 @@ Master multi-zone panel docking, automatic layout persistence, Reset to Default 
 5. **Command Palette, Shortcuts & Industrial Themes** (6 steps · 5 showcase beats · `beginner`)
 6. **Symbol Navigator, Workspace Search & Safe Refactoring** (6 steps · 5 showcase beats · `beginner`)
 7. **Package Manager, Asset Color Sets & String Catalogs** (6 steps · 5 showcase beats · `intermediate`)
+8. **Xcode Jump Bar, Navigation History & Peek Definition** (6 steps · 5 showcase beats · `beginner`)
 
 ---
 
@@ -616,4 +617,110 @@ External and built-in AI agents can audit your packages, generate manifests, and
 
 - **Pro Tip:** Combine String Catalog edits with Preview Environment Overrides (🎛) to verify RTL Arabic layouts immediately.
 - **Pro Tip:** Use the generated manifest snippets when exporting to Uno (.csproj), SwiftUI (Package.swift), or FerroUI (Cargo.toml).
+
+---
+
+## 8. Xcode Jump Bar, Navigation History & Peek Definition
+
+> **Navigate Solution › Project › Module › Symbol breadcrumbs, step Back/Forward (Alt+←/→), and inspect inline Peek Definition (Alt+F12) without moving your canvas.**
+> **Difficulty:** `beginner` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Brings Xcode’s ultra-slim Jump Bar breadcrumbs, Back/Forward navigation history (Alt+←/Alt+→), and Visual Studio’s floating Peek Definition (Alt+F12) natively to LeanUI.
+
+**When to use:** Use whenever exploring multi-module Solutions, tracing connected wires without panning away, or toggling live Canvas Coverage.
+
+### Key Concepts
+
+- **Jump Bar Breadcrumbs:** 26px bar showing Solution › Project › Module › Symbol with instant dropdown pickers.
+- **Peek Definition (Alt+F12):** Viewport-clamped floating card displaying .lui source, signature, proof summary, and clickable wire chips.
+- **Back/Forward Stack:** 40-entry cross-module and cross-node navigation stack controlled via Alt+← and Alt+→.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Meet the Ultra-Slim Xcode Jump Bar
+
+Right below the Document Tab bar sits the 26px Jump Bar displaying Solution › Project › Module › Symbol breadcrumbs without shrinking your canvas.
+
+- **What:** Hierarchical Solution › Project › Module › Symbol selector strip with Back/Forward history.
+- **Why:** Lets you switch modules or jump directly to any State, Action, Invariant, or View in two clicks.
+- **How:** renderJumpBar() stays synchronized with your active module, primary selection, and navigation history stack.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click any breadcrumb segment in your own project to switch modules or symbols instantly.
+
+#### Step 2: Jump Directly to Any Symbol in the Active Module
+
+Click the rightmost Symbol dropdown to list every node in the active graph, select one to pan/focus, and automatically record a history entry.
+
+- **What:** Instant symbol dropdown right above the graph canvas.
+- **Why:** Eliminates manual panning when working on large graphs with dozens of nodes.
+- **How:** Each jump pushes a `{ moduleId, nodeId }` entry onto the 40-step navigation stack.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Use the Symbol dropdown to jump between State, Action, and View nodes cleanly.
+
+#### Step 3: Visual Studio Peek Definition (Alt+F12)
+
+Press Alt+F12 or click 👁 Peek in the Jump Bar to open a floating Peek Definition card showing signature, .lui source excerpt, formal proof summary, and connected wires.
+
+- **What:** Non-disruptive floating Peek Definition dialog with live .lui source & wire chips.
+- **Why:** Inspect any node’s definition, proof obligations, and connected dependencies without losing your current canvas pan/zoom.
+- **How:** buildPeekDefinition() extracts exact signature, .lui lines, incoming/outgoing wires, and guarding invariants.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Select any node in your app and press Alt+F12 to peek its .lui source and connected wires inline.
+
+**Shortcut:** `Alt+F12`
+
+<!-- screen: ide-jumpbar-peek | Xcode Jump Bar Breadcrumbs & Visual Studio Peek Definition (Alt+F12) with .lui Source & Wires -->
+
+#### Step 4: Hop Across Connected Wires Inside Peek
+
+Click any incoming (←) or outgoing (→) wire chip inside the Peek card to inspect the connected node in place, or click ↗ Go to Def / ⑂ Refs.
+
+- **What:** Recursive inline definition traversal + one-click Go to Definition and Find References.
+- **Why:** Trace multi-hop reactive dataflow chains in seconds without cluttering your viewport.
+- **How:** Clicking a wire chip re-renders the viewport-clamped Peek card for the neighbor node.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Follow incoming/outgoing wire chips to trace how a button click reaches a Lean 4 invariant.
+
+#### Step 5: Navigate Back & Forward (Alt+← / Alt+→)
+
+Use the [←] and [→] Jump Bar buttons or press Alt+← / Alt+→ to retrace your exact module & symbol visit history.
+
+- **What:** IDE-grade Back/Forward navigation stack across modules and nodes.
+- **Why:** After inspecting a distant definition or invariant, one keystroke returns you right to where you were working.
+- **How:** navigateBack() and navigateForward() replay visits without overwriting the forward stack.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Use Alt+← after jumping to a reference to snap back to your previous node immediately.
+
+**Shortcut:** `Alt+← / Alt+→`
+
+#### Step 6: One-Click Canvas Coverage Toggle in Jump Bar
+
+Click 🎨 Cov on the right edge of the Jump Bar to highlight live-covered nodes green and uncovered nodes amber directly on the canvas.
+
+- **What:** Instant canvas coverage heat overlay accessible right from the Jump Bar.
+- **Why:** Visually confirm which actions and invariants have been exercised during simulation.
+- **How:** Applies semantic `.cov-hit` and `.cov-miss` outlines directly from computeExecutionCoverage().
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Toggle 🎨 Cov while clicking through your live Preview to watch uncovered nodes turn green.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Inspect Solution › Project › Module › Symbol in the 26px Xcode Jump Bar | `#ideJumpBar` | 1800ms |
+| 2 | Open Visual Studio Peek Definition (Alt+F12) directly from the Jump Bar | `#idewJumpPeekBtn, #ideJumpBar` | 2100ms |
+| 3 | Review .lui source excerpt, formal proof summary & clickable connected wires | `#idewPeekCard` | 2200ms |
+| 4 | Close Peek and toggle Live Execution Coverage Overlay (🎨 Cov) on Canvas | `#idewJumpCovBtn, #ideJumpBar` | 2000ms |
+| 5 | Use Back/Forward history (Alt+← / Alt+→) to retrace module & symbol visits | `#idewNavBackBtn, #ideJumpBar` | 1800ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Alt+F12` | Open Visual Studio Peek Definition card for selected node |
+| `Alt+← / Alt+→` | Navigate Back / Forward in Jump Bar history |
+| `Esc` | Dismiss open Peek Definition card |
+
+- **Pro Tip:** Click any connected wire chip inside Peek Definition to walk the entire reactive chain in place.
+- **Pro Tip:** AI agents can also call `leanui_run_test_navigator_and_peek` with `action: "peek_definition"`.
 

@@ -9,41 +9,61 @@
  * - `#previewEnvBtn`: Xcode Canvas Preview Environment Overrides (Light/Dark, Dynamic Type, RTL, Variant Matrix).
  */
 import {
+  APP_CAPABILITIES,
+  BUILTIN_IDE_SNIPPETS,
   BUILTIN_PACKAGE_CATALOG,
   DEFAULT_BUILD_SCHEMES,
+  DEFAULT_ENABLED_CAPABILITIES,
   DEFAULT_INSTALLED_PACKAGES,
   DEFAULT_PREVIEW_ENV_OVERRIDES,
+  DEFAULT_PUBLISH_PROFILES,
   DEFAULT_RUN_DESTINATIONS,
   applyQuickRefactorToGraph,
   applySafeRenameSymbol,
+  auditGraphCapabilities,
   buildCallHierarchy,
+  buildMemoryOwnershipGraph,
+  buildPeekDefinition,
   collectSolutionTasks,
+  computeExecutionCoverage,
   computeQuickRefactorActions,
   computeSolutionCodeMetrics,
+  createReleaseArchive,
   diffProfilerHeapSnapshots,
   escapeHtml,
   extractAssetAndStringCatalogs,
   findAllSymbolReferences,
   generatePackageManifestSnippet,
   generateProjectDocC,
+  getAllModules,
   getRunDestination,
   indexSolutionSymbols,
+  instantiateIdeSnippet,
   previewSafeRenameSymbol,
   profileSolutionGraph,
   replaceInWorkspace,
   runSolutionBuildPipeline,
+  runSolutionTestNavigator,
+  runStaticAnalyzer,
   searchWorkspace,
   syncStringCatalogToGraph,
   uid,
+  type AnalyzerRuleId,
+  type AnalyzerSeverity,
+  type AppCapabilityId,
   type BuildPipelineReport,
   type BuildScheme,
   type IdeBookmark,
+  type IdeCodeSnippet,
   type IdeWorkbenchSnapshot,
   type InstalledSolutionPackage,
   type PackageEcosystem,
   type PreviewEnvironmentOverrides,
   type ProfilerSnapshot,
-  type RunDestinationId
+  type PublishProfileId,
+  type ReleaseArchiveRecord,
+  type RunDestinationId,
+  type TestNavigatorReport
 } from '@leanui/core';
 import {
   getPrimarySelectedNodeId,
@@ -59,8 +79,8 @@ import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 
 const STORAGE_KEY = 'leanui_ide_workbench_v1';
 
-export type NavigateSubTab = 'search' | 'symbols' | 'bookmarks';
-export type ProfilerSubTab = 'instruments' | 'schemes' | 'packages' | 'metrics';
+export type NavigateSubTab = 'search' | 'symbols' | 'snippets' | 'tests' | 'bookmarks';
+export type ProfilerSubTab = 'instruments' | 'schemes' | 'analyzer' | 'organizer' | 'packages' | 'metrics';
 
 class IdeWorkbenchController {
   private state: StudioState | null = null;
@@ -76,6 +96,10 @@ class IdeWorkbenchController {
   private bookmarks: IdeBookmark[] = [];
   private installedPackages: InstalledSolutionPackage[] = [...DEFAULT_INSTALLED_PACKAGES];
   private previewEnv: PreviewEnvironmentOverrides = { ...DEFAULT_PREVIEW_ENV_OVERRIDES };
+  private enabledCapabilities: AppCapabilityId[] = [...DEFAULT_ENABLED_CAPABILITIES];
+  private analyzerRuleOverrides: Partial<Record<AnalyzerRuleId, AnalyzerSeverity>> = {};
+  private archives: ReleaseArchiveRecord[] = [];
+  private customSnippets: IdeCodeSnippet[] = [];
 
   // Ephemeral UI state
   private navTab: NavigateSubTab = 'search';
@@ -95,6 +119,18 @@ class IdeWorkbenchController {
   private envBarOpen = false;
   private docCPreviewText = '';
 
+  // Round 2 ephemeral UI state (Jump Bar History, Peek, Coverage, Organizer, Snippets, Tests)
+  private navHistory: Array<{ moduleId: string; nodeId?: string; label: string }> = [];
+  private navHistoryIndex = -1;
+  private isReplayingNavHistory = false;
+  private coverageOverlayEnabled = false;
+  private selectedPublishProfileId: PublishProfileId = 'pub_github_pages';
+  private archiveVersionDraft = '1.0.0';
+  private archiveBuildDraft = 1;
+  private snippetFilter = '';
+  private lastTestReport: TestNavigatorReport | null = null;
+  private showFailedTestsOnly = false;
+
   public init(opts: {
     state: StudioState;
     callbacks: StudioCallbacks;
@@ -111,6 +147,14 @@ class IdeWorkbenchController {
     this.loadLocalState();
     this.wireTopbarSchemePill();
     this.wirePreviewEnvButton();
+    if (this.state.solution.activeModuleId) {
+      this.recordNavVisit(this.state.solution.activeModuleId, undefined, this.state.appTitle || 'ActiveModule');
+    }
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.getElementById('idewPeekCard')) {
+        this.closePeekDefinition();
+      }
+    });
     this.renderAll();
 
     if (typeof window !== 'undefined') {
@@ -145,7 +189,11 @@ class IdeWorkbenchController {
       customSchemes: [...this.customSchemes],
       bookmarks: [...this.bookmarks],
       installedPackages: [...this.installedPackages],
-      previewEnv: { ...this.previewEnv }
+      previewEnv: { ...this.previewEnv },
+      enabledCapabilities: [...this.enabledCapabilities],
+      analyzerRuleOverrides: { ...this.analyzerRuleOverrides },
+      archives: [...this.archives.slice(0, 20)],
+      customSnippets: [...this.customSnippets]
     };
   }
 
@@ -159,6 +207,17 @@ class IdeWorkbenchController {
     if (snap.previewEnv && typeof snap.previewEnv === 'object') {
       this.previewEnv = { ...DEFAULT_PREVIEW_ENV_OVERRIDES, ...snap.previewEnv };
     }
+    if (Array.isArray(snap.enabledCapabilities)) this.enabledCapabilities = snap.enabledCapabilities;
+    if (snap.analyzerRuleOverrides && typeof snap.analyzerRuleOverrides === 'object') {
+      this.analyzerRuleOverrides = { ...snap.analyzerRuleOverrides };
+    }
+    if (Array.isArray(snap.archives)) {
+      this.archives = snap.archives;
+      if (this.archives.length > 0) {
+        this.archiveBuildDraft = Math.max(...this.archives.map((a) => a.buildNumber || 0)) + 1;
+      }
+    }
+    if (Array.isArray(snap.customSnippets)) this.customSnippets = snap.customSnippets;
     this.syncTopbarSchemePill();
     this.applyPreviewEnvironmentOverrides();
     this.renderAll();
@@ -332,11 +391,319 @@ class IdeWorkbenchController {
     );
   }
 
+  public openSnippetsLibrary(): void {
+    this.navTab = 'snippets';
+    this.focusPanelFn?.('navigate');
+    this.renderNavigatePanel();
+  }
+
+  public openTestNavigator(runImmediately = true): void {
+    this.navTab = 'tests';
+    if (runImmediately && this.state) {
+      syncActiveSubProgramBack(this.state);
+      syncActiveModuleToSolution(this.state);
+      this.lastTestReport = runSolutionTestNavigator(this.state.solution, this.state.runtimeState);
+    }
+    this.focusPanelFn?.('navigate');
+    this.renderNavigatePanel();
+  }
+
+  public openStaticAnalyzer(): void {
+    this.profTab = 'analyzer';
+    this.focusPanelFn?.('profiler');
+    this.renderProfilerPanel();
+  }
+
+  public openOrganizer(): void {
+    this.profTab = 'organizer';
+    this.focusPanelFn?.('profiler');
+    this.renderProfilerPanel();
+  }
+
+  public recordNavVisit(moduleId: string, nodeId?: string, label?: string): void {
+    if (this.isReplayingNavHistory || !moduleId) return;
+    const cur = this.navHistory[this.navHistoryIndex];
+    if (cur && cur.moduleId === moduleId && cur.nodeId === nodeId) return;
+    if (this.navHistoryIndex < this.navHistory.length - 1) {
+      this.navHistory = this.navHistory.slice(0, this.navHistoryIndex + 1);
+    }
+    this.navHistory.push({ moduleId, nodeId, label: label || nodeId || moduleId });
+    if (this.navHistory.length > 40) {
+      this.navHistory.shift();
+    }
+    this.navHistoryIndex = this.navHistory.length - 1;
+    this.renderJumpBar();
+  }
+
+  public navigateBack(): void {
+    if (this.navHistoryIndex <= 0) {
+      showToast('Already at the start of navigation history');
+      return;
+    }
+    this.navHistoryIndex -= 1;
+    const entry = this.navHistory[this.navHistoryIndex];
+    this.isReplayingNavHistory = true;
+    try {
+      this.jumpToModuleAndNode(entry.moduleId, entry.nodeId, false);
+    } finally {
+      this.isReplayingNavHistory = false;
+    }
+    this.renderJumpBar();
+  }
+
+  public navigateForward(): void {
+    if (this.navHistoryIndex < 0 || this.navHistoryIndex >= this.navHistory.length - 1) {
+      showToast('Already at the latest navigation entry');
+      return;
+    }
+    this.navHistoryIndex += 1;
+    const entry = this.navHistory[this.navHistoryIndex];
+    this.isReplayingNavHistory = true;
+    try {
+      this.jumpToModuleAndNode(entry.moduleId, entry.nodeId, false);
+    } finally {
+      this.isReplayingNavHistory = false;
+    }
+    this.renderJumpBar();
+  }
+
+  public toggleCanvasCoverageOverlay(force?: boolean): void {
+    this.coverageOverlayEnabled = typeof force === 'boolean' ? force : !this.coverageOverlayEnabled;
+    this.applyCanvasCoverageOverlay();
+    this.renderJumpBar();
+    this.renderProfilerPanel();
+    showToast(
+      this.coverageOverlayEnabled
+        ? '🎨 Live Execution Coverage Overlay ON (Green = Covered, Amber = Uncovered)'
+        : '🎨 Live Execution Coverage Overlay OFF'
+    );
+  }
+
+  public applyCanvasCoverageOverlay(): void {
+    const nodeEls = document.querySelectorAll<HTMLElement>('.graph-node[data-node-id]');
+    if (!this.coverageOverlayEnabled || !this.state) {
+      nodeEls.forEach((el) => el.classList.remove('cov-hit', 'cov-miss'));
+      return;
+    }
+    const cov = computeExecutionCoverage(toRuntimeGraph(this.state), this.state.runtimeTrace);
+    const byId = new Map(cov.entries.map((n) => [n.nodeId, n.covered]));
+    nodeEls.forEach((el) => {
+      const id = el.dataset.nodeId || '';
+      const hit = byId.get(id);
+      el.classList.toggle('cov-hit', hit === true);
+      el.classList.toggle('cov-miss', hit === false);
+    });
+  }
+
+  public insertSnippetById(snippetId: string): void {
+    if (!this.state) return;
+    const all = [...BUILTIN_IDE_SNIPPETS, ...this.customSnippets];
+    const snip = all.find((s) => s.id === snippetId);
+    if (!snip) return;
+    const graph = toRuntimeGraph(this.state);
+    const maxX = graph.nodes.reduce((m, n) => Math.max(m, n.x), 80);
+    const res = instantiateIdeSnippet(graph, snip, Math.min(maxX + 240, 1200), 140);
+    this.applyGraphFn?.(res.graph, true);
+    if (res.addedNodeIds[0]) {
+      requestAnimationFrame(() => {
+        this.callbacks?.focusNodeEverywhere(res.addedNodeIds[0], { pan: true, flashPreview: true });
+      });
+    }
+    showToast(`🧩 Inserted snippet '${snip.title}' (+${res.addedNodeIds.length} nodes)`);
+    this.renderAll();
+  }
+
+  public closePeekDefinition(): void {
+    document.getElementById('idewPeekCard')?.remove();
+  }
+
+  public openPeekDefinition(nodeId?: string, anchorEl?: HTMLElement | null): void {
+    if (!this.state) return;
+    const graph = toRuntimeGraph(this.state);
+    const targetId = nodeId || getPrimarySelectedNodeId(this.state) || graph.nodes[0]?.id;
+    if (!targetId) {
+      showToast('Select a node first to Peek Definition (Alt+F12)');
+      return;
+    }
+    const activeMod = getAllModules(this.state.solution).find((e) => e.module.id === this.state?.solution.activeModuleId)?.module;
+    const modName = activeMod?.name || this.state.appTitle || 'ActiveModule';
+    const info = buildPeekDefinition(graph, targetId, modName);
+    if (!info) {
+      showToast('Could not resolve definition for selected symbol');
+      return;
+    }
+    const targetNode = graph.nodes.find((n) => n.id === info.nodeId);
+    const connectedNodes = graph.edges
+      .filter((e) => e.fromNode === info.nodeId || e.toNode === info.nodeId)
+      .map((e) => {
+        const isOut = e.fromNode === info.nodeId;
+        const otherId = isOut ? e.toNode : e.fromNode;
+        const other = graph.nodes.find((n) => n.id === otherId);
+        return other ? { dir: isOut ? '→' : '←', nodeId: other.id, name: other.name, via: `${e.fromPort}→${e.toPort}` } : null;
+      })
+      .filter((x): x is { dir: string; nodeId: string; name: string; via: string } => Boolean(x));
+
+    this.closePeekDefinition();
+    const card = document.createElement('div');
+    card.id = 'idewPeekCard';
+    card.className = 'idew-peek-card';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-label', `Peek Definition: ${info.name}`);
+
+    const rect = anchorEl?.getBoundingClientRect();
+    const w = 440;
+    const h = 440;
+    const rawLeft = rect ? rect.left - w + rect.width : Math.round((window.innerWidth - w) / 2);
+    const rawTop = rect ? rect.bottom + 6 : 108;
+    const left = Math.max(12, Math.min(window.innerWidth - w - 12, rawLeft));
+    const top = Math.max(12, Math.min(window.innerHeight - h - 12, rawTop));
+    card.style.left = `${left}px`;
+    card.style.top = `${top}px`;
+
+    card.innerHTML = `
+      <div class="idew-peek-hdr">
+        <div class="idew-peek-title">
+          <span class="idew-peek-name">👁 Peek: ${escapeHtml(info.name)}</span>
+          <span class="idew-peek-sub">${escapeHtml(info.kind)} · ${escapeHtml(info.moduleName)}${targetNode ? ` · @(${Math.round(targetNode.x)}, ${Math.round(targetNode.y)})` : ''}</span>
+        </div>
+        <div class="idew-row" style="flex-wrap:nowrap;gap:4px">
+          <button type="button" class="idew-btn is-focus" id="idewPeekJumpBtn" title="Jump to Definition on Canvas">↗ Go to Def</button>
+          <button type="button" class="idew-btn" id="idewPeekRefsBtn" title="Find All References (Shift+F12)">⑂ Refs</button>
+          <button type="button" class="idew-btn" id="idewPeekCloseBtn" title="Close (Esc)">✕</button>
+        </div>
+      </div>
+      <div class="idew-peek-body">
+        <div class="idew-section-hdr"><span>Signature</span><span class="idew-pill">${escapeHtml(info.category)}</span></div>
+        <pre class="idew-code-pre">${escapeHtml(info.luiExcerpt)}</pre>
+        <div class="idew-section-hdr"><span>Formal Proof Obligation</span><span class="idew-pill is-ok">λ Lean 4</span></div>
+        <div class="idew-item" style="cursor:default"><span>${escapeHtml(info.proofSummary)}</span></div>
+        <div class="idew-section-hdr">
+          <span>Connected Wires (${info.incomingWires.length} in · ${info.outgoingWires.length} out)</span>
+          <span>Click chip to peek inline</span>
+        </div>
+        <div class="idew-row">
+          ${
+            connectedNodes.length > 0
+              ? connectedNodes
+                  .slice(0, 10)
+                  .map(
+                    (c) =>
+                      `<button type="button" class="idew-btn" data-peek-next="${escapeHtml(c.nodeId)}">${c.dir} ${escapeHtml(c.name)} <span style="opacity:0.65">(${escapeHtml(c.via)})</span></button>`
+                  )
+                  .join('')
+              : `<span style="font-size:11px;color:var(--text-muted)">No incoming or outgoing wires on this node.</span>`
+          }
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(card);
+
+    card.querySelector('#idewPeekCloseBtn')?.addEventListener('click', () => this.closePeekDefinition());
+    card.querySelector('#idewPeekJumpBtn')?.addEventListener('click', () => {
+      this.closePeekDefinition();
+      this.jumpToModuleAndNode(this.state?.solution.activeModuleId || '', info.nodeId, true);
+    });
+    card.querySelector('#idewPeekRefsBtn')?.addEventListener('click', () => {
+      this.closePeekDefinition();
+      this.focusedSymbolName = info.name;
+      this.focusedSymbolNodeId = info.nodeId;
+      this.renameDraft = info.name;
+      this.navTab = 'symbols';
+      this.focusPanelFn?.('navigate');
+      this.renderNavigatePanel();
+    });
+    card.querySelectorAll<HTMLButtonElement>('[data-peek-next]').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.openPeekDefinition(b.dataset.peekNext || undefined, anchorEl);
+      });
+    });
+  }
+
+  public renderJumpBar(): void {
+    const bar = document.getElementById('ideJumpBar');
+    if (!bar || !this.state) return;
+
+    const sol = this.state.solution;
+    const allEntries = getAllModules(sol);
+    const activeEntry = allEntries.find((e) => e.module.id === sol.activeModuleId) ?? allEntries[0];
+    const projName = activeEntry?.project.name || 'AppProject';
+    const modName = activeEntry?.module.name || this.state.appTitle || 'MainModule';
+    const selId = getPrimarySelectedNodeId(this.state);
+    const selNode = selId ? this.state.nodes.find((n) => n.id === selId) : null;
+    const canBack = this.navHistoryIndex > 0;
+    const canFwd = this.navHistoryIndex >= 0 && this.navHistoryIndex < this.navHistory.length - 1;
+
+    bar.innerHTML = `
+      <button type="button" class="idew-jump-nav" id="idewNavBackBtn" title="Navigate Back (Alt+←)"${canBack ? '' : ' disabled'}>←</button>
+      <button type="button" class="idew-jump-nav" id="idewNavFwdBtn" title="Navigate Forward (Alt+→)"${canFwd ? '' : ' disabled'}>→</button>
+      <span class="idew-jump-sep">|</span>
+      <button type="button" class="idew-jump-seg" id="idewJumpSolBtn" title="Solution">${escapeHtml(sol.name || 'Solution')}</button>
+      <span class="idew-jump-sep">›</span>
+      <button type="button" class="idew-jump-seg" id="idewJumpProjBtn" title="Switch Project / Module">${escapeHtml(projName)} ▾</button>
+      <span class="idew-jump-sep">›</span>
+      <button type="button" class="idew-jump-seg" id="idewJumpModBtn" title="Switch Active Module">${escapeHtml(modName)} ▾</button>
+      <span class="idew-jump-sep">›</span>
+      <button type="button" class="idew-jump-seg is-current" id="idewJumpSymBtn" title="Jump to any Symbol in Module">${
+        selNode ? `${escapeHtml(selNode.name)} (${escapeHtml(selNode.kind)})` : `All Symbols (${this.state.nodes.length})`
+      } ▾</button>
+      <span class="idew-jump-spacer"></span>
+      <button type="button" class="idew-jump-action" id="idewJumpPeekBtn" title="Visual Studio Peek Definition (Alt+F12)">👁 Peek</button>
+      <button type="button" class="idew-jump-action${this.coverageOverlayEnabled ? ' active' : ''}" id="idewJumpCovBtn" title="Toggle Live Execution Coverage Overlay on Canvas">🎨 Cov</button>
+    `;
+
+    bar.querySelector('#idewNavBackBtn')?.addEventListener('click', () => this.navigateBack());
+    bar.querySelector('#idewNavFwdBtn')?.addEventListener('click', () => this.navigateForward());
+
+    bar.querySelector('#idewJumpSolBtn')?.addEventListener('click', () => this.openSymbolNavigator('symbols'));
+
+    const openModPicker = (anchor: HTMLElement) => {
+      openAnchoredToolbarMenu(
+        anchor,
+        allEntries.map((entry) => ({
+          id: `jm_${entry.module.id}`,
+          label: `${entry.module.id === sol.activeModuleId ? '✓ ' : ''}${entry.project.name} / ${entry.module.name} (${entry.module.graph.nodes.length}n)`,
+          onSelect: () => {
+            this.jumpToModuleAndNode(entry.module.id, undefined, true);
+          }
+        })),
+        'ide-jump-modules'
+      );
+    };
+    bar.querySelector<HTMLElement>('#idewJumpProjBtn')?.addEventListener('click', (ev) =>
+      openModPicker(ev.currentTarget as HTMLElement)
+    );
+    bar.querySelector<HTMLElement>('#idewJumpModBtn')?.addEventListener('click', (ev) =>
+      openModPicker(ev.currentTarget as HTMLElement)
+    );
+    bar.querySelector<HTMLElement>('#idewJumpSymBtn')?.addEventListener('click', (ev) => {
+      if (!this.state) return;
+      const nodes = this.state.nodes.slice(0, 60);
+      openAnchoredToolbarMenu(
+        ev.currentTarget as HTMLElement,
+        nodes.map((n) => ({
+          id: `js_${n.id}`,
+          label: `${n.id === selId ? '✓ ' : ''}${n.name}  [${n.kind}]`,
+          onSelect: () => {
+            this.jumpToModuleAndNode(sol.activeModuleId || '', n.id, true);
+          }
+        })),
+        'ide-jump-symbols'
+      );
+    });
+    bar.querySelector<HTMLElement>('#idewJumpPeekBtn')?.addEventListener('click', (ev) =>
+      this.openPeekDefinition(undefined, ev.currentTarget as HTMLElement)
+    );
+    bar.querySelector('#idewJumpCovBtn')?.addEventListener('click', () => this.toggleCanvasCoverageOverlay());
+  }
+
   public renderAll(): void {
     this.syncTopbarSchemePill();
+    this.renderJumpBar();
     this.renderNavigatePanel();
     this.renderProfilerPanel();
     this.applyPreviewEnvironmentOverrides();
+    this.applyCanvasCoverageOverlay();
   }
 
   /* =========================================================================
@@ -362,6 +729,18 @@ class IdeWorkbenchController {
           label: '📊 Open Instruments Profiler',
           shortcut: '⌘⇧I',
           onSelect: () => this.openProfilerTab('instruments')
+        },
+        {
+          id: 'open_analyzer',
+          label: '🔬 Static Analyzer & Coverage',
+          shortcut: 'Alt+⇧+A',
+          onSelect: () => this.openStaticAnalyzer()
+        },
+        {
+          id: 'open_organizer',
+          label: '📦 Organizer (Archives & Capabilities)',
+          shortcut: 'Alt+⇧+O',
+          onSelect: () => this.openOrganizer()
         },
         { kind: 'separator' as const },
         ...this.getAllSchemes().map((s) => ({
@@ -570,15 +949,23 @@ class IdeWorkbenchController {
    * DOCK PANEL 1: `#panel-navigate` (SYMBOLS, SEARCH, REFACTOR, BOOKMARKS)
    * ========================================================================= */
 
-  private jumpToModuleAndNode(moduleId: string, nodeId?: string): void {
+  private jumpToModuleAndNode(moduleId: string, nodeId?: string, recordHistory = true): void {
     if (!this.state || !this.callbacks) return;
     if (moduleId && this.state.solution.activeModuleId !== moduleId) {
       this.callbacks.openModuleTab(moduleId);
     }
+    if (recordHistory) {
+      const targetMod = moduleId || this.state.solution.activeModuleId || 'active';
+      const node = nodeId ? this.state.nodes.find((n) => n.id === nodeId) : null;
+      this.recordNavVisit(targetMod, nodeId, node?.name || this.state.appTitle || targetMod);
+    }
     if (nodeId) {
       requestAnimationFrame(() => {
         this.callbacks?.focusNodeEverywhere(nodeId, { pan: true, flashPreview: true });
+        this.renderJumpBar();
       });
+    } else {
+      this.renderJumpBar();
     }
   }
 
@@ -591,9 +978,11 @@ class IdeWorkbenchController {
 
     host.innerHTML = `
       <div class="idew-panel">
-        <div class="idew-tabs" role="tablist" aria-label="Symbol Navigator and Search">
+        <div class="idew-tabs" role="tablist" aria-label="Symbol Navigator, Search, Snippets and Tests">
           <button type="button" class="idew-tab${this.navTab === 'search' ? ' active' : ''}" data-nav-tab="search">🔍 Search</button>
           <button type="button" class="idew-tab${this.navTab === 'symbols' ? ' active' : ''}" data-nav-tab="symbols">⑂ Symbols</button>
+          <button type="button" class="idew-tab${this.navTab === 'snippets' ? ' active' : ''}" data-nav-tab="snippets">🧩 Snippets</button>
+          <button type="button" class="idew-tab${this.navTab === 'tests' ? ' active' : ''}" data-nav-tab="tests">✓ Tests</button>
           <button type="button" class="idew-tab${this.navTab === 'bookmarks' ? ' active' : ''}" data-nav-tab="bookmarks">⚑ Marks (${this.bookmarks.length + tasks.length})</button>
         </div>
         <div class="idew-body" id="idewNavBody"></div>
@@ -861,6 +1250,115 @@ class IdeWorkbenchController {
           this.renderNavigatePanel();
         });
       });
+    } else if (this.navTab === 'snippets') {
+      // Xcode Library / Visual Studio Code Snippets (⇧⌘L)
+      const allSnips = [...BUILTIN_IDE_SNIPPETS, ...this.customSnippets];
+      const sq = this.snippetFilter.trim().toLowerCase();
+      const filteredSnips = sq
+        ? allSnips.filter(
+            (s) =>
+              s.title.toLowerCase().includes(sq) ||
+              s.category.toLowerCase().includes(sq) ||
+              s.shortcut.toLowerCase().includes(sq) ||
+              s.description.toLowerCase().includes(sq)
+          )
+        : allSnips;
+
+      body.innerHTML = `
+        <div class="idew-row">
+          <input id="idewSnipFilter" class="idew-input" type="search" value="${escapeHtml(this.snippetFilter)}" placeholder="Filter ${allSnips.length} verified Graph & .lui snippets (⇧⌘L)…" />
+        </div>
+        <div class="idew-section-hdr"><span>Verified Code &amp; Graph Snippets (${filteredSnips.length})</span><span>1-Click Undoable Insert</span></div>
+        <div class="idew-list">
+          ${filteredSnips
+            .map(
+              (s) => `
+            <div class="idew-snippet-card">
+              <div class="idew-row" style="justify-content:space-between;flex-wrap:nowrap">
+                <div class="idew-item-main">
+                  <span class="idew-item-title">${escapeHtml(s.title)}</span>
+                  <span class="idew-item-sub">${escapeHtml(s.category)} · trigger: <code>${escapeHtml(s.shortcut)}</code> · +${s.nodesToAdd.length} nodes</span>
+                </div>
+                <button type="button" class="idew-btn is-focus" data-insert-snip="${escapeHtml(s.id)}">+ Insert</button>
+              </div>
+              <div style="font-size:11px;color:var(--text-secondary)">${escapeHtml(s.description)}</div>
+              <pre class="idew-code-pre">${escapeHtml(s.luiPreview)}</pre>
+            </div>`
+            )
+            .join('')}
+        </div>
+      `;
+
+      const sf = body.querySelector<HTMLInputElement>('#idewSnipFilter');
+      sf?.addEventListener('input', () => {
+        this.snippetFilter = sf.value;
+        const pos = sf.selectionStart ?? this.snippetFilter.length;
+        this.renderNavigatePanel();
+        const next = document.getElementById('idewSnipFilter') as HTMLInputElement | null;
+        next?.focus();
+        next?.setSelectionRange(pos, pos);
+      });
+      body.querySelectorAll<HTMLButtonElement>('[data-insert-snip]').forEach((b) => {
+        b.addEventListener('click', () => this.insertSnippetById(b.dataset.insertSnip || ''));
+      });
+    } else if (this.navTab === 'tests') {
+      // Xcode Test Navigator (⌘6) / Visual Studio Test Explorer
+      if (!this.lastTestReport) {
+        syncActiveSubProgramBack(this.state);
+        syncActiveModuleToSolution(this.state);
+        this.lastTestReport = runSolutionTestNavigator(this.state.solution, this.state.runtimeState);
+      }
+      const rep = this.lastTestReport;
+      const shownItems = this.showFailedTestsOnly ? rep.items.filter((i) => i.status === 'failed') : rep.items;
+      const passRate = rep.total > 0 ? Math.round((rep.passed / rep.total) * 100) : 100;
+
+      body.innerHTML = `
+        <div class="idew-row">
+          <button type="button" class="idew-btn is-focus" id="idewRunAllTestsBtn">▶ Run All Proofs &amp; Tests</button>
+          <button type="button" class="idew-btn${this.showFailedTestsOnly ? ' active' : ''}" id="idewFailedOnlyBtn">Failed Only (${rep.failed})</button>
+        </div>
+        <div class="idew-kpi-grid">
+          <div class="idew-kpi"><span class="idew-kpi-val" style="color:${rep.failed === 0 ? 'var(--signal-success)' : 'var(--signal-danger)'}">${passRate}%</span><span class="idew-kpi-lbl">Pass Rate</span></div>
+          <div class="idew-kpi"><span class="idew-kpi-val" style="color:var(--signal-success)">${rep.passed}</span><span class="idew-kpi-lbl">Passed</span></div>
+          <div class="idew-kpi"><span class="idew-kpi-val" style="color:${rep.failed > 0 ? 'var(--signal-danger)' : 'var(--text-primary)'}">${rep.failed}</span><span class="idew-kpi-lbl">Failed</span></div>
+          <div class="idew-kpi"><span class="idew-kpi-val">${rep.durationMs}ms</span><span class="idew-kpi-lbl">Duration</span></div>
+        </div>
+        <div class="idew-section-hdr"><span>Solution Test &amp; Invariant Diamonds (${shownItems.length})</span><span>Click to Jump</span></div>
+        <div class="idew-list">
+          ${
+            shownItems.length === 0
+              ? `<div style="font-size:11px;color:var(--signal-success);padding:6px 2px">${rep.total === 0 ? 'No invariant/theorem nodes in solution yet. Insert a Formal Proofs snippet to add one!' : '✓ Zero failing proofs or invariants!'}</div>`
+              : shownItems
+                  .map(
+                    (t) => `<button type="button" class="idew-item" data-jump-mod="${escapeHtml(t.moduleId)}" data-jump-node="${escapeHtml(t.nodeId)}">
+                      <div class="idew-item-main">
+                        <span class="idew-item-title">${t.status === 'passed' ? '◆' : '◈'} ${escapeHtml(t.name)} <span style="font-weight:400;color:var(--text-muted)">(${escapeHtml(t.kind)})</span></span>
+                        <span class="idew-item-sub">${escapeHtml(t.moduleName)} · ${escapeHtml(t.detail)}</span>
+                      </div>
+                      <span class="idew-pill ${t.status === 'passed' ? 'is-ok' : 'is-err'}">${t.status === 'passed' ? 'PASS' : 'FAIL'} · ${t.durationMs}ms</span>
+                    </button>`
+                  )
+                  .join('')
+          }
+        </div>
+      `;
+
+      body.querySelector('#idewRunAllTestsBtn')?.addEventListener('click', () => {
+        if (!this.state) return;
+        syncActiveSubProgramBack(this.state);
+        syncActiveModuleToSolution(this.state);
+        this.lastTestReport = runSolutionTestNavigator(this.state.solution, this.state.runtimeState);
+        showToast(
+          this.lastTestReport.failed === 0
+            ? `✓ Test Navigator: ${this.lastTestReport.passed}/${this.lastTestReport.total} passed (${this.lastTestReport.durationMs}ms)`
+            : `✗ Test Navigator: ${this.lastTestReport.failed} failed out of ${this.lastTestReport.total}`
+        );
+        this.renderNavigatePanel();
+      });
+      body.querySelector('#idewFailedOnlyBtn')?.addEventListener('click', () => {
+        this.showFailedTestsOnly = !this.showFailedTestsOnly;
+        this.renderNavigatePanel();
+      });
     } else {
       // Bookmarks & Task List
       body.innerHTML = `
@@ -942,11 +1440,13 @@ class IdeWorkbenchController {
 
     host.innerHTML = `
       <div class="idew-panel">
-        <div class="idew-tabs" role="tablist" aria-label="Instruments, Build Schemes, Packages and Metrics">
+        <div class="idew-tabs" role="tablist" aria-label="Instruments, Schemes, Analyzer, Organizer, Packages and Metrics">
           <button type="button" class="idew-tab${this.profTab === 'instruments' ? ' active' : ''}" data-prof-tab="instruments">📊 Instruments</button>
-          <button type="button" class="idew-tab${this.profTab === 'schemes' ? ' active' : ''}" data-prof-tab="schemes">⚙ Build &amp; Schemes</button>
-          <button type="button" class="idew-tab${this.profTab === 'packages' ? ' active' : ''}" data-prof-tab="packages">📦 Packages &amp; Catalogs</button>
-          <button type="button" class="idew-tab${this.profTab === 'metrics' ? ' active' : ''}" data-prof-tab="metrics">📐 Metrics &amp; DocC</button>
+          <button type="button" class="idew-tab${this.profTab === 'schemes' ? ' active' : ''}" data-prof-tab="schemes">⚙ Schemes</button>
+          <button type="button" class="idew-tab${this.profTab === 'analyzer' ? ' active' : ''}" data-prof-tab="analyzer">🔬 Analyzer</button>
+          <button type="button" class="idew-tab${this.profTab === 'organizer' ? ' active' : ''}" data-prof-tab="organizer">📦 Organizer</button>
+          <button type="button" class="idew-tab${this.profTab === 'packages' ? ' active' : ''}" data-prof-tab="packages">📚 Packages</button>
+          <button type="button" class="idew-tab${this.profTab === 'metrics' ? ' active' : ''}" data-prof-tab="metrics">📐 Metrics</button>
         </div>
         <div class="idew-body" id="idewProfBody"></div>
       </div>
@@ -1123,6 +1623,301 @@ class IdeWorkbenchController {
         this.renderProfilerPanel();
       });
       body.querySelector('#idewRunBuildBtn')?.addEventListener('click', () => this.runActiveBuild(true));
+    } else if (this.profTab === 'analyzer') {
+      // Xcode Static Analyzer / VS Roslyn Ruleset (ANA001–ANA008) + Live Coverage + Memory Ownership Graph
+      syncActiveSubProgramBack(this.state);
+      syncActiveModuleToSolution(this.state);
+      const analysis = runStaticAnalyzer(this.state.solution, graph, {
+        ruleOverrides: this.analyzerRuleOverrides,
+        enabledCapabilities: this.enabledCapabilities
+      });
+      const cov = computeExecutionCoverage(graph, this.state.runtimeTrace);
+      const mem = buildMemoryOwnershipGraph(graph);
+
+      body.innerHTML = `
+        <div class="idew-row">
+          <button type="button" class="idew-btn${this.coverageOverlayEnabled ? ' is-focus' : ' is-primary'}" id="idewToggleCovBtn">${
+            this.coverageOverlayEnabled ? '🎨 Coverage Overlay: ON' : '🎨 Toggle Canvas Coverage Overlay'
+          }</button>
+          <button type="button" class="idew-btn" id="idewResetRulesBtn">↺ Reset Rules</button>
+        </div>
+
+        <div class="idew-kpi-grid">
+          <div class="idew-kpi"><span class="idew-kpi-val" style="color:${analysis.score >= 85 ? 'var(--signal-success)' : analysis.score >= 60 ? 'var(--signal-warning)' : 'var(--signal-danger)'}">${analysis.score}/100</span><span class="idew-kpi-lbl">Static Quality Score</span></div>
+          <div class="idew-kpi"><span class="idew-kpi-val">${analysis.errorCount}E · ${analysis.warningCount}W</span><span class="idew-kpi-lbl">Analyzer Findings (${analysis.totalFindings})</span></div>
+          <div class="idew-kpi"><span class="idew-kpi-val" style="color:var(--signal-focus)">${cov.nodeCoveragePct}%</span><span class="idew-kpi-lbl">Node Coverage (${cov.coveredNodes}/${cov.totalNodes})</span></div>
+          <div class="idew-kpi"><span class="idew-kpi-val" style="color:${mem.cycleCount === 0 ? 'var(--signal-success)' : 'var(--signal-warning)'}">${mem.cycleCount}</span><span class="idew-kpi-lbl">Ownership Cycles</span></div>
+        </div>
+
+        <div class="idew-section-hdr"><span>Live Coverage Breakdown</span><span>Action ${cov.actionCoveragePct}% · Invariant ${cov.invariantCoveragePct}%</span></div>
+        <div class="idew-flame">
+          <div class="idew-flame-row">
+            <span>Node Execution</span>
+            <div class="idew-bar-track"><div class="idew-bar-fill is-ok" style="left:0;width:${cov.nodeCoveragePct}%"></div></div>
+            <span style="text-align:right;font-family:var(--font-mono,monospace)">${cov.nodeCoveragePct}%</span>
+          </div>
+          <div class="idew-flame-row">
+            <span>Actions Fired</span>
+            <div class="idew-bar-track"><div class="idew-bar-fill is-focus" style="left:0;width:${cov.actionCoveragePct}%"></div></div>
+            <span style="text-align:right;font-family:var(--font-mono,monospace)">${cov.actionCoveragePct}%</span>
+          </div>
+          <div class="idew-flame-row">
+            <span>Proof Invariants</span>
+            <div class="idew-bar-track"><div class="idew-bar-fill is-ok" style="left:0;width:${cov.invariantCoveragePct}%"></div></div>
+            <span style="text-align:right;font-family:var(--font-mono,monospace)">${cov.invariantCoveragePct}%</span>
+          </div>
+        </div>
+
+        <div class="idew-section-hdr"><span>Analyzer Findings (${analysis.findings.length})</span><span>ANA001–ANA008</span></div>
+        <div class="idew-list">
+          ${
+            analysis.findings.length === 0
+              ? `<div style="font-size:11px;color:var(--signal-success);padding:4px 2px">✓ Zero static analyzer findings across your entire Solution!</div>`
+              : analysis.findings
+                  .slice(0, 18)
+                  .map(
+                    (f) => `<div class="idew-item" data-ana-jump-mod="${escapeHtml(f.moduleId)}" data-ana-jump-node="${escapeHtml(f.nodeId || '')}">
+                      <div class="idew-item-main">
+                        <span class="idew-item-title"><code>${escapeHtml(f.ruleId)}</code> ${escapeHtml(f.message)}</span>
+                        <span class="idew-item-sub">${escapeHtml(f.moduleName)} · ${escapeHtml(f.suggestion)}</span>
+                      </div>
+                      <span class="idew-pill ${f.severity === 'error' ? 'is-err' : f.severity === 'warning' ? 'is-warn' : 'is-focus'}">${escapeHtml(f.severity.toUpperCase())}</span>
+                      ${
+                        f.ruleId === 'ANA003'
+                          ? `<button type="button" class="idew-btn is-focus" data-ana-fix="ANA003" data-ana-node="${escapeHtml(f.nodeId || '')}">Fix</button>`
+                          : f.ruleId === 'ANA007'
+                            ? `<button type="button" class="idew-btn is-focus" data-ana-fix="ANA007">Grant</button>`
+                            : ''
+                      }
+                    </div>`
+                  )
+                  .join('')
+          }
+        </div>
+
+        <div class="idew-section-hdr"><span>Memory &amp; Dependency Ownership Matrix (Xcode Memory Graph)</span><span>${mem.orphanNodeIds.length} orphan(s)</span></div>
+        ${
+          mem.ownershipChains.length > 0
+            ? `<table class="idew-table">
+                 <thead><tr><th>State Owner</th><th>Mutators</th><th>Views</th><th>Invariants</th></tr></thead>
+                 <tbody>
+                   ${mem.ownershipChains
+                     .slice(0, 10)
+                     .map(
+                       (c) => `<tr>
+                         <td><strong>${escapeHtml(c.stateName)}</strong></td>
+                         <td>${escapeHtml(c.mutators.join(', ') || '—')}</td>
+                         <td>${escapeHtml(c.views.join(', ') || '—')}</td>
+                         <td>${c.invariants.length > 0 ? `<span class="idew-pill is-ok">${escapeHtml(c.invariants.join(', '))}</span>` : `<span class="idew-pill is-warn">Unguarded</span>`}</td>
+                       </tr>`
+                     )
+                     .join('')}
+                 </tbody>
+               </table>`
+            : `<div style="font-size:11px;color:var(--text-muted)">Add State nodes to inspect reactive ownership chains.</div>`
+        }
+
+        <div class="idew-section-hdr"><span>Configurable Ruleset (.editorconfig / Roslyn)</span><span>8 Rules</span></div>
+        <table class="idew-table">
+          <thead><tr><th>Rule</th><th>Category</th><th>Severity</th></tr></thead>
+          <tbody>
+            ${analysis.rulesApplied
+              .map(
+                (r) => `<tr>
+                  <td><strong>${escapeHtml(r.id)}</strong> ${escapeHtml(r.title)}</td>
+                  <td>${escapeHtml(r.category)}</td>
+                  <td>
+                    <select class="idew-select" data-rule-sev="${escapeHtml(r.id)}">
+                      ${(['error', 'warning', 'info', 'off'] as const)
+                        .map((sv) => `<option value="${sv}"${r.effectiveSeverity === sv ? ' selected' : ''}>${sv}</option>`)
+                        .join('')}
+                    </select>
+                  </td>
+                </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      `;
+
+      body.querySelector('#idewToggleCovBtn')?.addEventListener('click', () => this.toggleCanvasCoverageOverlay());
+      body.querySelector('#idewResetRulesBtn')?.addEventListener('click', () => {
+        this.analyzerRuleOverrides = {};
+        this.persist();
+        this.renderProfilerPanel();
+        showToast('↺ Reset Static Analyzer ruleset to defaults');
+      });
+      body.querySelectorAll<HTMLSelectElement>('[data-rule-sev]').forEach((sel) => {
+        sel.addEventListener('change', () => {
+          const id = sel.dataset.ruleSev as AnalyzerRuleId;
+          this.analyzerRuleOverrides[id] = sel.value as AnalyzerSeverity;
+          this.persist();
+          this.renderProfilerPanel();
+        });
+      });
+      body.querySelectorAll<HTMLElement>('[data-ana-jump-mod]').forEach((el) => {
+        el.addEventListener('click', (ev) => {
+          if ((ev.target as HTMLElement).closest('[data-ana-fix]')) return;
+          this.jumpToModuleAndNode(el.dataset.anaJumpMod || '', el.dataset.anaJumpNode || undefined);
+        });
+      });
+      body.querySelectorAll<HTMLButtonElement>('[data-ana-fix]').forEach((b) => {
+        b.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (b.dataset.anaFix === 'ANA003') {
+            const nodeId = b.dataset.anaNode || '';
+            const acts = computeQuickRefactorActions(graph, nodeId ? [nodeId] : []);
+            const guardAct = acts.find((a) => a.kind === 'add_safety_invariant');
+            if (guardAct) {
+              const res = applyQuickRefactorToGraph(graph, guardAct);
+              this.applyGraphFn?.(res.graph, true);
+              showToast(`✓ Auto-Fixed ANA003: ${res.summary}`);
+              this.renderAll();
+            }
+          } else if (b.dataset.anaFix === 'ANA007') {
+            const capAudit = auditGraphCapabilities(graph, this.enabledCapabilities);
+            this.enabledCapabilities = [...new Set([...this.enabledCapabilities, ...capAudit.missingCapabilities])];
+            this.persist();
+            showToast(`✓ Granted ${capAudit.missingCapabilities.length} required entitlement(s)`);
+            this.renderProfilerPanel();
+          }
+        });
+      });
+    } else if (this.profTab === 'organizer') {
+      // Xcode Organizer (Release Archives, Signing & Capabilities) + Visual Studio Publish Profiles
+      syncActiveSubProgramBack(this.state);
+      syncActiveModuleToSolution(this.state);
+      const capAudit = auditGraphCapabilities(graph, this.enabledCapabilities);
+      const activeProfile =
+        DEFAULT_PUBLISH_PROFILES.find((p) => p.id === this.selectedPublishProfileId) ?? DEFAULT_PUBLISH_PROFILES[0];
+
+      body.innerHTML = `
+        <div class="idew-section-hdr">
+          <span>Signing &amp; Capabilities (Xcode Entitlements Audit)</span>
+          <span class="idew-pill ${capAudit.compliant ? 'is-ok' : 'is-err'}">${capAudit.compliant ? '✓ Least-Privilege OK' : `${capAudit.missingCapabilities.length} Missing`}</span>
+        </div>
+        ${
+          !capAudit.compliant
+            ? `<div class="idew-row">
+                 <button type="button" class="idew-btn is-focus" id="idewGrantMissingCapsBtn">+ Enable Missing (${escapeHtml(capAudit.missingCapabilities.join(', '))})</button>
+               </div>`
+            : ''
+        }
+        <div class="idew-list">
+          ${APP_CAPABILITIES.map((cap) => {
+            const isEnabled = this.enabledCapabilities.includes(cap.id);
+            const isReq = capAudit.requiredByGraph.includes(cap.id);
+            const isExcess = capAudit.excessCapabilities.includes(cap.id);
+            return `<div class="idew-check-row">
+              <label class="idew-check-label">
+                <input type="checkbox" data-cap-toggle="${escapeHtml(cap.id)}"${isEnabled ? ' checked' : ''} />
+                <div class="idew-item-main">
+                  <span class="idew-item-title">${escapeHtml(cap.label)} <span style="font-weight:400;color:var(--text-muted)">(${escapeHtml(cap.platformEntitlement)})</span></span>
+                  <span class="idew-item-sub">${escapeHtml(cap.description)}</span>
+                </div>
+              </label>
+              <span class="idew-pill ${isReq && !isEnabled ? 'is-err' : isReq ? 'is-ok' : isExcess ? 'is-warn' : ''}">${
+                isReq && !isEnabled ? 'REQUIRED' : isReq ? 'USED' : isExcess ? 'EXCESS' : cap.risk.toUpperCase()
+              }</span>
+            </div>`;
+          }).join('')}
+        </div>
+
+        <div class="idew-section-hdr"><span>Visual Studio Publish Profile &amp; Release Archive</span><span>${this.archives.length} archive(s)</span></div>
+        <div class="idew-row">
+          <select id="idewPubProfileSel" class="idew-select" style="flex:1 1 180px" aria-label="Publish Profile">
+            ${DEFAULT_PUBLISH_PROFILES.map(
+              (p) => `<option value="${escapeHtml(p.id)}"${p.id === activeProfile.id ? ' selected' : ''}>${escapeHtml(p.channel)}: ${escapeHtml(p.name)} (${escapeHtml(p.artifactFormat)})</option>`
+            ).join('')}
+          </select>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted)">${escapeHtml(activeProfile.description)} · Signing: <strong>${activeProfile.requiresSigning ? 'Required' : 'Optional'}</strong></div>
+        <div class="idew-row">
+          <input id="idewArcVerInp" class="idew-input" style="max-width:96px" value="${escapeHtml(this.archiveVersionDraft)}" placeholder="1.0.0" title="Semantic Version" />
+          <input id="idewArcBuildInp" class="idew-input" style="max-width:74px" type="number" min="1" value="${this.archiveBuildDraft}" title="Build Number" />
+          <button type="button" class="idew-btn is-focus" id="idewCreateArchiveBtn">📦 Archive Build</button>
+        </div>
+
+        <div class="idew-section-hdr"><span>Release Archives History</span><span>SHA-Verified</span></div>
+        <div class="idew-list">
+          ${
+            this.archives.length === 0
+              ? `<div style="font-size:11px;color:var(--text-muted)">No release archives yet. Click <strong>📦 Archive Build</strong> to snapshot a signed, proof-verified build with Release Notes.</div>`
+              : this.archives
+                  .map(
+                    (a) => `<div class="idew-item" style="cursor:default">
+                      <div class="idew-item-main">
+                        <span class="idew-item-title">v${escapeHtml(a.version)} (#${a.buildNumber}) · ${escapeHtml(a.profileName)}</span>
+                        <span class="idew-item-sub">sha:${escapeHtml(a.contentHash)} · ${a.nodeCount}n · ${a.proofObligations} proofs · Score ${a.analyzerScore}/100</span>
+                      </div>
+                      <span class="idew-pill ${a.status === 'verified' ? 'is-ok' : 'is-warn'}">${a.status === 'verified' ? 'λ VERIFIED' : 'WARN'}</span>
+                      <button type="button" class="idew-btn" data-dl-arc-md="${escapeHtml(a.id)}" title="Download Release Notes (.md)">⬇ .md</button>
+                      <button type="button" class="idew-btn" data-dl-arc-json="${escapeHtml(a.id)}" title="Download Archive Manifest (.json)">⬇ .json</button>
+                    </div>`
+                  )
+                  .join('')
+          }
+        </div>
+      `;
+
+      body.querySelector('#idewGrantMissingCapsBtn')?.addEventListener('click', () => {
+        this.enabledCapabilities = [...new Set([...this.enabledCapabilities, ...capAudit.missingCapabilities])];
+        this.persist();
+        showToast(`✓ Enabled ${capAudit.missingCapabilities.length} required capability(ies)`);
+        this.renderProfilerPanel();
+      });
+      body.querySelectorAll<HTMLInputElement>('[data-cap-toggle]').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          const capId = chk.dataset.capToggle as AppCapabilityId;
+          if (chk.checked) {
+            this.enabledCapabilities = [...new Set([...this.enabledCapabilities, capId])];
+          } else {
+            this.enabledCapabilities = this.enabledCapabilities.filter((c) => c !== capId);
+          }
+          this.persist();
+          this.renderProfilerPanel();
+        });
+      });
+      body.querySelector<HTMLSelectElement>('#idewPubProfileSel')?.addEventListener('change', (ev) => {
+        this.selectedPublishProfileId = (ev.target as HTMLSelectElement).value as PublishProfileId;
+        this.renderProfilerPanel();
+      });
+      body.querySelector<HTMLInputElement>('#idewArcVerInp')?.addEventListener('input', (ev) => {
+        this.archiveVersionDraft = (ev.target as HTMLInputElement).value;
+      });
+      body.querySelector<HTMLInputElement>('#idewArcBuildInp')?.addEventListener('input', (ev) => {
+        this.archiveBuildDraft = Math.max(1, Number((ev.target as HTMLInputElement).value) || 1);
+      });
+      body.querySelector('#idewCreateArchiveBtn')?.addEventListener('click', () => {
+        if (!this.state) return;
+        const arc = createReleaseArchive({
+          solution: this.state.solution,
+          activeGraph: graph,
+          profileId: this.selectedPublishProfileId,
+          version: this.archiveVersionDraft.trim() || '1.0.0',
+          buildNumber: this.archiveBuildDraft,
+          enabledCapabilities: this.enabledCapabilities
+        });
+        this.archives.unshift(arc);
+        this.archiveBuildDraft += 1;
+        this.persist();
+        showToast(`📦 Archived v${arc.version} (#${arc.buildNumber}) · sha:${arc.contentHash}`);
+        this.renderProfilerPanel();
+      });
+      body.querySelectorAll<HTMLButtonElement>('[data-dl-arc-md]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const arc = this.archives.find((x) => x.id === b.dataset.dlArcMd);
+          if (!arc) return;
+          downloadFile(`${arc.solutionName.replace(/\s+/g, '-')}-v${arc.version}-b${arc.buildNumber}-notes.md`, arc.releaseNotes, 'text/markdown');
+        });
+      });
+      body.querySelectorAll<HTMLButtonElement>('[data-dl-arc-json]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const arc = this.archives.find((x) => x.id === b.dataset.dlArcJson);
+          if (!arc) return;
+          downloadFile(`${arc.solutionName.replace(/\s+/g, '-')}-v${arc.version}-b${arc.buildNumber}.archive.json`, JSON.stringify(arc, null, 2), 'application/json');
+        });
+      });
     } else if (this.profTab === 'packages') {
       const installedIds = new Set(this.installedPackages.map((p) => p.id));
       const catalog =

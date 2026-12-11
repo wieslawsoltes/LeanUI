@@ -14,8 +14,12 @@ LeanUI Studio unites the highest-productivity engineering workflows from **Apple
 | **VS Immediate Window / LLDB & Tracepoints** | Interactive **Immediate Window REPL** (`<expr>`, `:state`, `:invariants`, `:set`, `:dispatch` with `↑`/`↓` history), non-blocking `log: {var}` **Tracepoints / Logpoints**, and **Mute All Breakpoints** | Bottom Dock **`⌖ Debug`** |
 | **Xcode Debug View Hierarchy & A11y Constraints** | Live nested **View Hierarchy Tree** showing HTML tags, bounds (`W×H`), reactive binding lineage (`text ← count.val`), WCAG A11y pass/warn badges, and click-to-focus owning graph node | Bottom Dock **`⌖ Debug`** |
 | **Xcode Canvas Preview Environment Overrides & Variants** | Non-destructive **Environment Overrides Bar** (`Light/Dark`, **Dynamic Type `85%–150%`**, **Locale & RTL**, High Contrast, Reduced Motion) + **Side-by-Side Variant Matrix (`Light \| Dark`, `LTR \| RTL`)** | Preview Toolbar **`🎛`** button |
-| **VS NuGet / Xcode SPM / Lake Packages + Asset & String Catalogs** | 5-ecosystem **Package Manager** (`Lean Lake`, `npm`, `NuGet`, `SwiftPM`, `Cargo`) with `λ OK` proof-verified badges & live manifests + **Asset Color Sets** (`Light`/`Dark`/`HC` WCAG contrast) + **String Catalog (`.xcstrings`)** synced live to `ResourceBundleNode` | **`📊 Instruments` → `📦 Packages & Catalogs`** |
-| **VS Code Metrics & Xcode DocC Compiler** | Per-module **Maintainability Index (`0–100`, `A–D`)**, Cyclomatic Complexity, Proof Coverage %, Atomic Ratio %, and 1-click **Generate & Download Project DocC (`.md`)** | **`📊 Instruments` → `📐 Metrics & DocC`** |
+| **VS NuGet / Xcode SPM / Lake Packages + Asset & String Catalogs** | 5-ecosystem **Package Manager** (`Lean Lake`, `npm`, `NuGet`, `SwiftPM`, `Cargo`) with `λ OK` proof-verified badges & live manifests + **Asset Color Sets** (`Light`/`Dark`/`HC` WCAG contrast) + **String Catalog (`.xcstrings`)** synced live to `ResourceBundleNode` | **`📊 Instruments` → `📚 Packages`** |
+| **VS Code Metrics & Xcode DocC Compiler** | Per-module **Maintainability Index (`0–100`, `A–D`)**, Cyclomatic Complexity, Proof Coverage %, Atomic Ratio %, and 1-click **Generate & Download Project DocC (`.md`)** | **`📊 Instruments` → `📐 Metrics`** |
+| **Xcode Jump Bar & VS Peek Definition (`Alt+F12`)** | Ultra-slim `26px` **Jump Bar** (`Solution › Project › Module › Symbol ▾`), **Back/Forward Navigation History (`Alt+←`/`Alt+→`)**, and viewport-clamped floating **Peek Definition** card with `.lui` source, proof summary & clickable wire hops | Editor Jump Bar · **`Alt+F12`**, **`Alt+←/→`** |
+| **Xcode Static Analyzer / VS Roslyn Ruleset + Coverage & Memory Graph** | Configurable **`ANA001–ANA008`** ruleset (`error`/`warning`/`info`/`off`) with 1-click Auto-Fixes, **Live Execution Coverage (`Node %`, `Action %`, `Invariant %`)**, **🎨 Canvas Coverage Overlay**, and **Memory & Dependency Ownership Matrix** (cycle detector) | **`📊 Instruments` → `🔬 Analyzer`** or **`Alt+Shift+A`** |
+| **Xcode Organizer (Archives, Signing & Capabilities) & VS Publish Profiles** | 8 declarative **App Capabilities** audited for least-privilege compliance, 6 **Publish Profiles** (`GitHub Pages`, `App Store`, `MS Store MSIX`, `Google Play`, `Native Cargo`, `Docker Cloud`), and **SHA-Verified Release Archives** with `.md`/`.json` export | **`📊 Instruments` → `📦 Organizer`** or **`Alt+Shift+O`** |
+| **Xcode Library / VS Code Snippets & Test Navigator (`⌘6`)** | 6 curated verified **Graph & `.lui` Snippets** with 1-click undoable canvas insertion + Solution-wide **Test Navigator** running all Invariants, Proof Rules, Lean 4 Theorems & Validators with Pass/Fail diamonds | **`⑂ Symbols` → `🧩 Snippets` / `✓ Tests`** · **`⇧⌘L`**, **`Alt+Shift+T`** |
 
 ---
 
@@ -63,12 +67,48 @@ Click **`🎛`** in the Live Preview toolbar to test **Light/Dark overrides**, *
 
 ---
 
-## 7. Rule 11 Agentic IDE & MCP Tool Parity
+## 7. Xcode Jump Bar, Navigation History & Visual Studio Peek Definition (`Alt+F12`)
 
-Every single capability above is exposed to both the built-in Studio Agent and external MCP/ACP clients via 5 typed tools in `@leanui/mcp-server`:
+Navigate across projects, modules, and symbols from the `26px` **Jump Bar**, jump backward/forward (`Alt+←` / `Alt+→`) across your 40-step visit stack, and press **`Alt+F12`** (or click **`👁 Peek`**) to inspect any node's `.lui` source excerpt, formal proof obligations, and connected wires inline without moving your canvas.
+
+<!-- screen: ide-jumpbar-peek | Xcode Jump Bar Breadcrumbs & Visual Studio Peek Definition (Alt+F12) with .lui Source, Proof Summary & Connected Wires -->
+
+---
+
+## 8. Static Analyzer Ruleset (`ANA001–ANA008`), Live Canvas Coverage & Memory Ownership
+
+Audit your Solution with 8 configurable Roslyn-style rules (`error` / `warning` / `info` / `off`) and 1-click Auto-Fixes, toggle the **🎨 Live Canvas Coverage Overlay** (outlining covered nodes green vs uncovered nodes amber directly on the graph canvas), and inspect the **Xcode Memory Graph & Dependency Ownership Matrix** to verify zero reactive cycles and full invariant guarding.
+
+<!-- screen: ide-analyzer-coverage | Static Analyzer Ruleset (ANA001–ANA008), Live Canvas Coverage Overlay & Memory Ownership Matrix -->
+
+---
+
+## 9. Xcode Organizer (Signing & Capabilities, Release Archives) & Publish Profiles
+
+Audit 8 declarative **Signing & Capabilities** entitlements against your graph's real nodes for least-privilege compliance, pick from 6 **Visual Studio Publish Profiles** (`GitHub Pages`, `App Store`, `Microsoft Store MSIX`, `Google Play`, `Native Rust/Cargo`, `Docker Cloud WASM`), and cut SHA-verified **Release Archives** with auto-generated Release Notes (`.md`) and JSON manifests.
+
+<!-- screen: ide-organizer-capabilities | Xcode Organizer — Signing & Capabilities Least-Privilege Audit, Publish Profiles & Release Archives -->
+
+---
+
+## 10. Verified Code Snippets (`⇧⌘L`) & Xcode Test Navigator (`Alt+Shift+T`)
+
+Drop curated multi-node Graph & `.lui` patterns onto your canvas in one undoable click (**Bounded Counter**, **Validated Input**, **WCAG Card**, **FSM Workflow**, **Safe Division Theorem**, **REST DataSource**), and run every Invariant, Proof Rule, Lean 4 Theorem, and Validator across your Solution with live Pass/Fail test diamonds.
+
+<!-- screen: ide-snippets-tests | Verified Code Snippets Library (⇧⌘L) & Xcode Test Navigator Pass/Fail Diamonds -->
+
+---
+
+## 11. Rule 11 Agentic IDE & MCP Tool Parity (9 Workbench Tools · 93 Total)
+
+Every single capability above is exposed to both the built-in Studio Agent and external MCP/ACP clients via **9 typed tools** in `@leanui/mcp-server`:
 
 - `leanui_search_workspace` — Search, Symbol Index, Find All References, Call Hierarchy & Task List.
 - `leanui_refactor_rename_symbol` — Safe Cross-Solution Rename preview/apply, Workspace Replace All & Quick Refactorings.
 - `leanui_run_build_scheme` — List or execute Build Schemes & Run Destinations with full Gantt Build Timeline output.
 - `leanui_profile_performance` — Instruments CPU/CoW Profiler, Visual Studio Code Metrics & Project DocC Markdown generation.
 - `leanui_manage_packages_and_catalogs` — Package catalog/manifests, Asset & String Catalog sync, Live View Hierarchy & Immediate Window REPL evaluation.
+- `leanui_run_static_analyzer` — Configurable `ANA001–ANA008` Static Analyzer, Live Execution Coverage & Memory/Dependency Ownership Matrix.
+- `leanui_archive_and_capabilities` — Signing & Capabilities least-privilege audit, Publish Profiles & SHA-verified Release Archive generation.
+- `leanui_insert_code_snippet` — List or instantiate verified multi-node Graph & `.lui` Code Snippets onto the active graph.
+- `leanui_run_test_navigator_and_peek` — Solution-wide Test Navigator execution (Pass/Fail diamonds) & Peek Definition `.lui` inspection.

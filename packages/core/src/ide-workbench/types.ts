@@ -379,6 +379,10 @@ export interface IdeWorkbenchSnapshot {
   bookmarks: IdeBookmark[];
   installedPackages: InstalledSolutionPackage[];
   previewEnv: PreviewEnvironmentOverrides;
+  enabledCapabilities?: AppCapabilityId[];
+  analyzerRuleOverrides?: Partial<Record<AnalyzerRuleId, AnalyzerSeverity>>;
+  archives?: ReleaseArchiveRecord[];
+  customSnippets?: IdeCodeSnippet[];
 }
 
 export interface SafeRefactorGraphResult {
@@ -386,4 +390,199 @@ export interface SafeRefactorGraphResult {
   summary: string;
   addedNodeIds: string[];
   updatedNodeIds: string[];
+}
+
+/* ============================================================================
+ * 6. ROUND 2: STATIC ANALYZER, COVERAGE, ORGANIZER, CAPABILITIES, SNIPPETS,
+ *    TEST NAVIGATOR, PEEK DEFINITION & MEMORY/DEPENDENCY OWNERSHIP GRAPH
+ * ========================================================================== */
+
+export type AnalyzerRuleId =
+  | 'ANA001'
+  | 'ANA002'
+  | 'ANA003'
+  | 'ANA004'
+  | 'ANA005'
+  | 'ANA006'
+  | 'ANA007'
+  | 'ANA008';
+
+export type AnalyzerSeverity = 'error' | 'warning' | 'info' | 'off';
+
+export interface AnalyzerRuleDefinition {
+  id: AnalyzerRuleId;
+  title: string;
+  category: 'Dataflow' | 'Formal Proofs' | 'Safety' | 'Accessibility' | 'Architecture' | 'Security';
+  defaultSeverity: AnalyzerSeverity;
+  description: string;
+}
+
+export interface AnalyzerFinding {
+  id: string;
+  ruleId: AnalyzerRuleId;
+  severity: Exclude<AnalyzerSeverity, 'off'>;
+  moduleId: string;
+  moduleName: string;
+  nodeId?: string;
+  nodeName?: string;
+  message: string;
+  suggestion: string;
+  canAutoFix: boolean;
+}
+
+export interface StaticAnalysisReport {
+  totalFindings: number;
+  errorCount: number;
+  warningCount: number;
+  infoCount: number;
+  score: number; // 0-100 static quality score
+  findings: AnalyzerFinding[];
+  rulesApplied: Array<AnalyzerRuleDefinition & { effectiveSeverity: AnalyzerSeverity }>;
+}
+
+export interface NodeCoverageEntry {
+  nodeId: string;
+  name: string;
+  kind: NodeKind;
+  covered: boolean;
+  hitCount: number;
+  reason: string;
+}
+
+export interface ExecutionCoverageReport {
+  graphTitle: string;
+  totalNodes: number;
+  coveredNodes: number;
+  nodeCoveragePct: number;
+  actionCoveragePct: number;
+  invariantCoveragePct: number;
+  entries: NodeCoverageEntry[];
+}
+
+export type AppCapabilityId =
+  | 'app_sandbox'
+  | 'network_client'
+  | 'local_storage_idb'
+  | 'camera_media'
+  | 'biometric_auth'
+  | 'webgpu_compute'
+  | 'offline_wasm_lean4'
+  | 'push_notifications';
+
+export interface AppCapabilityDefinition {
+  id: AppCapabilityId;
+  label: string;
+  platformEntitlement: string;
+  risk: 'low' | 'medium' | 'high';
+  description: string;
+}
+
+export interface CapabilityAuditReport {
+  requiredByGraph: AppCapabilityId[];
+  missingCapabilities: AppCapabilityId[];
+  excessCapabilities: AppCapabilityId[];
+  compliant: boolean;
+}
+
+export type PublishProfileId =
+  | 'pub_github_pages'
+  | 'pub_app_store'
+  | 'pub_ms_store_msix'
+  | 'pub_google_play'
+  | 'pub_cargo_native'
+  | 'pub_docker_cloud';
+
+export interface PublishProfile {
+  id: PublishProfileId;
+  name: string;
+  channel: 'Web' | 'Apple' | 'Microsoft' | 'Android' | 'Native' | 'Cloud';
+  destinationId: RunDestinationId;
+  schemeId: string;
+  artifactFormat: string;
+  requiresSigning: boolean;
+  description: string;
+}
+
+export interface ReleaseArchiveRecord {
+  id: string;
+  version: string;
+  buildNumber: number;
+  createdAt: number;
+  solutionName: string;
+  profileId: PublishProfileId;
+  profileName: string;
+  destinationId: RunDestinationId;
+  contentHash: string;
+  moduleCount: number;
+  nodeCount: number;
+  proofObligations: number;
+  capabilities: AppCapabilityId[];
+  analyzerScore: number;
+  releaseNotes: string;
+  status: 'verified' | 'warnings';
+}
+
+export interface IdeCodeSnippet {
+  id: string;
+  title: string;
+  category: 'ViewModel' | 'Formal Proofs' | 'UI & Design' | 'Data & Logic' | 'GPU & Shaders' | 'Custom';
+  shortcut: string;
+  description: string;
+  luiPreview: string;
+  nodesToAdd: Array<{
+    kind: NodeKind;
+    name: string;
+    dx: number;
+    dy: number;
+    props?: Record<string, unknown>;
+  }>;
+  edgesToAdd: Array<{
+    fromIdx: number;
+    fromPort: string;
+    toIdx: number;
+    toPort: string;
+  }>;
+}
+
+export interface TestNavigatorItem {
+  id: string;
+  moduleId: string;
+  moduleName: string;
+  nodeId: string;
+  name: string;
+  kind: 'invariant' | 'proof_rule' | 'lean_theorem' | 'validator' | 'test_case';
+  formula: string;
+  status: 'passed' | 'failed' | 'pending';
+  durationMs: number;
+  detail: string;
+}
+
+export interface TestNavigatorReport {
+  total: number;
+  passed: number;
+  failed: number;
+  pending: number;
+  durationMs: number;
+  items: TestNavigatorItem[];
+}
+
+export interface PeekDefinitionInfo {
+  nodeId: string;
+  name: string;
+  kind: NodeKind;
+  category: string;
+  moduleName: string;
+  signature: string;
+  luiExcerpt: string;
+  incomingWires: string[];
+  outgoingWires: string[];
+  proofSummary: string;
+}
+
+export interface MemoryOwnershipReport {
+  totalEdges: number;
+  cycleCount: number;
+  cycles: string[][];
+  orphanNodeIds: string[];
+  ownershipChains: Array<{ stateName: string; mutators: string[]; readers: string[]; views: string[]; invariants: string[] }>;
 }

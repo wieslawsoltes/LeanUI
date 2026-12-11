@@ -230,6 +230,85 @@ async function main() {
   })()`);
   await cdp.screenshot('ide-preview-variants');
 
+  // 7. Round 2: Xcode Jump Bar Breadcrumbs + Visual Studio Peek Definition (Alt+F12)
+  assertions.jumpBarPeek = await cdp.eval(`(() => {
+    const wb = window.__leanuiWorkbench;
+    // Reset preview variant split cleanly
+    document.getElementById('envResetBtn')?.click();
+    const dockRight = document.getElementById('dockRight');
+    if (dockRight) dockRight.style.width = '340px';
+    const dockBottom = document.getElementById('dockBottom');
+    if (dockBottom) dockBottom.style.height = '150px';
+    wb.openPeekDefinition(undefined, document.getElementById('idewJumpPeekBtn'));
+    const card = document.getElementById('idewPeekCard');
+    const bar = document.getElementById('ideJumpBar');
+    return {
+      jumpBarVisible: Boolean(bar && bar.getBoundingClientRect().height >= 22),
+      peekCardVisible: Boolean(card),
+      peekHasLui: Boolean(card?.textContent?.includes('Formal Proof Obligation')),
+      peekHasWires: Boolean(card?.textContent?.includes('Connected Wires'))
+    };
+  })()`);
+  await cdp.screenshot('ide-jumpbar-peek');
+
+  // 8. Round 2: Static Analyzer Ruleset (ANA001-008) + Live Canvas Coverage Overlay + Memory Ownership Matrix
+  assertions.analyzerCoverage = await cdp.eval(`(() => {
+    const wb = window.__leanuiWorkbench;
+    wb.closePeekDefinition();
+    wb.openStaticAnalyzer();
+    wb.toggleCanvasCoverageOverlay(true);
+    const dockBottom = document.getElementById('dockBottom');
+    if (dockBottom) dockBottom.style.height = '355px';
+    const txt = document.getElementById('profilerPanelBody')?.textContent || '';
+    const covNodes = document.querySelectorAll('.graph-node.cov-hit, .graph-node.cov-miss').length;
+    return {
+      hasScore: txt.includes('Static Quality Score'),
+      hasCoverage: txt.includes('Live Coverage Breakdown'),
+      hasMemoryMatrix: txt.includes('Memory & Dependency Ownership Matrix'),
+      hasRuleset: txt.includes('ANA001'),
+      covNodesHighlighted: covNodes
+    };
+  })()`);
+  await cdp.screenshot('ide-analyzer-coverage');
+
+  // 9. Round 2: Xcode Organizer (Signing & Capabilities Audit, Publish Profiles & Release Archive)
+  assertions.organizer = await cdp.eval(`(() => {
+    const wb = window.__leanuiWorkbench;
+    wb.toggleCanvasCoverageOverlay(false);
+    wb.openOrganizer();
+    const dockBottom = document.getElementById('dockBottom');
+    if (dockBottom) dockBottom.style.height = '365px';
+    document.getElementById('idewCreateArchiveBtn')?.click();
+    const txt = document.getElementById('profilerPanelBody')?.textContent || '';
+    return {
+      hasCapabilities: txt.includes('Signing & Capabilities'),
+      hasPublishProfiles: txt.includes('Publish Profile'),
+      hasArchiveCreated: txt.includes('sha:') && txt.includes('v1.0.0')
+    };
+  })()`);
+  await cdp.screenshot('ide-organizer-capabilities');
+
+  // 10. Round 2: Verified Code Snippets (⇧⌘L) + Xcode Test Navigator Pass/Fail Diamonds
+  assertions.snippetsAndTests = await cdp.eval(`(() => {
+    const wb = window.__leanuiWorkbench;
+    const dockBottom = document.getElementById('dockBottom');
+    if (dockBottom) dockBottom.style.height = '150px';
+    wb.openSnippetsLibrary();
+    const snipTxt = document.getElementById('navigatePanelBody')?.textContent || '';
+    const snipCards = document.querySelectorAll('.idew-snippet-card').length;
+    // Insert a snippet & immediately verify Test Navigator runs all proofs!
+    wb.insertSnippetById('snip_safe_div_theorem');
+    wb.openTestNavigator(true);
+    const testTxt = document.getElementById('navigatePanelBody')?.textContent || '';
+    return {
+      snipCardCount: snipCards,
+      hasSnipTitle: snipTxt.includes('Safe Division Guard'),
+      testHasPassRate: testTxt.includes('Pass Rate'),
+      testHasNewTheorem: testTxt.includes('denomNonZero')
+    };
+  })()`);
+  await cdp.screenshot('ide-snippets-tests');
+
   assertions.consoleErrors = cdp.errors;
   console.log('\n=== XCODE & VS WORKBENCH E2E ASSERTIONS ===');
   console.log(JSON.stringify(assertions, null, 2));
@@ -239,8 +318,8 @@ async function main() {
     console.error('FAILED: Console errors:', cdp.errors);
     process.exit(1);
   }
-  if (assertions.hub.cards !== 114) {
-    console.error('FAILED: Expected 114 tutorial modules in Learning Hub, got', assertions.hub.cards);
+  if (assertions.hub.cards !== 117) {
+    console.error('FAILED: Expected 117 tutorial modules in Learning Hub, got', assertions.hub.cards);
     process.exit(1);
   }
   if (!assertions.symbols.hasSafeRename || !assertions.symbols.textIncludesHierarchy) {
@@ -271,7 +350,23 @@ async function main() {
     console.error('FAILED: Preview Variant Matrix check failed');
     process.exit(1);
   }
-  console.log('\nALL XCODE & VISUAL STUDIO WORKBENCH LIVE E2E ASSERTIONS PASSED WITH 0 JS ERRORS!');
+  if (!assertions.jumpBarPeek.jumpBarVisible || !assertions.jumpBarPeek.peekCardVisible || !assertions.jumpBarPeek.peekHasLui) {
+    console.error('FAILED: Jump Bar / Peek Definition check failed');
+    process.exit(1);
+  }
+  if (!assertions.analyzerCoverage.hasScore || !assertions.analyzerCoverage.hasMemoryMatrix || assertions.analyzerCoverage.covNodesHighlighted < 1) {
+    console.error('FAILED: Static Analyzer / Coverage Overlay / Memory Ownership check failed');
+    process.exit(1);
+  }
+  if (!assertions.organizer.hasCapabilities || !assertions.organizer.hasArchiveCreated) {
+    console.error('FAILED: Organizer Capabilities / Release Archive check failed');
+    process.exit(1);
+  }
+  if (assertions.snippetsAndTests.snipCardCount !== 6 || !assertions.snippetsAndTests.testHasNewTheorem) {
+    console.error('FAILED: Snippets Library / Test Navigator check failed');
+    process.exit(1);
+  }
+  console.log('\nALL ROUND 1 + ROUND 2 XCODE & VISUAL STUDIO WORKBENCH LIVE E2E ASSERTIONS PASSED WITH 0 JS ERRORS!');
 }
 
 main().catch((err) => {

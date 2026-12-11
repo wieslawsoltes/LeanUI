@@ -5483,6 +5483,42 @@ function bootstrap(): void {
       ideWorkbenchController.toggleBookmarkForSelection();
       return;
     }
+    // Round 2 Xcode / Visual Studio Shortcuts: Alt+F12 (Peek Def), Alt+←/→ (Nav History), ⇧⌘L (Snippets), Alt+⇧+A (Analyzer), Alt+⇧+O (Organizer), Alt+⇧+T (Tests)
+    if (e.altKey && !e.shiftKey && !mod && e.key === 'F12') {
+      e.preventDefault();
+      ideWorkbenchController.openPeekDefinition();
+      return;
+    }
+    if (e.altKey && !e.shiftKey && !mod && e.key === 'ArrowLeft') {
+      e.preventDefault();
+      ideWorkbenchController.navigateBack();
+      return;
+    }
+    if (e.altKey && !e.shiftKey && !mod && e.key === 'ArrowRight') {
+      e.preventDefault();
+      ideWorkbenchController.navigateForward();
+      return;
+    }
+    if (mod && e.shiftKey && key === 'l') {
+      e.preventDefault();
+      ideWorkbenchController.openSnippetsLibrary();
+      return;
+    }
+    if (e.altKey && e.shiftKey && !mod && key === 'a') {
+      e.preventDefault();
+      ideWorkbenchController.openStaticAnalyzer();
+      return;
+    }
+    if (e.altKey && e.shiftKey && !mod && key === 'o') {
+      e.preventDefault();
+      ideWorkbenchController.openOrganizer();
+      return;
+    }
+    if (e.altKey && e.shiftKey && !mod && key === 't') {
+      e.preventDefault();
+      ideWorkbenchController.openTestNavigator(true);
+      return;
+    }
 
     // Alt+Shift+S = Open IDE State & Snapshot Manager, Alt+Shift+K = Instant Quick Snapshot, Alt+G = Guided Tutorials Hub
     if (e.altKey && !e.shiftKey && !mod && key === 'g') {

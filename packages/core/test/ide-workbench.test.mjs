@@ -1,19 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  APP_CAPABILITIES,
+  BUILTIN_IDE_SNIPPETS,
   BUILTIN_PACKAGE_CATALOG,
   DEFAULT_BUILD_SCHEMES,
+  DEFAULT_ENABLED_CAPABILITIES,
   DEFAULT_INSTALLED_PACKAGES,
+  DEFAULT_PUBLISH_PROFILES,
   DEFAULT_RUN_DESTINATIONS,
+  STATIC_ANALYZER_RULES,
   applyQuickRefactorToGraph,
   applySafeRenameSymbol,
+  auditGraphCapabilities,
   buildCallHierarchy,
   buildLiveViewHierarchy,
+  buildMemoryOwnershipGraph,
+  buildPeekDefinition,
   clonePreset,
   collectSolutionTasks,
+  computeExecutionCoverage,
   computeQuickRefactorActions,
   computeSolutionCodeMetrics,
   createDefaultSolution,
+  createReleaseArchive,
   diffProfilerHeapSnapshots,
   evaluateImmediateCommand,
   extractAssetAndStringCatalogs,
@@ -21,10 +31,13 @@ import {
   generatePackageManifestSnippet,
   generateProjectDocC,
   indexSolutionSymbols,
+  instantiateIdeSnippet,
   previewSafeRenameSymbol,
   profileSolutionGraph,
   replaceInWorkspace,
   runSolutionBuildPipeline,
+  runSolutionTestNavigator,
+  runStaticAnalyzer,
   searchWorkspace,
   syncStringCatalogToGraph
 } from '../dist/index.js';
@@ -153,4 +166,64 @@ test('Immediate Window REPL, Live View Hierarchy, Asset/String Catalogs & Multi-
   assert.ok(BUILTIN_PACKAGE_CATALOG.length >= 10);
   const lakeManifest = generatePackageManifestSnippet([...DEFAULT_INSTALLED_PACKAGES], 'lean-lake');
   assert.ok(lakeManifest.includes('LeanUI.Formal.OmegaTactics'));
+});
+
+test('Round 2: Static Analyzer Ruleset (ANA001-008), Execution Coverage, Capabilities Audit, Release Archives, Snippets, Test Navigator, Peek & Memory Ownership', () => {
+  const sln = createDefaultSolution();
+  const g = clonePreset('counter');
+
+  // 1. Static Analyzer with severity overrides
+  assert.equal(STATIC_ANALYZER_RULES.length, 8);
+  const analysis = runStaticAnalyzer(sln, g, {
+    ruleOverrides: { ANA003: 'off' },
+    enabledCapabilities: [...DEFAULT_ENABLED_CAPABILITIES]
+  });
+  assert.ok(analysis.score >= 20 && analysis.score <= 100);
+  assert.equal(analysis.rulesApplied.find((r) => r.id === 'ANA003')?.effectiveSeverity, 'off');
+
+  // 2. Execution Coverage
+  const cov = computeExecutionCoverage(g, [{ executionSteps: g.nodes.slice(0, 4).map((n) => ({ nodeId: n.id })) }]);
+  assert.equal(cov.totalNodes, g.nodes.length);
+  assert.ok(cov.nodeCoveragePct > 0);
+
+  // 3. Capabilities & Release Archive Organizer
+  assert.ok(APP_CAPABILITIES.length >= 8);
+  assert.ok(DEFAULT_PUBLISH_PROFILES.length >= 6);
+  const capAudit = auditGraphCapabilities(clonePreset('hacker_news'), DEFAULT_ENABLED_CAPABILITIES);
+  assert.ok(capAudit.missingCapabilities.includes('network_client'));
+
+  const arc = createReleaseArchive({
+    solution: sln,
+    activeGraph: g,
+    profileId: 'pub_app_store',
+    version: '2.1.0',
+    buildNumber: 42,
+    enabledCapabilities: DEFAULT_ENABLED_CAPABILITIES
+  });
+  assert.equal(arc.version, '2.1.0');
+  assert.equal(arc.buildNumber, 42);
+  assert.ok(arc.contentHash.length === 16);
+  assert.ok(arc.releaseNotes.includes('v2.1.0'));
+
+  // 4. Snippets Library instantiation
+  assert.ok(BUILTIN_IDE_SNIPPETS.length >= 6);
+  const inserted = instantiateIdeSnippet(g, BUILTIN_IDE_SNIPPETS[0], 140, 140);
+  assert.equal(inserted.graph.nodes.length, g.nodes.length + BUILTIN_IDE_SNIPPETS[0].nodesToAdd.length);
+  assert.equal(inserted.addedNodeIds.length, BUILTIN_IDE_SNIPPETS[0].nodesToAdd.length);
+
+  // 5. Test Navigator (Invariants & Proof Rules)
+  const testRep = runSolutionTestNavigator(sln, { count: 2, maxLimit: 10 });
+  assert.ok(testRep.total >= 1);
+  assert.ok(testRep.passed >= 1);
+
+  // 6. Peek Definition & Memory Ownership Graph
+  const firstState = g.nodes.find((n) => n.kind === 'state');
+  assert.ok(firstState);
+  const peek = buildPeekDefinition(g, firstState.id, 'BoundedCounter');
+  assert.ok(peek);
+  assert.ok(peek.luiExcerpt.includes(firstState.name));
+
+  const memGraph = buildMemoryOwnershipGraph(g);
+  assert.ok(memGraph.ownershipChains.length >= 1);
+  assert.equal(memGraph.totalEdges, g.edges.length);
 });

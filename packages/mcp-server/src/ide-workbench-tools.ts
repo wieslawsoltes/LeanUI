@@ -1,29 +1,46 @@
 import {
+  APP_CAPABILITIES,
+  BUILTIN_IDE_SNIPPETS,
   BUILTIN_PACKAGE_CATALOG,
   DEFAULT_BUILD_SCHEMES,
+  DEFAULT_ENABLED_CAPABILITIES,
   DEFAULT_INSTALLED_PACKAGES,
+  DEFAULT_PUBLISH_PROFILES,
   DEFAULT_RUN_DESTINATIONS,
+  STATIC_ANALYZER_RULES,
   applyQuickRefactorToGraph,
   applySafeRenameSymbol,
+  auditGraphCapabilities,
   buildCallHierarchy,
   buildLiveViewHierarchy,
+  buildMemoryOwnershipGraph,
+  buildPeekDefinition,
   collectSolutionTasks,
+  computeExecutionCoverage,
   computeQuickRefactorActions,
   computeSolutionCodeMetrics,
+  createReleaseArchive,
   evaluateImmediateCommand,
   extractAssetAndStringCatalogs,
   findAllSymbolReferences,
   generatePackageManifestSnippet,
   generateProjectDocC,
   indexSolutionSymbols,
+  instantiateIdeSnippet,
   previewSafeRenameSymbol,
   profileSolutionGraph,
   replaceInWorkspace,
   runSolutionBuildPipeline,
+  runSolutionTestNavigator,
+  runStaticAnalyzer,
   searchWorkspace,
   syncStringCatalogToGraph,
+  type AnalyzerRuleId,
+  type AnalyzerSeverity,
+  type AppCapabilityId,
   type LeanUISolution,
   type PackageEcosystem,
+  type PublishProfileId,
   type RunDestinationId,
   type RuntimeStateMap,
   type SpecGraph
@@ -113,6 +130,71 @@ export const IDE_WORKBENCH_MCP_TOOLS: McpToolDefinition[] = [
         command: { type: 'string', description: 'Immediate Window REPL command (e.g., "count + 1", ":invariants", ":state").' }
       },
       required: ['action']
+    }
+  },
+  {
+    name: 'leanui_run_static_analyzer',
+    description:
+      'Xcode Static Analyzer / Visual Studio Roslyn Ruleset (ANA001–ANA008) + Live Execution Coverage + Memory/Dependency Ownership Graph: audit formal quality score (0-100), inspect findings & rules, compute node/action/invariant coverage %, and detect reactive reference cycles & State ownership chains.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ruleOverrides: {
+          type: 'object',
+          description: 'Optional map of rule ID (ANA001..ANA008) to severity (error | warning | info | off).'
+        },
+        enabledCapabilities: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional enabled AppCapabilityIds for ANA007 entitlement compliance check.'
+        },
+        includeCoverage: { type: 'boolean', description: 'Include live execution coverage report (default: true).' },
+        includeMemoryOwnership: { type: 'boolean', description: 'Include Xcode Memory Graph & Dependency Ownership Matrix (default: true).' }
+      }
+    }
+  },
+  {
+    name: 'leanui_archive_and_capabilities',
+    description:
+      'Xcode Organizer (Signing & Capabilities Least-Privilege Audit, Versioned Release Archives with SHA hash & Release Notes) + Visual Studio Publish Profiles (GitHub Pages, App Store, MS Store MSIX, Google Play, Native Cargo, Docker Cloud).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list_capabilities_and_profiles', 'audit_capabilities', 'create_archive'], description: 'Default: audit_capabilities' },
+        enabledCapabilities: { type: 'array', items: { type: 'string' } },
+        profileId: {
+          type: 'string',
+          enum: ['pub_github_pages', 'pub_app_store', 'pub_ms_store_msix', 'pub_google_play', 'pub_cargo_native', 'pub_docker_cloud']
+        },
+        version: { type: 'string', description: 'Semantic version (e.g. 1.0.0).' },
+        buildNumber: { type: 'number', description: 'Monotonic build number.' }
+      }
+    }
+  },
+  {
+    name: 'leanui_insert_code_snippet',
+    description:
+      'Xcode Library / Visual Studio Code Snippets (⇧⌘L): list verified multi-node Graph & .lui snippets (Bounded Counter, Validated Form, WCAG Card, FSM Workflow, Safe Div Theorem, REST DataSource) or insert one directly onto the active graph.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'insert'], description: 'Default: list' },
+        snippetId: { type: 'string', description: 'Snippet ID to insert (e.g. snip_bounded_counter, snip_safe_div_theorem).' },
+        anchorX: { type: 'number' },
+        anchorY: { type: 'number' }
+      }
+    }
+  },
+  {
+    name: 'leanui_run_test_navigator_and_peek',
+    description:
+      'Xcode Test Navigator (⌘6) / Visual Studio Test Explorer + Peek Definition (Alt+F12): execute all Invariants, Proof Rules, Lean 4 Theorems & Validators across the Solution with Pass/Fail diamonds, or inspect Peek Definition (.lui excerpt, signature, wires & proof summary) for any node.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['run_tests', 'peek_definition'], description: 'Default: run_tests' },
+        nodeId: { type: 'string', description: 'Target nodeId for peek_definition (defaults to first node).' }
+      }
     }
   }
 ];
@@ -247,6 +329,94 @@ export async function handleIdeWorkbenchMcpTool(
       const runtime = ctx.getRuntimeState ? ctx.getRuntimeState() : {};
       return toolJsonResult({ ...evaluateImmediateCommand(ctx.getGraph(), runtime, String(args.command || ':state')) });
     }
+  }
+
+  if (name === 'leanui_run_static_analyzer') {
+    ctx.syncActiveGraphToSolution();
+    const graph = ctx.getGraph();
+    const overrides = (args.ruleOverrides as Partial<Record<AnalyzerRuleId, AnalyzerSeverity>> | undefined) ?? undefined;
+    const enabledCaps = Array.isArray(args.enabledCapabilities)
+      ? (args.enabledCapabilities as AppCapabilityId[])
+      : [...DEFAULT_ENABLED_CAPABILITIES];
+    const analysis = runStaticAnalyzer(ctx.getSolution(), graph, {
+      ruleOverrides: overrides,
+      enabledCapabilities: enabledCaps
+    });
+    const includeCoverage = args.includeCoverage !== false;
+    const includeMemory = args.includeMemoryOwnership !== false;
+    return toolJsonResult({
+      rules: STATIC_ANALYZER_RULES,
+      analysis,
+      ...(includeCoverage ? { coverage: computeExecutionCoverage(graph, []) } : {}),
+      ...(includeMemory ? { memoryOwnership: buildMemoryOwnershipGraph(graph) } : {})
+    });
+  }
+
+  if (name === 'leanui_archive_and_capabilities') {
+    ctx.syncActiveGraphToSolution();
+    const graph = ctx.getGraph();
+    const action = String(args.action || 'audit_capabilities');
+    const enabledCaps = Array.isArray(args.enabledCapabilities)
+      ? (args.enabledCapabilities as AppCapabilityId[])
+      : [...DEFAULT_ENABLED_CAPABILITIES];
+
+    if (action === 'list_capabilities_and_profiles') {
+      return toolJsonResult({
+        capabilities: APP_CAPABILITIES,
+        defaultEnabledCapabilities: DEFAULT_ENABLED_CAPABILITIES,
+        publishProfiles: DEFAULT_PUBLISH_PROFILES
+      });
+    }
+    if (action === 'create_archive') {
+      const archive = createReleaseArchive({
+        solution: ctx.getSolution(),
+        activeGraph: graph,
+        profileId: (args.profileId as PublishProfileId) || 'pub_github_pages',
+        version: String(args.version || '1.0.0'),
+        buildNumber: typeof args.buildNumber === 'number' ? args.buildNumber : 1,
+        enabledCapabilities: enabledCaps
+      });
+      return toolJsonResult({ ok: true, archive });
+    }
+    const audit = auditGraphCapabilities(graph, enabledCaps);
+    return toolJsonResult({ enabledCapabilities: enabledCaps, ...audit });
+  }
+
+  if (name === 'leanui_insert_code_snippet') {
+    const action = String(args.action || 'list');
+    if (action === 'list') {
+      return toolJsonResult({ count: BUILTIN_IDE_SNIPPETS.length, snippets: BUILTIN_IDE_SNIPPETS });
+    }
+    const snip = BUILTIN_IDE_SNIPPETS.find((s) => s.id === args.snippetId) ?? BUILTIN_IDE_SNIPPETS[0];
+    const res = instantiateIdeSnippet(
+      ctx.getGraph(),
+      snip,
+      typeof args.anchorX === 'number' ? args.anchorX : 180,
+      typeof args.anchorY === 'number' ? args.anchorY : 140
+    );
+    ctx.setGraph(res.graph);
+    ctx.syncActiveGraphToSolution();
+    return toolJsonResult({
+      ok: true,
+      snippetId: snip.id,
+      title: snip.title,
+      addedNodeIds: res.addedNodeIds,
+      totalNodesNow: res.graph.nodes.length
+    });
+  }
+
+  if (name === 'leanui_run_test_navigator_and_peek') {
+    ctx.syncActiveGraphToSolution();
+    const action = String(args.action || 'run_tests');
+    if (action === 'peek_definition') {
+      const graph = ctx.getGraph();
+      const targetId = String(args.nodeId || graph.nodes[0]?.id || '');
+      const peek = buildPeekDefinition(graph, targetId, graph.title || 'ActiveModule');
+      return toolJsonResult(peek ? { ok: true, peek } : { ok: false, error: `Node not found: ${targetId}` });
+    }
+    const runtime = ctx.getRuntimeState ? ctx.getRuntimeState() : {};
+    const report = runSolutionTestNavigator(ctx.getSolution(), runtime);
+    return toolJsonResult({ ...report });
   }
 
   return null;

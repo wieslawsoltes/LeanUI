@@ -488,5 +488,373 @@ export const IDE_WORKBENCH_TUTORIALS: readonly FeatureTutorialModule[] = [
       { id: 'dbg2_b4', caption: 'Open Xcode Preview Environment Overrides (🎛) in Live Preview', targetSelector: '#previewEnvBtn, #panel-preview', durationMs: 2000, cursorClick: true, actions: [{ kind: 'focus_dock', panel: 'preview' }, { kind: 'click', selector: '#previewEnvBtn' }] },
       { id: 'dbg2_b5', caption: 'Test Light/Dark, Dynamic Type, RTL & Side-by-Side Variant Matrices live', targetSelector: '#previewEnvStrip, #panel-preview', durationMs: 2100, cursorClick: false, actions: [{ kind: 'pulse', selector: '#previewEnvStrip, #panel-preview' }] }
     ]
+  },
+
+  /* =========================================================================
+   * 5. XCODE JUMP BAR, BACK/FORWARD HISTORY & VISUAL STUDIO PEEK DEFINITION
+   * ========================================================================= */
+  {
+    id: 'ide_jumpbar_and_peek_definition',
+    title: 'Xcode Jump Bar, Navigation History & Peek Definition',
+    shortTitle: 'Jump Bar & Peek',
+    tagline: 'Navigate Solution › Project › Module › Symbol breadcrumbs, step Back/Forward (Alt+←/→), and inspect inline Peek Definition (Alt+F12) without moving your canvas.',
+    category: 'workspace',
+    difficulty: 'beginner',
+    estimatedMinutes: 4,
+    order: 28,
+    dockPanels: ['navigate'],
+    learningPresetKey: 'counter',
+    tags: ['jump-bar', 'breadcrumbs', 'navigation', 'history', 'peek-definition', 'alt-f12', 'xcode', 'visual-studio'],
+    steps: [
+      {
+        id: 'jb_1_bar',
+        title: 'Meet the Ultra-Slim Xcode Jump Bar',
+        body: 'Right below the Document Tab bar sits the 26px Jump Bar displaying Solution › Project › Module › Symbol breadcrumbs without shrinking your canvas.',
+        what: 'Hierarchical Solution › Project › Module › Symbol selector strip with Back/Forward history.',
+        why: 'Lets you switch modules or jump directly to any State, Action, Invariant, or View in two clicks.',
+        how: 'renderJumpBar() stays synchronized with your active module, primary selection, and navigation history stack.',
+        targetSelector: '#ideJumpBar',
+        placement: 'bottom',
+        liveAppHint: 'Click any breadcrumb segment in your own project to switch modules or symbols instantly.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'set_stage', mode: 'graph' }, { kind: 'select_node', index: 0 }]
+      },
+      {
+        id: 'jb_2_symbol_picker',
+        title: 'Jump Directly to Any Symbol in the Active Module',
+        body: 'Click the rightmost Symbol dropdown to list every node in the active graph, select one to pan/focus, and automatically record a history entry.',
+        what: 'Instant symbol dropdown right above the graph canvas.',
+        why: 'Eliminates manual panning when working on large graphs with dozens of nodes.',
+        how: 'Each jump pushes a `{ moduleId, nodeId }` entry onto the 40-step navigation stack.',
+        targetSelector: '#idewJumpSymBtn, #ideJumpBar',
+        placement: 'bottom',
+        liveAppHint: 'Use the Symbol dropdown to jump between State, Action, and View nodes cleanly.',
+        prepareActions: [{ kind: 'select_node', index: 0 }]
+      },
+      {
+        id: 'jb_3_peek',
+        title: 'Visual Studio Peek Definition (Alt+F12)',
+        body: 'Press Alt+F12 or click 👁 Peek in the Jump Bar to open a floating Peek Definition card showing signature, .lui source excerpt, formal proof summary, and connected wires.',
+        what: 'Non-disruptive floating Peek Definition dialog with live .lui source & wire chips.',
+        why: 'Inspect any node’s definition, proof obligations, and connected dependencies without losing your current canvas pan/zoom.',
+        how: 'buildPeekDefinition() extracts exact signature, .lui lines, incoming/outgoing wires, and guarding invariants.',
+        targetSelector: '#idewJumpPeekBtn, #ideJumpBar',
+        placement: 'bottom',
+        shortcut: 'Alt+F12',
+        tryItLabel: 'Open Peek Definition',
+        tryItActions: [{ kind: 'click', selector: '#idewJumpPeekBtn' }],
+        liveAppHint: 'Select any node in your app and press Alt+F12 to peek its .lui source and connected wires inline.',
+        prepareActions: [{ kind: 'select_node', index: 0 }, { kind: 'click', selector: '#idewJumpPeekBtn' }]
+      },
+      {
+        id: 'jb_4_inline_hop',
+        title: 'Hop Across Connected Wires Inside Peek',
+        body: 'Click any incoming (←) or outgoing (→) wire chip inside the Peek card to inspect the connected node in place, or click ↗ Go to Def / ⑂ Refs.',
+        what: 'Recursive inline definition traversal + one-click Go to Definition and Find References.',
+        why: 'Trace multi-hop reactive dataflow chains in seconds without cluttering your viewport.',
+        how: 'Clicking a wire chip re-renders the viewport-clamped Peek card for the neighbor node.',
+        targetSelector: '#idewPeekCard, #ideJumpBar',
+        placement: 'left',
+        liveAppHint: 'Follow incoming/outgoing wire chips to trace how a button click reaches a Lean 4 invariant.',
+        prepareActions: [{ kind: 'select_node', index: 0 }]
+      },
+      {
+        id: 'jb_5_history',
+        title: 'Navigate Back & Forward (Alt+← / Alt+→)',
+        body: 'Use the [←] and [→] Jump Bar buttons or press Alt+← / Alt+→ to retrace your exact module & symbol visit history.',
+        what: 'IDE-grade Back/Forward navigation stack across modules and nodes.',
+        why: 'After inspecting a distant definition or invariant, one keystroke returns you right to where you were working.',
+        how: 'navigateBack() and navigateForward() replay visits without overwriting the forward stack.',
+        targetSelector: '#idewNavBackBtn, #ideJumpBar',
+        placement: 'bottom',
+        shortcut: 'Alt+← / Alt+→',
+        liveAppHint: 'Use Alt+← after jumping to a reference to snap back to your previous node immediately.',
+        prepareActions: [{ kind: 'close_dialogs' }]
+      },
+      {
+        id: 'jb_6_cov_toggle',
+        title: 'One-Click Canvas Coverage Toggle in Jump Bar',
+        body: 'Click 🎨 Cov on the right edge of the Jump Bar to highlight live-covered nodes green and uncovered nodes amber directly on the canvas.',
+        what: 'Instant canvas coverage heat overlay accessible right from the Jump Bar.',
+        why: 'Visually confirm which actions and invariants have been exercised during simulation.',
+        how: 'Applies semantic `.cov-hit` and `.cov-miss` outlines directly from computeExecutionCoverage().',
+        targetSelector: '#idewJumpCovBtn, #ideJumpBar',
+        placement: 'bottom',
+        liveAppHint: 'Toggle 🎨 Cov while clicking through your live Preview to watch uncovered nodes turn green.',
+        prepareActions: [{ kind: 'close_dialogs' }]
+      }
+    ],
+    help: {
+      summary: 'Brings Xcode’s ultra-slim Jump Bar breadcrumbs, Back/Forward navigation history (Alt+←/Alt+→), and Visual Studio’s floating Peek Definition (Alt+F12) natively to LeanUI.',
+      whenToUse: 'Use whenever exploring multi-module Solutions, tracing connected wires without panning away, or toggling live Canvas Coverage.',
+      keyConcepts: [
+        { term: 'Jump Bar Breadcrumbs', detail: '26px bar showing Solution › Project › Module › Symbol with instant dropdown pickers.' },
+        { term: 'Peek Definition (Alt+F12)', detail: 'Viewport-clamped floating card displaying .lui source, signature, proof summary, and clickable wire chips.' },
+        { term: 'Back/Forward Stack', detail: '40-entry cross-module and cross-node navigation stack controlled via Alt+← and Alt+→.' }
+      ],
+      shortcuts: [
+        { keys: 'Alt+F12', action: 'Open Visual Studio Peek Definition card for selected node' },
+        { keys: 'Alt+← / Alt+→', action: 'Navigate Back / Forward in Jump Bar history' },
+        { keys: 'Esc', action: 'Dismiss open Peek Definition card' }
+      ],
+      proTips: [
+        'Click any connected wire chip inside Peek Definition to walk the entire reactive chain in place.',
+        'AI agents can also call `leanui_run_test_navigator_and_peek` with `action: "peek_definition"`.'
+      ],
+      docsPath: 'guide-xcode-vs-ide-workbench.html',
+      relatedFeatureIds: ['panel_navigate', 'ide_static_analyzer_and_coverage']
+    },
+    showcase: [
+      { id: 'jb_b1', caption: 'Inspect Solution › Project › Module › Symbol in the 26px Xcode Jump Bar', targetSelector: '#ideJumpBar', durationMs: 1800, cursorClick: false, actions: [{ kind: 'set_stage', mode: 'graph' }, { kind: 'select_node', index: 0 }] },
+      { id: 'jb_b2', caption: 'Open Visual Studio Peek Definition (Alt+F12) directly from the Jump Bar', targetSelector: '#idewJumpPeekBtn, #ideJumpBar', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '#idewJumpPeekBtn' }] },
+      { id: 'jb_b3', caption: 'Review .lui source excerpt, formal proof summary & clickable connected wires', targetSelector: '#idewPeekCard', durationMs: 2200, cursorClick: false, actions: [{ kind: 'pulse', selector: '#idewPeekCard' }] },
+      { id: 'jb_b4', caption: 'Close Peek and toggle Live Execution Coverage Overlay (🎨 Cov) on Canvas', targetSelector: '#idewJumpCovBtn, #ideJumpBar', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '#idewPeekCloseBtn' }, { kind: 'click', selector: '#idewJumpCovBtn' }] },
+      { id: 'jb_b5', caption: 'Use Back/Forward history (Alt+← / Alt+→) to retrace module & symbol visits', targetSelector: '#idewNavBackBtn, #ideJumpBar', durationMs: 1800, cursorClick: false, actions: [{ kind: 'click', selector: '#idewJumpCovBtn' }] }
+    ]
+  },
+
+  /* =========================================================================
+   * 6. STATIC ANALYZER RULESET (ANA001–008), COVERAGE OVERLAY & MEMORY GRAPH
+   * ========================================================================= */
+  {
+    id: 'ide_static_analyzer_and_coverage',
+    title: 'Static Analyzer Ruleset, Live Coverage & Memory Ownership',
+    shortTitle: 'Analyzer & Coverage',
+    tagline: 'Configure Roslyn-style ANA001–ANA008 rules, apply 1-click Auto-Fixes, toggle Live Canvas Coverage overlays, and inspect Xcode Memory Ownership chains.',
+    category: 'debugging_testing',
+    difficulty: 'intermediate',
+    estimatedMinutes: 6,
+    order: 29,
+    dockPanels: ['profiler'],
+    learningPresetKey: 'counter',
+    tags: ['static-analyzer', 'roslyn', 'rules', 'coverage', 'overlay', 'memory-graph', 'ownership', 'cycles', 'xcode', 'visual-studio'],
+    steps: [
+      {
+        id: 'ana_1_open',
+        title: 'Open the Static Analyzer & Coverage Workbench',
+        body: 'Press Alt+Shift+A or click 🔬 Analyzer inside Instruments to inspect your Solution’s 0–100 Static Quality Score, Live Execution Coverage, and Memory Ownership.',
+        what: 'Unified Static Analysis (ANA001–ANA008), Live Execution Coverage, and Reactive Memory Graph.',
+        why: 'Catches dead nodes, unguarded state, unsafe division, A11y gaps, missing entitlements, and reactive cycles automatically.',
+        how: 'runStaticAnalyzer(), computeExecutionCoverage(), and buildMemoryOwnershipGraph() evaluate every module deterministically.',
+        targetSelector: '[data-prof-tab="analyzer"], #panel-profiler',
+        placement: 'top',
+        shortcut: 'Alt+Shift+A',
+        liveAppHint: 'Press Alt+Shift+A on your current app to see its live Static Quality Score and coverage breakdown.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="analyzer"]' }]
+      },
+      {
+        id: 'ana_2_coverage_bars',
+        title: 'Inspect Live Node, Action & Invariant Coverage',
+        body: 'Track exact percentages for executed Nodes, fired Actions, and verified Proof Invariants as you interact with your Live Preview.',
+        what: 'Three-tier execution & proof coverage metrics backed by the live runtime trace.',
+        why: 'Ensures every action and safety invariant has actually been exercised before shipping.',
+        how: 'computeExecutionCoverage() maps runtime trace events directly onto every node in the active graph.',
+        targetSelector: '#idewProfBody .idew-flame, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Trigger buttons in Live Preview and watch Action Coverage climb toward 100%.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="analyzer"]' }]
+      },
+      {
+        id: 'ana_3_canvas_overlay',
+        title: 'Toggle the Live Canvas Coverage Overlay',
+        body: 'Click 🎨 Toggle Canvas Coverage Overlay to outline covered nodes in green and uncovered nodes in amber directly on the Graph Canvas.',
+        what: 'Visual canvas-level coverage overlay synchronized with live runtime execution.',
+        why: 'Immediately reveals dead branches or untested interactions spatially on your architecture diagram.',
+        how: 'Applies `.cov-hit` and `.cov-miss` semantic rings across `.graph-node[data-node-id]` elements.',
+        targetSelector: '#idewToggleCovBtn, #panel-profiler',
+        placement: 'top',
+        tryItLabel: 'Toggle Coverage Overlay',
+        tryItActions: [{ kind: 'click', selector: '#idewToggleCovBtn' }],
+        liveAppHint: 'Turn on Canvas Coverage Overlay while testing your app to spot any amber uncovered nodes.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="analyzer"]' }]
+      },
+      {
+        id: 'ana_4_findings_autofix',
+        title: 'Review Findings & Apply 1-Click Auto-Fixes',
+        body: 'Click any ANA001–ANA008 finding to jump straight to the offending node, or click Fix / Grant to auto-add a Lean 4 safety invariant or required capability.',
+        what: 'Actionable diagnostic list with jump-to-node and one-click graph/entitlement Auto-Fixes.',
+        why: 'Eliminates manual boilerplate when resolving formal safety or capability findings.',
+        how: 'ANA003 wires a new safety invariant via applyQuickRefactorToGraph(); ANA007 grants missing entitlements.',
+        targetSelector: '#idewProfBody .idew-list, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Resolve any high-severity analyzer findings in your project using 1-click Fix before archiving.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="analyzer"]' }]
+      },
+      {
+        id: 'ana_5_memory_graph',
+        title: 'Xcode Memory Graph & Dependency Ownership Matrix',
+        body: 'Inspect reactive cycle detection (0 Cycles) and the State Owner → Mutators → Views → Invariants ownership table.',
+        what: 'Directed cycle detector, orphan node counter, and per-State ownership matrix.',
+        why: 'Prevents infinite reactive loops and confirms every State has clear mutators and formal invariant guards.',
+        how: 'buildMemoryOwnershipGraph() runs DFS cycle detection and classifies every incoming/outgoing edge.',
+        targetSelector: '#idewProfBody .idew-table, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Check the Ownership Matrix to confirm no State row displays an amber "Unguarded" pill.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="analyzer"]' }]
+      },
+      {
+        id: 'ana_6_ruleset_config',
+        title: 'Customize Roslyn-Style Rule Severities (Persisted)',
+        body: 'Tune any rule from ANA001 to ANA008 to error, warning, info, or off. Your custom ruleset persists automatically in the ideWorkbench state slice.',
+        what: 'Per-rule severity overrides matching Visual Studio .editorconfig / Roslyn Analyzer workflows.',
+        why: 'Lets teams enforce strict zero-warning formal proof policies or mute informational hints per project.',
+        how: 'Saved in `analyzerRuleOverrides` inside `ideWorkbench` and respected by `leanui_run_static_analyzer`.',
+        targetSelector: '#idewResetRulesBtn, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Promote ANA003 (Unguarded State) to error on mission-critical projects to enforce 100% invariant coverage.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="analyzer"]' }]
+      }
+    ],
+    help: {
+      summary: 'Combines Visual Studio Roslyn Static Analysis (ANA001–ANA008 configurable ruleset + Auto-Fixes), Live Execution Coverage with a Canvas Coverage Overlay, and Xcode’s Memory/Dependency Ownership Graph.',
+      whenToUse: 'Use continuously while developing and before creating a Release Archive to verify formal quality, execution coverage, and cycle-free ownership.',
+      keyConcepts: [
+        { term: 'ANA001–ANA008 Ruleset', detail: 'Audits dead nodes, unguarded state, unsafe division, A11y labels, missing entitlements, high complexity, and unfinished sorry proofs.' },
+        { term: 'Canvas Coverage Overlay', detail: 'Color-codes live graph nodes green (covered) vs amber (uncovered) directly on the spatial canvas.' },
+        { term: 'Memory Ownership Matrix', detail: 'Maps every State node to its Mutators, Readers, Views, and Invariants while detecting directed cycles.' }
+      ],
+      shortcuts: [
+        { keys: 'Alt+Shift+A', action: 'Open Static Analyzer, Coverage & Memory Ownership panel' },
+        { keys: '🎨 Cov (Jump Bar)', action: 'Toggle Live Canvas Coverage Overlay' }
+      ],
+      proTips: [
+        'Run `leanui_run_static_analyzer` via MCP so AI agents can audit and auto-fix ANA001–ANA008 findings before PR review.',
+        'Keep Canvas Coverage Overlay on while clicking through every Preview button to confirm 100% action and invariant execution.'
+      ],
+      docsPath: 'guide-xcode-vs-ide-workbench.html',
+      relatedFeatureIds: ['panel_profiler', 'ide_organizer_snippets_and_tests']
+    },
+    showcase: [
+      { id: 'ana_b1', caption: 'Open 🔬 Analyzer inside Instruments (Alt+Shift+A) to inspect Static Quality Score', targetSelector: '[data-prof-tab="analyzer"], #panel-profiler', durationMs: 1900, cursorClick: true, actions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="analyzer"]' }] },
+      { id: 'ana_b2', caption: 'Toggle Live Canvas Coverage Overlay (Green = Covered, Amber = Uncovered)', targetSelector: '#idewToggleCovBtn, #panel-profiler', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '#idewToggleCovBtn' }] },
+      { id: 'ana_b3', caption: 'Inspect ANA001–ANA008 Static Findings & 1-Click Auto-Fixes', targetSelector: '#idewProfBody .idew-list, #panel-profiler', durationMs: 2000, cursorClick: false, actions: [{ kind: 'pulse', selector: '#idewProfBody .idew-list' }] },
+      { id: 'ana_b4', caption: 'Audit Xcode Memory & Dependency Ownership Chains for Reactive Cycles', targetSelector: '#idewProfBody .idew-table, #panel-profiler', durationMs: 2000, cursorClick: false, actions: [{ kind: 'pulse', selector: '#idewProfBody .idew-table' }] },
+      { id: 'ana_b5', caption: 'Turn off Canvas Coverage Overlay cleanly after review', targetSelector: '#idewToggleCovBtn, #panel-profiler', durationMs: 1600, cursorClick: true, actions: [{ kind: 'click', selector: '#idewToggleCovBtn' }] }
+    ]
+  },
+
+  /* =========================================================================
+   * 7. ORGANIZER (ARCHIVES & CAPABILITIES), CODE SNIPPETS & TEST NAVIGATOR
+   * ========================================================================= */
+  {
+    id: 'ide_organizer_snippets_and_tests',
+    title: 'Organizer Archives, Capabilities, Snippets & Test Navigator',
+    shortTitle: 'Organizer, Snippets & Tests',
+    tagline: 'Audit Signing & Capabilities, archive signed releases across 6 Publish Profiles, insert verified Code Snippets (⇧⌘L), and run Solution Test Diamonds (Alt+⇧+T).',
+    category: 'language_codegen',
+    difficulty: 'intermediate',
+    estimatedMinutes: 6,
+    order: 30,
+    dockPanels: ['profiler', 'navigate'],
+    learningPresetKey: 'counter',
+    tags: ['organizer', 'archives', 'capabilities', 'entitlements', 'publish', 'snippets', 'test-navigator', 'xcode', 'visual-studio'],
+    steps: [
+      {
+        id: 'org_1_capabilities',
+        title: 'Xcode Signing & Capabilities Least-Privilege Audit',
+        body: 'Open 📦 Organizer (Alt+Shift+O) to audit all 8 platform entitlements against your graph’s real nodes—automatically flagging missing or excess capabilities.',
+        what: '8 declarative App Capabilities audited against live DataSource, WebGPU, Media, and Lean 4 nodes.',
+        why: 'Enforces strict least-privilege security before publishing to App Store, Microsoft Store, Play Store, or Web.',
+        how: 'auditGraphCapabilities() detects required entitlements and offers 1-click "+ Enable Missing".',
+        targetSelector: '[data-prof-tab="organizer"], #panel-profiler',
+        placement: 'top',
+        shortcut: 'Alt+Shift+O',
+        liveAppHint: 'Check your project’s Signing & Capabilities list before shipping to confirm Least-Privilege OK.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="organizer"]' }]
+      },
+      {
+        id: 'org_2_publish_profiles',
+        title: 'Choose a Visual Studio Publish Profile',
+        body: 'Select from 6 distribution channels: GitHub Pages, Apple App Store, Microsoft Store MSIX, Google Play, Native Rust/Cargo, or Docker Cloud WASM.',
+        what: 'Multi-channel Publish Profiles paired with target artifact format and signing requirements.',
+        why: 'One verified LeanUI Solution ships cleanly to web, desktop, mobile, native, and cloud targets.',
+        how: 'DEFAULT_PUBLISH_PROFILES binds each channel to its destination, scheme, and artifact format.',
+        targetSelector: '#idewPubProfileSel, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Pick the distribution channel matching your release target and set semantic version + build number.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="organizer"]' }]
+      },
+      {
+        id: 'org_3_archive',
+        title: 'Snapshot a SHA-Verified Release Archive & Notes',
+        body: 'Click 📦 Archive Build to capture an immutable versioned archive with deterministic SHA-like hash, proof count, quality score, and downloadable .md / .json exports.',
+        what: 'Versioned Release Archive history with auto-generated Markdown Release Notes and JSON manifest.',
+        why: 'Provides an auditable release record linking exact graph hashes to formal proof verification.',
+        how: 'createReleaseArchive() computes hash, quality score, and release notes, persisting them in ideWorkbench.',
+        targetSelector: '#idewCreateArchiveBtn, #panel-profiler',
+        placement: 'top',
+        tryItLabel: 'Create Release Archive',
+        tryItActions: [{ kind: 'click', selector: '#idewCreateArchiveBtn' }],
+        liveAppHint: 'Create a Release Archive before deploying to download your Release Notes (.md) and Manifest (.json).',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="organizer"]' }]
+      },
+      {
+        id: 'org_4_snippets',
+        title: 'Xcode Library / Visual Studio Code Snippets (⇧⌘L)',
+        body: 'Open 🧩 Snippets in the Symbols panel (⇧⌘L) to browse 6 verified multi-node Graph & .lui snippets—from Bounded Counters to Safe Division Theorems—and insert in 1 click.',
+        what: 'Filterable snippet catalog with live .lui previews and undoable multi-node graph insertion.',
+        why: 'Accelerates authoring verified ViewModel, UI, FSM, and Theorem patterns with zero wiring errors.',
+        how: 'instantiateIdeSnippet() clones nodes with fresh IDs, relative offsets, and pre-wired edges.',
+        targetSelector: '[data-nav-tab="snippets"], #panel-navigate',
+        placement: 'right',
+        shortcut: '⇧⌘L',
+        liveAppHint: 'Press ⇧⌘L in your project and click + Insert on any snippet to drop a verified pattern onto your canvas.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'navigate' }, { kind: 'click', selector: '[data-nav-tab="snippets"]' }]
+      },
+      {
+        id: 'org_5_test_nav',
+        title: 'Xcode Test Navigator / VS Test Explorer (Alt+⇧+T)',
+        body: 'Switch to ✓ Tests to run every Invariant, Proof Rule, Lean 4 Theorem, and Validator across all modules with live Pass/Fail diamonds.',
+        what: 'Solution-wide formal proof & invariant test runner with Pass Rate KPIs and Failed Only filtering.',
+        why: 'Gives instant red/green test diamond feedback just like Xcode Test Navigator (⌘6) and VS Test Explorer.',
+        how: 'runSolutionTestNavigator() evaluates invariants against live ViewModel state and checks theorems for `sorry`.',
+        targetSelector: '[data-nav-tab="tests"], #panel-navigate',
+        placement: 'right',
+        shortcut: 'Alt+Shift+T',
+        tryItLabel: 'Run All Tests',
+        tryItActions: [{ kind: 'click', selector: '#idewRunAllTestsBtn' }],
+        liveAppHint: 'Click ▶ Run All Proofs & Tests whenever you edit an action or invariant to verify 100% Pass Rate.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'navigate' }, { kind: 'click', selector: '[data-nav-tab="tests"]' }]
+      },
+      {
+        id: 'org_6_mcp_parity',
+        title: 'Full Rule 11 Agent & MCP Tool Parity (93 Tools)',
+        body: 'Organizer Archives, Capability Audits, Code Snippets, and the Test Navigator are all callable by AI agents via `@leanui/mcp-server`.',
+        what: 'Typed MCP tools: `leanui_archive_and_capabilities`, `leanui_insert_code_snippet`, and `leanui_run_test_navigator_and_peek`.',
+        why: 'Enables autonomous CI release verification, snippet scaffolding, and test execution from any MCP client.',
+        how: 'Every tool invokes the exact same `@leanui/core` engine that powers Studio UI.',
+        targetSelector: '#panel-navigate, #dockLeft',
+        placement: 'right',
+        liveAppHint: 'Ask the built-in Studio Agent to insert a verified snippet, run all tests, and cut a release archive.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'navigate' }, { kind: 'click', selector: '[data-nav-tab="tests"]' }]
+      }
+    ],
+    help: {
+      summary: 'Delivers Xcode Organizer (Signing & Capabilities Least-Privilege Audit, Versioned Release Archives with Release Notes), Visual Studio Publish Profiles, Verified Code Snippets (⇧⌘L), and Xcode Test Navigator (Alt+Shift+T).',
+      whenToUse: 'Use Snippets to scaffold verified patterns fast, Test Navigator to verify all invariants & theorems, and Organizer to audit entitlements & cut signed Release Archives.',
+      keyConcepts: [
+        { term: 'Signing & Capabilities Audit', detail: '8 platform entitlements audited against real graph nodes for least-privilege compliance.' },
+        { term: 'Publish Profiles & Archives', detail: '6 target channels with SHA-verified Release Archives and downloadable .md/.json manifests.' },
+        { term: 'Verified Code Snippets', detail: '6 curated multi-node Graph + .lui patterns inserted undoably in one click.' },
+        { term: 'Test Navigator Diamonds', detail: 'Executes every invariant, proof rule, theorem, and validator across the Solution with click-to-jump.' }
+      ],
+      shortcuts: [
+        { keys: 'Alt+Shift+O', action: 'Open Organizer (Archives, Capabilities & Publish Profiles)' },
+        { keys: '⇧⌘L / Ctrl+Shift+L', action: 'Open Verified Code & Graph Snippets Library' },
+        { keys: 'Alt+Shift+T', action: 'Run All Proofs & Invariants in Test Navigator' }
+      ],
+      proTips: [
+        'Use the "Failed Only" toggle in Test Navigator to zero in on violated invariants or unfinished `sorry` proofs.',
+        'Download the Release Archive `.archive.json` alongside your CI artifact for a full formal-verification audit trail.'
+      ],
+      docsPath: 'guide-xcode-vs-ide-workbench.html',
+      relatedFeatureIds: ['ide_static_analyzer_and_coverage', 'panel_profiler', 'panel_navigate']
+    },
+    showcase: [
+      { id: 'org_b1', caption: 'Open 📦 Organizer (Alt+Shift+O) to audit Signing & Capabilities', targetSelector: '[data-prof-tab="organizer"], #panel-profiler', durationMs: 2000, cursorClick: true, actions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="organizer"]' }] },
+      { id: 'org_b2', caption: 'Create a SHA-Verified Release Archive with auto-generated Release Notes', targetSelector: '#idewCreateArchiveBtn, #panel-profiler', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '#idewCreateArchiveBtn' }] },
+      { id: 'org_b3', caption: 'Open Verified Code & Graph Snippets Library (⇧⌘L)', targetSelector: '[data-nav-tab="snippets"], #panel-navigate', durationMs: 2000, cursorClick: true, actions: [{ kind: 'focus_dock', panel: 'navigate' }, { kind: 'click', selector: '[data-nav-tab="snippets"]' }] },
+      { id: 'org_b4', caption: 'Switch to ✓ Test Navigator (Alt+Shift+T) and run all Solution proofs', targetSelector: '[data-nav-tab="tests"], #panel-navigate', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-nav-tab="tests"]' }, { kind: 'click', selector: '#idewRunAllTestsBtn' }] },
+      { id: 'org_b5', caption: 'Inspect green Pass/Fail test diamonds across every module', targetSelector: '#idewNavBody .idew-list, #panel-navigate', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '#idewNavBody .idew-list' }] }
+    ]
   }
 ];

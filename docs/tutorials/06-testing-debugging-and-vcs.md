@@ -4,7 +4,7 @@ Run deterministic time-travel debugging, visual regression diffs, Playwright/App
 
 <!-- screen: track-testing-e2e | Track 6 Live Studio Screen · Automated Testing Studio, Visual Regression & E2E Proof Runner -->
 
-## Included Feature Tutorials (7 Modules)
+## Included Feature Tutorials (8 Modules)
 
 1. **Instruments Profiler, Build Schemes & Code Metrics** (6 steps · 5 showcase beats · `intermediate`)
 2. **State & Invariant Time-Travel Timeline** (6 steps · 5 showcase beats · `beginner`)
@@ -12,7 +12,8 @@ Run deterministic time-travel debugging, visual regression diffs, Playwright/App
 4. **Immediate REPL, Tracepoints, View Hierarchy & Preview Env** (6 steps · 5 showcase beats · `intermediate`)
 5. **Automated Testing Studio & Universal E2E** (6 steps · 5 showcase beats · `intermediate`)
 6. **Interactive Scratchpad & Live Fixtures** (6 steps · 5 showcase beats · `intermediate`)
-7. **Integrated Multi-Terminal & Virtual FS** (6 steps · 5 showcase beats · `intermediate`)
+7. **Static Analyzer Ruleset, Live Coverage & Memory Ownership** (6 steps · 5 showcase beats · `intermediate`)
+8. **Integrated Multi-Terminal & Virtual FS** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -526,7 +527,110 @@ Create separate Scratchpad boards (e.g., "Design Kit States", "Checkout Edge Cas
 
 ---
 
-## 7. Integrated Multi-Terminal & Virtual FS
+## 7. Static Analyzer Ruleset, Live Coverage & Memory Ownership
+
+> **Configure Roslyn-style ANA001–ANA008 rules, apply 1-click Auto-Fixes, toggle Live Canvas Coverage overlays, and inspect Xcode Memory Ownership chains.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `6 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Combines Visual Studio Roslyn Static Analysis (ANA001–ANA008 configurable ruleset + Auto-Fixes), Live Execution Coverage with a Canvas Coverage Overlay, and Xcode’s Memory/Dependency Ownership Graph.
+
+**When to use:** Use continuously while developing and before creating a Release Archive to verify formal quality, execution coverage, and cycle-free ownership.
+
+### Key Concepts
+
+- **ANA001–ANA008 Ruleset:** Audits dead nodes, unguarded state, unsafe division, A11y labels, missing entitlements, high complexity, and unfinished sorry proofs.
+- **Canvas Coverage Overlay:** Color-codes live graph nodes green (covered) vs amber (uncovered) directly on the spatial canvas.
+- **Memory Ownership Matrix:** Maps every State node to its Mutators, Readers, Views, and Invariants while detecting directed cycles.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open the Static Analyzer & Coverage Workbench
+
+Press Alt+Shift+A or click 🔬 Analyzer inside Instruments to inspect your Solution’s 0–100 Static Quality Score, Live Execution Coverage, and Memory Ownership.
+
+- **What:** Unified Static Analysis (ANA001–ANA008), Live Execution Coverage, and Reactive Memory Graph.
+- **Why:** Catches dead nodes, unguarded state, unsafe division, A11y gaps, missing entitlements, and reactive cycles automatically.
+- **How:** runStaticAnalyzer(), computeExecutionCoverage(), and buildMemoryOwnershipGraph() evaluate every module deterministically.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Press Alt+Shift+A on your current app to see its live Static Quality Score and coverage breakdown.
+
+**Shortcut:** `Alt+Shift+A`
+
+<!-- screen: ide-analyzer-coverage | Static Analyzer Ruleset (ANA001–ANA008), Live Canvas Coverage Overlay & Memory Ownership Matrix -->
+
+#### Step 2: Inspect Live Node, Action & Invariant Coverage
+
+Track exact percentages for executed Nodes, fired Actions, and verified Proof Invariants as you interact with your Live Preview.
+
+- **What:** Three-tier execution & proof coverage metrics backed by the live runtime trace.
+- **Why:** Ensures every action and safety invariant has actually been exercised before shipping.
+- **How:** computeExecutionCoverage() maps runtime trace events directly onto every node in the active graph.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Trigger buttons in Live Preview and watch Action Coverage climb toward 100%.
+
+#### Step 3: Toggle the Live Canvas Coverage Overlay
+
+Click 🎨 Toggle Canvas Coverage Overlay to outline covered nodes in green and uncovered nodes in amber directly on the Graph Canvas.
+
+- **What:** Visual canvas-level coverage overlay synchronized with live runtime execution.
+- **Why:** Immediately reveals dead branches or untested interactions spatially on your architecture diagram.
+- **How:** Applies `.cov-hit` and `.cov-miss` semantic rings across `.graph-node[data-node-id]` elements.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Turn on Canvas Coverage Overlay while testing your app to spot any amber uncovered nodes.
+
+#### Step 4: Review Findings & Apply 1-Click Auto-Fixes
+
+Click any ANA001–ANA008 finding to jump straight to the offending node, or click Fix / Grant to auto-add a Lean 4 safety invariant or required capability.
+
+- **What:** Actionable diagnostic list with jump-to-node and one-click graph/entitlement Auto-Fixes.
+- **Why:** Eliminates manual boilerplate when resolving formal safety or capability findings.
+- **How:** ANA003 wires a new safety invariant via applyQuickRefactorToGraph(); ANA007 grants missing entitlements.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Resolve any high-severity analyzer findings in your project using 1-click Fix before archiving.
+
+#### Step 5: Xcode Memory Graph & Dependency Ownership Matrix
+
+Inspect reactive cycle detection (0 Cycles) and the State Owner → Mutators → Views → Invariants ownership table.
+
+- **What:** Directed cycle detector, orphan node counter, and per-State ownership matrix.
+- **Why:** Prevents infinite reactive loops and confirms every State has clear mutators and formal invariant guards.
+- **How:** buildMemoryOwnershipGraph() runs DFS cycle detection and classifies every incoming/outgoing edge.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Check the Ownership Matrix to confirm no State row displays an amber "Unguarded" pill.
+
+#### Step 6: Customize Roslyn-Style Rule Severities (Persisted)
+
+Tune any rule from ANA001 to ANA008 to error, warning, info, or off. Your custom ruleset persists automatically in the ideWorkbench state slice.
+
+- **What:** Per-rule severity overrides matching Visual Studio .editorconfig / Roslyn Analyzer workflows.
+- **Why:** Lets teams enforce strict zero-warning formal proof policies or mute informational hints per project.
+- **How:** Saved in `analyzerRuleOverrides` inside `ideWorkbench` and respected by `leanui_run_static_analyzer`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Promote ANA003 (Unguarded State) to error on mission-critical projects to enforce 100% invariant coverage.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 🔬 Analyzer inside Instruments (Alt+Shift+A) to inspect Static Quality Score | `[data-prof-tab="analyzer"], #panel-profiler` | 1900ms |
+| 2 | Toggle Live Canvas Coverage Overlay (Green = Covered, Amber = Uncovered) | `#idewToggleCovBtn, #panel-profiler` | 2100ms |
+| 3 | Inspect ANA001–ANA008 Static Findings & 1-Click Auto-Fixes | `#idewProfBody .idew-list, #panel-profiler` | 2000ms |
+| 4 | Audit Xcode Memory & Dependency Ownership Chains for Reactive Cycles | `#idewProfBody .idew-table, #panel-profiler` | 2000ms |
+| 5 | Turn off Canvas Coverage Overlay cleanly after review | `#idewToggleCovBtn, #panel-profiler` | 1600ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Alt+Shift+A` | Open Static Analyzer, Coverage & Memory Ownership panel |
+| `🎨 Cov (Jump Bar)` | Toggle Live Canvas Coverage Overlay |
+
+- **Pro Tip:** Run `leanui_run_static_analyzer` via MCP so AI agents can audit and auto-fix ANA001–ANA008 findings before PR review.
+- **Pro Tip:** Keep Canvas Coverage Overlay on while clicking through every Preview button to confirm 100% action and invariant execution.
+
+---
+
+## 8. Integrated Multi-Terminal & Virtual FS
 
 > **Run leanui CLI, inspect the live POSIX Virtual File System & split multiple terminal panes.**
 > **Difficulty:** `intermediate` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`

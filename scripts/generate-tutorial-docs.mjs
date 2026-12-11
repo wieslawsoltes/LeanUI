@@ -57,7 +57,11 @@ const STEP_SCREENS = {
   prof_4_build_timeline: { id: 'ide-build-schemes', cap: 'Build Schemes & Run Destinations — Multi-Stage Gantt Build Timeline' },
   pkg_1_open: { id: 'ide-packages-catalogs', cap: 'Packages & Catalogs — Multi-Ecosystem Dependencies, Asset Color Sets & String Catalogs' },
   dbg2_1_repl: { id: 'ide-debug-repl-hierarchy', cap: 'Debugger — Immediate Window REPL, Tracepoints & Live View Hierarchy' },
-  dbg2_5_matrix: { id: 'ide-preview-variants', cap: 'Preview Environment Overrides — Side-by-Side Light | Dark Variant Matrix & Dynamic Type' }
+  dbg2_5_matrix: { id: 'ide-preview-variants', cap: 'Preview Environment Overrides — Side-by-Side Light | Dark Variant Matrix & Dynamic Type' },
+  jb_3_peek: { id: 'ide-jumpbar-peek', cap: 'Xcode Jump Bar Breadcrumbs & Visual Studio Peek Definition (Alt+F12) with .lui Source & Wires' },
+  ana_1_open: { id: 'ide-analyzer-coverage', cap: 'Static Analyzer Ruleset (ANA001–ANA008), Live Canvas Coverage Overlay & Memory Ownership Matrix' },
+  org_1_capabilities: { id: 'ide-organizer-capabilities', cap: 'Xcode Organizer — Signing & Capabilities Least-Privilege Audit, Publish Profiles & Release Archives' },
+  org_4_snippets: { id: 'ide-snippets-tests', cap: 'Code Snippets Library (⇧⌘L) & Xcode Test Navigator / VS Test Explorer Pass/Fail Diamonds' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

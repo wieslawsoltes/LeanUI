@@ -4,13 +4,14 @@ Round-trip effortlessly between visual graphs and textual `.lui` source code wit
 
 <!-- screen: track-codegen-lui | Track 4 Live Studio Screen · Bidirectional Graph ⇄ .lui Split Editor & Lean 4 Compiler Proofs -->
 
-## Included Feature Tutorials (5 Modules)
+## Included Feature Tutorials (6 Modules)
 
 1. **Bidirectional Graph ⇄ .lui Split Editor & LSP** (7 steps · 6 showcase beats · `intermediate`)
 2. **Full-Screen .lui Studio & Compiler Proofs** (6 steps · 5 showcase beats · `intermediate`)
 3. **Live Multi-Target Code Panel (45 Platforms)** (6 steps · 5 showcase beats · `beginner`)
 4. **Full-Space Multi-Target Code Document View** (6 steps · 5 showcase beats · `intermediate`)
 5. **45-Platform Export Wizard & Verified CodeGen** (6 steps · 5 showcase beats · `intermediate`)
+6. **Organizer Archives, Capabilities, Snippets & Test Navigator** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -402,4 +403,115 @@ Every export available in the wizard can also run headlessly in GitHub Actions o
 
 - **Pro Tip:** Use the search box inside Export ▾ to jump straight to any specific exporter (e.g., "osprey", "uno", "ferro", "lakefile").
 - **Pro Tip:** Every exported project can also be generated headlessly in CI via `@leanui/cli`.
+
+---
+
+## 6. Organizer Archives, Capabilities, Snippets & Test Navigator
+
+> **Audit Signing & Capabilities, archive signed releases across 6 Publish Profiles, insert verified Code Snippets (⇧⌘L), and run Solution Test Diamonds (Alt+⇧+T).**
+> **Difficulty:** `intermediate` · **Estimated Time:** `6 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Delivers Xcode Organizer (Signing & Capabilities Least-Privilege Audit, Versioned Release Archives with Release Notes), Visual Studio Publish Profiles, Verified Code Snippets (⇧⌘L), and Xcode Test Navigator (Alt+Shift+T).
+
+**When to use:** Use Snippets to scaffold verified patterns fast, Test Navigator to verify all invariants & theorems, and Organizer to audit entitlements & cut signed Release Archives.
+
+### Key Concepts
+
+- **Signing & Capabilities Audit:** 8 platform entitlements audited against real graph nodes for least-privilege compliance.
+- **Publish Profiles & Archives:** 6 target channels with SHA-verified Release Archives and downloadable .md/.json manifests.
+- **Verified Code Snippets:** 6 curated multi-node Graph + .lui patterns inserted undoably in one click.
+- **Test Navigator Diamonds:** Executes every invariant, proof rule, theorem, and validator across the Solution with click-to-jump.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Xcode Signing & Capabilities Least-Privilege Audit
+
+Open 📦 Organizer (Alt+Shift+O) to audit all 8 platform entitlements against your graph’s real nodes—automatically flagging missing or excess capabilities.
+
+- **What:** 8 declarative App Capabilities audited against live DataSource, WebGPU, Media, and Lean 4 nodes.
+- **Why:** Enforces strict least-privilege security before publishing to App Store, Microsoft Store, Play Store, or Web.
+- **How:** auditGraphCapabilities() detects required entitlements and offers 1-click "+ Enable Missing".
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Check your project’s Signing & Capabilities list before shipping to confirm Least-Privilege OK.
+
+**Shortcut:** `Alt+Shift+O`
+
+<!-- screen: ide-organizer-capabilities | Xcode Organizer — Signing & Capabilities Least-Privilege Audit, Publish Profiles & Release Archives -->
+
+#### Step 2: Choose a Visual Studio Publish Profile
+
+Select from 6 distribution channels: GitHub Pages, Apple App Store, Microsoft Store MSIX, Google Play, Native Rust/Cargo, or Docker Cloud WASM.
+
+- **What:** Multi-channel Publish Profiles paired with target artifact format and signing requirements.
+- **Why:** One verified LeanUI Solution ships cleanly to web, desktop, mobile, native, and cloud targets.
+- **How:** DEFAULT_PUBLISH_PROFILES binds each channel to its destination, scheme, and artifact format.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Pick the distribution channel matching your release target and set semantic version + build number.
+
+#### Step 3: Snapshot a SHA-Verified Release Archive & Notes
+
+Click 📦 Archive Build to capture an immutable versioned archive with deterministic SHA-like hash, proof count, quality score, and downloadable .md / .json exports.
+
+- **What:** Versioned Release Archive history with auto-generated Markdown Release Notes and JSON manifest.
+- **Why:** Provides an auditable release record linking exact graph hashes to formal proof verification.
+- **How:** createReleaseArchive() computes hash, quality score, and release notes, persisting them in ideWorkbench.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Create a Release Archive before deploying to download your Release Notes (.md) and Manifest (.json).
+
+#### Step 4: Xcode Library / Visual Studio Code Snippets (⇧⌘L)
+
+Open 🧩 Snippets in the Symbols panel (⇧⌘L) to browse 6 verified multi-node Graph & .lui snippets—from Bounded Counters to Safe Division Theorems—and insert in 1 click.
+
+- **What:** Filterable snippet catalog with live .lui previews and undoable multi-node graph insertion.
+- **Why:** Accelerates authoring verified ViewModel, UI, FSM, and Theorem patterns with zero wiring errors.
+- **How:** instantiateIdeSnippet() clones nodes with fresh IDs, relative offsets, and pre-wired edges.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Press ⇧⌘L in your project and click + Insert on any snippet to drop a verified pattern onto your canvas.
+
+**Shortcut:** `⇧⌘L`
+
+<!-- screen: ide-snippets-tests | Code Snippets Library (⇧⌘L) & Xcode Test Navigator / VS Test Explorer Pass/Fail Diamonds -->
+
+#### Step 5: Xcode Test Navigator / VS Test Explorer (Alt+⇧+T)
+
+Switch to ✓ Tests to run every Invariant, Proof Rule, Lean 4 Theorem, and Validator across all modules with live Pass/Fail diamonds.
+
+- **What:** Solution-wide formal proof & invariant test runner with Pass Rate KPIs and Failed Only filtering.
+- **Why:** Gives instant red/green test diamond feedback just like Xcode Test Navigator (⌘6) and VS Test Explorer.
+- **How:** runSolutionTestNavigator() evaluates invariants against live ViewModel state and checks theorems for `sorry`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click ▶ Run All Proofs & Tests whenever you edit an action or invariant to verify 100% Pass Rate.
+
+**Shortcut:** `Alt+Shift+T`
+
+#### Step 6: Full Rule 11 Agent & MCP Tool Parity (93 Tools)
+
+Organizer Archives, Capability Audits, Code Snippets, and the Test Navigator are all callable by AI agents via `@leanui/mcp-server`.
+
+- **What:** Typed MCP tools: `leanui_archive_and_capabilities`, `leanui_insert_code_snippet`, and `leanui_run_test_navigator_and_peek`.
+- **Why:** Enables autonomous CI release verification, snippet scaffolding, and test execution from any MCP client.
+- **How:** Every tool invokes the exact same `@leanui/core` engine that powers Studio UI.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Ask the built-in Studio Agent to insert a verified snippet, run all tests, and cut a release archive.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 📦 Organizer (Alt+Shift+O) to audit Signing & Capabilities | `[data-prof-tab="organizer"], #panel-profiler` | 2000ms |
+| 2 | Create a SHA-Verified Release Archive with auto-generated Release Notes | `#idewCreateArchiveBtn, #panel-profiler` | 2100ms |
+| 3 | Open Verified Code & Graph Snippets Library (⇧⌘L) | `[data-nav-tab="snippets"], #panel-navigate` | 2000ms |
+| 4 | Switch to ✓ Test Navigator (Alt+Shift+T) and run all Solution proofs | `[data-nav-tab="tests"], #panel-navigate` | 2100ms |
+| 5 | Inspect green Pass/Fail test diamonds across every module | `#idewNavBody .idew-list, #panel-navigate` | 1900ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Alt+Shift+O` | Open Organizer (Archives, Capabilities & Publish Profiles) |
+| `⇧⌘L / Ctrl+Shift+L` | Open Verified Code & Graph Snippets Library |
+| `Alt+Shift+T` | Run All Proofs & Invariants in Test Navigator |
+
+- **Pro Tip:** Use the "Failed Only" toggle in Test Navigator to zero in on violated invariants or unfinished `sorry` proofs.
+- **Pro Tip:** Download the Release Archive `.archive.json` alongside your CI artifact for a full formal-verification audit trail.
 

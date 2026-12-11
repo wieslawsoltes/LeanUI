@@ -73,4 +73,57 @@ test('MCP Xcode & Visual Studio Pro IDE Workbench tools work end-to-end (Rule 11
   });
   assert.equal(replRes.isError, false);
   assert.equal(replRes.data.ok, true);
+
+  // 6. Round 2: Static Analyzer + Coverage + Memory Ownership Graph
+  const anaRes = await callTool(server, 'leanui_run_static_analyzer', {
+    includeCoverage: true,
+    includeMemoryOwnership: true
+  });
+  assert.equal(anaRes.isError, false);
+  assert.equal(anaRes.data.rules.length, 8);
+  assert.ok(anaRes.data.analysis.score >= 0 && anaRes.data.analysis.score <= 100);
+  assert.ok(anaRes.data.coverage.totalNodes >= 5);
+  assert.ok(Array.isArray(anaRes.data.memoryOwnership.ownershipChains));
+
+  // 7. Round 2: Organizer Capabilities Audit + Release Archive Creation
+  const orgAudit = await callTool(server, 'leanui_archive_and_capabilities', {
+    action: 'audit_capabilities'
+  });
+  assert.equal(orgAudit.isError, false);
+  assert.equal(orgAudit.data.compliant, true);
+
+  const arcRes = await callTool(server, 'leanui_archive_and_capabilities', {
+    action: 'create_archive',
+    profileId: 'pub_app_store',
+    version: '2.1.0',
+    buildNumber: 14
+  });
+  assert.equal(arcRes.isError, false);
+  assert.equal(arcRes.data.ok, true);
+  assert.equal(arcRes.data.archive.version, '2.1.0');
+  assert.equal(arcRes.data.archive.contentHash.length, 16);
+
+  // 8. Round 2: Code Snippets List & 1-Click Insertion
+  const snipList = await callTool(server, 'leanui_insert_code_snippet', { action: 'list' });
+  assert.equal(snipList.isError, false);
+  assert.equal(snipList.data.count, 6);
+
+  const snipIns = await callTool(server, 'leanui_insert_code_snippet', {
+    action: 'insert',
+    snippetId: 'snip_safe_div_theorem'
+  });
+  assert.equal(snipIns.isError, false);
+  assert.equal(snipIns.data.ok, true);
+  assert.equal(snipIns.data.addedNodeIds.length, 3);
+
+  // 9. Round 2: Test Navigator & Peek Definition
+  const testRes = await callTool(server, 'leanui_run_test_navigator_and_peek', { action: 'run_tests' });
+  assert.equal(testRes.isError, false);
+  assert.ok(testRes.data.total >= 2);
+  assert.equal(testRes.data.failed, 0);
+
+  const peekRes = await callTool(server, 'leanui_run_test_navigator_and_peek', { action: 'peek_definition' });
+  assert.equal(peekRes.isError, false);
+  assert.equal(peekRes.data.ok, true);
+  assert.ok(peekRes.data.peek.luiExcerpt.length > 5);
 });
