@@ -387,6 +387,8 @@ export interface IdeWorkbenchSnapshot {
   dataWatchpoints?: DataWatchpointItem[];
   exceptionSettings?: DebugExceptionSettings;
   graphStashes?: GraphStashRecord[];
+  localHistory?: LocalHistoryRevision[];
+  httpScratchScript?: string;
 }
 
 export interface SafeRefactorGraphResult {
@@ -718,4 +720,130 @@ export interface GraphStashRecord {
   nodeCount: number;
   edgeCount: number;
   graph: SpecGraph;
+}
+
+/* ============================================================================
+ * 8. JETBRAINS WORKBENCH: STRUCTURAL SEARCH & REPLACE (SSR), SAFE DELETE,
+ *    INLINE/INTRODUCE REFACTORINGS, LOCAL HISTORY, LIVE TEMPLATES & HTTP CLIENT
+ * ========================================================================== */
+
+export type StructuralSearchTemplateId =
+  | 'ssr_unguarded_states'
+  | 'ssr_unguarded_actions'
+  | 'ssr_unlabeled_buttons'
+  | 'ssr_unsafe_division'
+  | 'ssr_unused_computed';
+
+export interface StructuralSearchTemplate {
+  id: StructuralSearchTemplateId;
+  title: string;
+  pattern: string;
+  description: string;
+  canBatchReplace: boolean;
+  replaceDescription?: string;
+}
+
+export interface StructuralSearchQuery {
+  templateId?: StructuralSearchTemplateId;
+  kind?: string;
+  namePattern?: string;
+  exprContains?: string;
+  requireUnguarded?: boolean;
+  maxOutgoing?: number;
+}
+
+export interface StructuralSearchMatch {
+  moduleId: string;
+  moduleName: string;
+  nodeId: string;
+  nodeName: string;
+  nodeKind: NodeKind;
+  reason: string;
+  snippet: string;
+}
+
+export interface SafeDeleteUsage {
+  moduleId: string;
+  moduleName: string;
+  nodeId: string;
+  nodeName: string;
+  relation: 'incoming_wire' | 'outgoing_wire' | 'expression_ref' | 'binding_ref';
+  detail: string;
+}
+
+export interface SafeDeleteAuditResult {
+  nodeId: string;
+  nodeName: string;
+  nodeKind: NodeKind;
+  safeToDelete: boolean;
+  usageCount: number;
+  usages: SafeDeleteUsage[];
+  summary: string;
+}
+
+export interface JetBrainsCodeCleanupReport {
+  graph: SpecGraph;
+  beforeScore: number;
+  afterScore: number;
+  fixedCount: number;
+  actionsApplied: string[];
+}
+
+export interface LocalHistoryRevision {
+  id: string;
+  timestamp: number;
+  label: string;
+  trigger: 'manual' | 'refactor' | 'template' | 'cleanup' | 'auto';
+  nodeCount: number;
+  edgeCount: number;
+  deltaSummary: string;
+  graph: SpecGraph;
+}
+
+export interface LiveTemplateParam {
+  key: string;
+  label: string;
+  defaultValue: string;
+}
+
+export interface JetBrainsLiveTemplate {
+  id: string;
+  abbreviation: string;
+  title: string;
+  category: 'Formal Proofs' | 'ViewModel' | 'UI & A11y' | 'State Machine';
+  description: string;
+  params: LiveTemplateParam[];
+  luiTemplate: string;
+}
+
+export interface HttpScratchRequest {
+  id: string;
+  name: string;
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  url: string;
+  headers: Record<string, string>;
+  body?: string;
+}
+
+export interface HttpAssertionResult {
+  name: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface HttpExecutionResult {
+  requestId: string;
+  requestName: string;
+  method: string;
+  url: string;
+  status: number;
+  statusText: string;
+  latencyMs: number;
+  mode: 'mock' | 'live';
+  headers: Record<string, string>;
+  bodyJson: unknown;
+  bodyText: string;
+  assertions: HttpAssertionResult[];
+  inferredSchema: Array<{ name: string; type: 'Nat' | 'Int' | 'Bool' | 'String' }>;
+  inferredRows: Array<Record<string, string | number | boolean>>;
 }

@@ -398,6 +398,11 @@ export function initSearchDialog(
     { id: 'cmd_quick_open', label: 'Open Quickly / Go To All (Symbols, Modules, Snippets & Tutorials)', extra: '⇧⌘O / Ctrl+T', run: () => ideWorkbenchController.openQuickOpen() },
     { id: 'cmd_arch_dgml', label: 'Open Solution Architecture (.dgml), Coupling & Crash/Proof Triage', extra: 'Alt+⇧+D · Arch', run: () => ideWorkbenchController.openArchitecture() },
     { id: 'cmd_git_changes', label: 'Open Structural Git Changes, Per-Node Revert & Stash Shelf', extra: 'Alt+⇧+C · Changes', run: () => ideWorkbenchController.openGitChanges() },
+    { id: 'cmd_jb_ssr', label: 'JetBrains Structural Search & Replace (SSR)', extra: '⚡ JetBrains · SSR', run: () => ideWorkbenchController.openJetBrainsTab('ssr') },
+    { id: 'cmd_jb_refactor', label: 'JetBrains Refactor This & Safe Delete Audit', extra: 'Ctrl+Alt+T / Alt+Del', run: () => ideWorkbenchController.openJetBrainsTab('refactor') },
+    { id: 'cmd_jb_templates', label: 'JetBrains Parameterized Live Templates ($VAR$)', extra: '⚡ Templates', run: () => ideWorkbenchController.openJetBrainsTab('templates') },
+    { id: 'cmd_jb_history', label: 'JetBrains Local History Time Machine', extra: '⏱ Local History', run: () => ideWorkbenchController.openJetBrainsTab('history') },
+    { id: 'cmd_jb_http', label: 'JetBrains .http Client & Batch Code Cleanup', extra: 'Alt+⇧+H · HTTP', run: () => ideWorkbenchController.openJetBrainsHttpClient() },
     { id: 'cmd_wf', label: 'Open Solution Workflow & Dependency Graph', extra: 'Architecture', run: () => callbacks.openWorkflowTab() },
     {
       id: 'cmd_scale',

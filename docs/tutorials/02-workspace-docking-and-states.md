@@ -4,7 +4,7 @@ Master multi-zone panel docking, automatic layout persistence, Reset to Default 
 
 <!-- screen: track-workspace-layout | Track 2 Live Studio Screen · Multi-Zone Docking IDE, Auto-Saved Split Layout & IDE State Manager -->
 
-## Included Feature Tutorials (10 Modules)
+## Included Feature Tutorials (12 Modules)
 
 1. **Solution Explorer & Multi-Module Projects** (6 steps · 5 showcase beats · `beginner`)
 2. **66 Verified Samples & Solution Manager** (6 steps · 5 showcase beats · `beginner`)
@@ -16,6 +16,8 @@ Master multi-zone panel docking, automatic layout persistence, Reset to Default 
 8. **Xcode Jump Bar, Navigation History & Peek Definition** (6 steps · 5 showcase beats · `beginner`)
 9. **Quick Open Omnibox (⇧⌘O / Go To All)** (6 steps · 5 showcase beats · `beginner`)
 10. **Solution Architecture (.dgml), Diagnostics & Git Changes** (6 steps · 5 showcase beats · `advanced`)
+11. **JetBrains Structural Search & Replace (SSR) & Code Cleanup** (6 steps · 5 showcase beats · `intermediate`)
+12. **JetBrains Refactor This, Safe Delete, Inline & Introduce Variable** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -936,4 +938,216 @@ Name your current work-in-progress graph and click 📦 Stash to shelve it persi
 
 - **Pro Tip:** Use Copy next to the AI-ready Conventional Commit box to get an instant accurate commit message summarizing node and wire deltas.
 - **Pro Tip:** AI agents can audit architecture violations and generate `.dgml` or stashes via `leanui_analyze_solution_architecture` and `leanui_structural_diff_and_stash`.
+
+---
+
+## 11. JetBrains Structural Search & Replace (SSR) & Code Cleanup
+
+> **Search Solution graphs by AST/structural anti-patterns, batch-replace safely, launch Double-Shift Search Everywhere, and run JetBrains Code Cleanup.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Brings JetBrains Structural Search & Replace (SSR), iconic Double-Shift Search Everywhere, and single-click Batch Code Cleanup natively to LeanUI Solutions.
+
+**When to use:** Use whenever auditing a Solution for structural anti-patterns (unguarded states, missing ARIA labels, raw division) or performing one-click pre-release cleanup.
+
+### Key Concepts
+
+- **Structural Search & Replace (SSR):** Matches graph topology, wire presence, and expression AST patterns—then transforms all matches atomically.
+- **Double-Shift Search Everywhere:** Tap Shift twice quickly anywhere on the canvas to open the unified fuzzy omnibox.
+- **JetBrains Code Cleanup:** Applies all safe formal proof, WCAG A11y, and total arithmetic auto-fixes in one undoable pass.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open the ⚡ JetBrains Workbench Tab
+
+Switch to ⚡ JetBrains in the Symbols dock panel to access Structural Search & Replace (SSR), Refactor This, Parameterized Live Templates, and Local History.
+
+- **What:** Dedicated JetBrains engineering hub natively integrated with LeanUI’s verified SpecGraph.
+- **Why:** Brings IntelliJ IDEA & Rider’s signature structural refactoring workflows without cluttering the top toolbar.
+- **How:** All SSR templates, refactors, templates, and Local History checkpoints run deterministically on SpecGraph.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Open ⚡ JetBrains anytime in your own project to scan for structural anti-patterns across every module.
+
+<!-- screen: jb-structural-search | JetBrains Structural Search & Replace (SSR) — AST/Graph Pattern Matching & Atomic Batch Replace -->
+
+#### Step 2: Choose a Structural Search Pattern (AST / Graph)
+
+Pick from 5 built-in structural patterns (Unguarded States, Unguarded Actions, Unlabeled Buttons, Unsafe Division, Unused Computed) or build a Custom Structural Pattern.
+
+- **What:** Declarative graph-structure search matching topology, missing wires, and expression operators—not just text.
+- **Why:** Plain text search cannot find "every State node with 0 guarding Invariants" or "every Button lacking an ariaLabel".
+- **How:** runStructuralSearch() inspects node kinds, incoming/outgoing ports, and ExprEngine expressions Solution-wide.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Select "Unguarded State Nodes" on your own Solution to find any state lacking a Lean 4 invariant.
+
+#### Step 3: Execute Atomic Batch Structural Replace
+
+Click ⚡ Batch Replace All to transform every matching node atomically (e.g. populate WCAG ariaLabels or wire Lean 4 safety invariants) with full undo & Local History.
+
+- **What:** One-click structural transformation across all matches in the active module.
+- **Why:** Fixes entire classes of accessibility or formal safety issues in seconds instead of editing node by node.
+- **How:** applyStructuralReplace() clones the graph, applies typed edits, and records a Local History checkpoint automatically.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Run Batch Replace on Unlabeled Buttons to achieve instant WCAG 2.2 ariaLabel coverage.
+
+#### Step 4: Iconic JetBrains Double-Shift ("Search Everywhere")
+
+Tap Shift twice quickly anywhere outside an input field to launch the Unified Search Everywhere / Quick Open Omnibox across Symbols, Modules, Snippets, and Tutorials.
+
+- **What:** Classic IntelliJ/Rider Double-Shift muscle memory mapped directly to LeanUI’s fuzzy omnibox.
+- **Why:** Zero re-learning curve for JetBrains engineers switching to formal visual architecture.
+- **How:** Window keyup listener detects clean double-Shift taps (40–340ms) without interfering with typing.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Tap Shift twice rapidly right now on your workspace to jump to any symbol or module.
+
+**Shortcut:** `Shift, Shift`
+
+#### Step 5: Run JetBrains Code Cleanup (Batch Inspection Fix-All)
+
+Open 🌐 HTTP & Cleanup in Instruments (Alt+Shift+H) and click 🧹 Run Code Cleanup to auto-fix all safe formal, A11y, and division inspections at once.
+
+- **What:** Single-pass automated Code Cleanup showing Before → After Static Quality Score.
+- **Why:** Hardens an entire module to release quality before opening a PR or cutting a Release Archive.
+- **How:** runJetBrainsCodeCleanup() combines SSR safety invariants, WCAG labels, and total division guards.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Run 🧹 Code Cleanup before archiving to maximize your Static Quality Score cleanly.
+
+**Shortcut:** `Alt+Shift+H`
+
+#### Step 6: Automate SSR & Code Cleanup via MCP (101 Tools)
+
+External AI agents and the built-in Studio Agent can invoke `leanui_jb_structural_search_replace` and `leanui_jb_refactor_and_safe_delete` (`code_cleanup`) directly.
+
+- **What:** Full Rule 11 agentic parity for structural pattern queries and automated batch refactoring.
+- **Why:** Lets autonomous agents enforce architectural invariants across every module deterministically.
+- **How:** Backed by the exact same `@leanui/core` SSR and Cleanup functions powering Studio UI.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Ask the Studio Agent to run SSR for unguarded states and batch-attach Lean 4 invariants.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open ⚡ JetBrains → 🔎 SSR to search Solution graphs by structural pattern | `[data-nav-tab="jetbrains"], #panel-navigate` | 1900ms |
+| 2 | Inspect structural matches & click ⚡ Batch Replace All to fix atomically | `#jbSsrReplaceBtn, #panel-navigate` | 2100ms |
+| 3 | Open 🌐 HTTP & Cleanup (Alt+Shift+H) to run JetBrains Code Cleanup | `[data-prof-tab="http_cleanup"], #panel-profiler` | 2000ms |
+| 4 | Execute 🧹 Run Code Cleanup to raise Static Quality Score automatically | `#jbRunCleanupBtn, #panel-profiler` | 2100ms |
+| 5 | Review Before → After quality score delta and clean badge | `#idewProfBody, #panel-profiler` | 1800ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Shift, Shift` | JetBrains Search Everywhere (Quick Open Omnibox) |
+| `Alt+Shift+H` | Open JetBrains .http Client & Code Cleanup |
+
+- **Pro Tip:** Use Custom Structural Pattern to filter by any `NodeKind` + substring name match across every project.
+- **Pro Tip:** Every SSR Replace and Code Cleanup automatically records a Local History checkpoint so you can revert anytime.
+
+---
+
+## 12. JetBrains Refactor This, Safe Delete, Inline & Introduce Variable
+
+> **Audit all cross-solution usages with Safe Delete (Alt+Delete), Inline Computed/Predicate nodes (Ctrl+Alt+N), and Introduce typed State Variables (Ctrl+Alt+V).**
+> **Difficulty:** `intermediate` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Delivers JetBrains Refactor This (Ctrl+Alt+T), Safe Delete Usages Audit (Alt+Delete), Inline Computed/Predicate (Ctrl+Alt+N), Introduce Typed State Variable (Ctrl+Alt+V), and Extract Sub-Program.
+
+**When to use:** Use whenever safely deleting nodes, simplifying redundant computed nodes, or extracting magic literals into typed State nodes.
+
+### Key Concepts
+
+- **Safe Delete Usage Audit:** Scans wires, ExprEngine formulas, and string bindings across every module before allowing deletion.
+- **Inline Computed (Ctrl+Alt+N):** Substitutes a computed/predicate expression into consumers safely with parentheses and removes the intermediate node.
+- **Introduce State Variable:** Extracts literals into a dedicated typed StateNode wired cleanly into its target.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Launch JetBrains Refactor This / Safe Delete
+
+Press Ctrl+Alt+T (Refactor This) or Alt+Delete (Safe Delete) to open the 🛠 Refactor workbench tailored to your currently selected node.
+
+- **What:** Unified JetBrains refactoring center combining Safe Delete, Inline, Introduce Variable, Rename, and Extract.
+- **Why:** Prevents accidental deletion of referenced state variables and automates tedious graph rewiring.
+- **How:** Inspects the entire Solution for wires, ExprEngine references, and {interpolations} before mutating.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Select any node in your app and press Alt+Delete to check if it is truly safe to delete.
+
+**Shortcut:** `Ctrl+Alt+T / Alt+Delete`
+
+<!-- screen: jb-refactor-safe-delete | JetBrains Refactor This & Safe Delete Audit — Cross-Solution Usages, Inline Computed & Introduce State -->
+
+#### Step 2: Review the Cross-Solution Safe Delete Usages Audit
+
+Before deleting a node, Safe Delete lists every incoming wire, outgoing wire, expression reference, and view binding across all modules—click any usage to jump straight to it.
+
+- **What:** Exact usage inventory with ✓ Safe to Delete (0 usages) vs ⚠ Usages Found warning.
+- **Why:** Eliminates broken Lean 4 proofs and dangling expressions caused by blind deletion.
+- **How:** auditSafeDeleteNode() scans all edges and tokenizes every module’s expressions and text bindings.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click any row in the Safe Delete usage list to inspect every consumer before removing a node.
+
+#### Step 3: Inline Computed or Predicate Node (Ctrl+Alt+N)
+
+Click ↳ Inline Computed to substitute a Computed or Predicate node’s formula directly into all downstream expressions and remove the redundant intermediate node.
+
+- **What:** JetBrains Inline Variable/Method refactoring adapted for reactive SpecGraphs.
+- **Why:** Simplifies over-fragmented graphs while preserving exact mathematical semantics.
+- **How:** inlineComputedNode() parenthesizes `(${expr})` during substitution to preserve operator precedence.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Select an unnecessary intermediate Computed node and click ↳ Inline Computed to simplify your graph.
+
+**Shortcut:** `Ctrl+Alt+N`
+
+#### Step 4: Introduce Typed State Variable (Ctrl+Alt+V)
+
+Enter a variable name and initial value (e.g. `threshold = 10`) and click + Introduce to extract a magic literal into a dedicated wired State node.
+
+- **What:** JetBrains Introduce Variable refactoring creating a typed Nat/String StateNode.
+- **Why:** Turns hardcoded magic numbers in actions or invariants into live, inspectable, verifiable state.
+- **How:** introduceStateVariable() creates the State, replaces matching numeric literals, and wires `val -> in/check`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Extract hardcoded bounds like `100` into a named State variable so both UI and Lean 4 share one source of truth.
+
+**Shortcut:** `Ctrl+Alt+V`
+
+#### Step 5: Safe Rename (F2) & Extract Sub-Program (Ctrl+Alt+M)
+
+Use ✎ Safe Rename (F2) for atomic cross-solution renaming or ↗ Extract Sub-Program to encapsulate multi-node selections into reusable sub-programs.
+
+- **What:** Full JetBrains Refactor This menu covering every major structural refactoring.
+- **Why:** Keeps large ViewModel and UI graphs modular, clean, and formally verified.
+- **How:** Every refactoring automatically records a Local History checkpoint and undo stack entry.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Combine Introduce State + Extract Sub-Program to turn repeated logic into reusable verified components.
+
+#### Step 6: AI Agent Parity via `leanui_jb_refactor_and_safe_delete`
+
+AI agents can run Safe Delete audits, inline nodes, introduce variables, and run Code Cleanup through one typed MCP tool.
+
+- **What:** Complete Rule 11 agentic refactoring API.
+- **Why:** Lets agents verify 0 usages before deleting nodes during automated code reviews.
+- **How:** Exposed in `@leanui/mcp-server` as `leanui_jb_refactor_and_safe_delete`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Ask the Studio Agent to audit unused nodes with Safe Delete before deleting anything.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Select a node and open 🛠 Refactor (Ctrl+Alt+T / Alt+Delete) | `[data-jb-sub="refactor"], #panel-navigate` | 1900ms |
+| 2 | Inspect the live Safe Delete Cross-Solution Usages Audit | `#jbExecSafeDelBtn, #panel-navigate` | 2100ms |
+| 3 | Introduce a new typed State Variable (Ctrl+Alt+V) with 1 click | `#jbIntroVarBtn, #panel-navigate` | 2100ms |
+| 4 | Review Inline Computed & Extract Sub-Program transforms | `#jbInlineBtn, #panel-navigate` | 1900ms |
+| 5 | Verify automatic Local History revision recorded for the refactor | `[data-jb-sub="history"], #panel-navigate` | 1900ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Alt+Delete / Alt+Backspace` | Run Safe Delete Usages Audit on selected node |
+| `Ctrl+Alt+T` | Open JetBrains Refactor This panel |
+
+- **Pro Tip:** Always check the Safe Delete usage list before removing a State node so you never break a Lean 4 theorem.
+- **Pro Tip:** If a refactor doesn’t match your expectation, either press Cmd/Ctrl+Z or restore from JetBrains Local History.
 

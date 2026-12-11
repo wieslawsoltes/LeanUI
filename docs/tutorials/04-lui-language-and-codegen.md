@@ -4,7 +4,7 @@ Round-trip effortlessly between visual graphs and textual `.lui` source code wit
 
 <!-- screen: track-codegen-lui | Track 4 Live Studio Screen · Bidirectional Graph ⇄ .lui Split Editor & Lean 4 Compiler Proofs -->
 
-## Included Feature Tutorials (6 Modules)
+## Included Feature Tutorials (8 Modules)
 
 1. **Bidirectional Graph ⇄ .lui Split Editor & LSP** (7 steps · 6 showcase beats · `intermediate`)
 2. **Full-Screen .lui Studio & Compiler Proofs** (6 steps · 5 showcase beats · `intermediate`)
@@ -12,6 +12,8 @@ Round-trip effortlessly between visual graphs and textual `.lui` source code wit
 4. **Full-Space Multi-Target Code Document View** (6 steps · 5 showcase beats · `intermediate`)
 5. **45-Platform Export Wizard & Verified CodeGen** (6 steps · 5 showcase beats · `intermediate`)
 6. **Organizer Archives, Capabilities, Snippets & Test Navigator** (6 steps · 5 showcase beats · `intermediate`)
+7. **JetBrains Local History & Parameterized Live Templates** (6 steps · 5 showcase beats · `beginner`)
+8. **JetBrains .http Client & Typed DataSource Generator** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -514,4 +516,205 @@ Organizer Archives, Capability Audits, Code Snippets, and the Test Navigator are
 
 - **Pro Tip:** Use the "Failed Only" toggle in Test Navigator to zero in on violated invariants or unfinished `sorry` proofs.
 - **Pro Tip:** Download the Release Archive `.archive.json` alongside your CI artifact for a full formal-verification audit trail.
+
+---
+
+## 7. JetBrains Local History & Parameterized Live Templates
+
+> **Expand interactive $VAR$/$MAX$ Live Templates (`state.inv`, `act.btn`, `thm.omega`) with live .lui previews and travel back via automatic Local History checkpoints.**
+> **Difficulty:** `beginner` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Combines JetBrains Parameterized Live Templates ($VAR$ / $MAX$ interactive expansion with live .lui preview) and JetBrains Local History Time Machine (automatic timestamped checkpoints, labels, and 1-click restore).
+
+**When to use:** Use Live Templates to scaffold customized verified patterns fast, and Local History to put labels and recover prior graph revisions without needing Git.
+
+### Key Concepts
+
+- **Parameterized Live Templates:** Interactive `$VAR$` / `$MAX$` templates (`state.inv`, `act.btn`, `state.slider`, `thm.omega`, `fsm.guard`) with live `.lui` preview.
+- **Local History Time Machine:** Automatic, persisted revision timeline with structural delta summaries (`+3n 2w`), Put Label, and 1-click Restore.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open Parameterized JetBrains Live Templates
+
+Inside ⚡ JetBrains → ⚡ Templates, pick from 5 parameterized templates (`state.inv`, `act.btn`, `state.slider`, `thm.omega`, `fsm.guard`) with interactive `$PARAM$` fields.
+
+- **What:** Live parameterized subgraph generators with instant `.lui` preview.
+- **Why:** Unlike static snippets, Live Templates let you customize variable names, bounds, and labels BEFORE dropping nodes onto the canvas.
+- **How:** previewLiveTemplateLui() substitutes every `$param$` token live as you type.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Use `state.inv` whenever you need a brand-new bounded Nat state + clamped action + Lean 4 invariant.
+
+<!-- screen: jb-local-history-templates | JetBrains Parameterized Live Templates ($VAR$/$MAX$) & Local History Time Machine -->
+
+#### Step 2: Customize $VAR$ and $MAX$ Parameters Live
+
+Edit `$varName$` (e.g. `shield`) and `$maxVal$` (e.g. `250`) and watch the `.lui` code preview update instantaneously with zero syntax errors.
+
+- **What:** Live parameter binding table synchronized with generated `.lui` code.
+- **Why:** Eliminates post-insert renaming of every node, expression, and invariant.
+- **How:** Ensures unique sanitized Lean 4 identifiers automatically if a name already exists.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Customize the parameter fields to match your domain vocabulary before expanding.
+
+#### Step 3: Expand the Live Template onto the Canvas
+
+Click ⚡ Expand onto Canvas to instantiate all customized nodes and formal wires (`effect -> mutate`, `val -> check`) with `Verified (0 err)` and zero overlap.
+
+- **What:** One-click customized subgraph expansion with automatic Local History recording.
+- **Why:** Turns 3 minutes of manual wiring into a single 1-second verified expansion.
+- **How:** expandLiveTemplate() uses exact port definitions and places nodes neatly beside existing content.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Expand `thm.omega` to drop a ready-to-verify Lean 4 omega theorem node anywhere in your graph.
+
+#### Step 4: Open JetBrains Local History Time Machine
+
+Switch to ⏱ History to see every automatic checkpoint recorded after refactors, template expansions, and code cleanups—even without Git commits.
+
+- **What:** Independent automatic time-machine timeline tracking timestamp, trigger, and structural delta (`+3n 2w`).
+- **Why:** Rescues you instantly from bad experiments even across page refreshes.
+- **How:** Persisted inside `localHistory` in the `ideWorkbench` state slice (up to 30 revisions).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Check ⏱ History whenever you want to compare or roll back an earlier state of your graph.
+
+#### Step 5: Put Named Labels & 1-Click Restore Any Revision
+
+Type a milestone label (like "Pre-Release Verified") and click + Put Label, or click ↺ on any row to restore your exact graph back to that moment.
+
+- **What:** JetBrains VCS → Local History → Put Label & Revert workflow.
+- **Why:** Creates crystal-clear recovery points before bold architectural changes.
+- **How:** Restoring pushes the current state onto Undo so even a restore is reversible.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Put a Local History Label right before starting a complex refactoring session.
+
+#### Step 6: Agentic Template Expansion & Checkpointing via MCP
+
+AI agents can preview/expand Live Templates and put Local History labels using `leanui_jb_local_history_and_live_templates`.
+
+- **What:** Full Rule 11 MCP parity for parameterized scaffolding and safe checkpointing.
+- **Why:** Agents can record a Local History checkpoint before applying multi-step edits.
+- **How:** Registered among LeanUI’s 101 typed MCP tools.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Ask the Studio Agent to expand `state.slider` with custom bounds for your app.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open ⚡ JetBrains → ⚡ Templates to customize $VAR$ & $MAX$ Live Templates | `[data-jb-sub="templates"], #panel-navigate` | 1900ms |
+| 2 | Preview live .lui code & click ⚡ Expand onto Canvas | `#jbExpandTplBtn, #panel-navigate` | 2100ms |
+| 3 | Switch to ⏱ History to inspect the automatic Local History revision | `[data-jb-sub="history"], #panel-navigate` | 2000ms |
+| 4 | Click + Put Label to mark a named milestone in Local History | `#jbAddHistBtn, #panel-navigate` | 2000ms |
+| 5 | Inspect structural deltas and 1-click ↺ Restore controls | `#idewNavBody .idew-list, #panel-navigate` | 1800ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `⌘K → Live Templates` | Jump straight to Parameterized Live Templates |
+| `⌘K → Local History` | Open JetBrains Local History Time Machine |
+
+- **Pro Tip:** Use `thm.omega` to drop a formally closed Lean 4 theorem node parameterized with your exact upper bound.
+- **Pro Tip:** Put a Local History Label before testing destructive Safe Delete operations so you can revert in one click.
+
+---
+
+## 8. JetBrains .http Client & Typed DataSource Generator
+
+> **Author & run JetBrains .http scratch requests with {{env}} variables & response assertions, then generate a typed DataSourceNode directly onto your canvas.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Brings JetBrains’ beloved built-in `.http` Client directly into LeanUI Studio with multi-request parsing, `{{env}}` expansion, automated response assertions, Lean 4 schema inference, and 1-click typed `DataSourceNode` generation.
+
+**When to use:** Use whenever prototyping REST endpoints, verifying JSON payload contracts, or generating typed DataSource nodes directly onto your canvas.
+
+### Key Concepts
+
+- **JetBrains .http Scratch Format:** Separate named requests with `### Name`, declare `METHOD URL`, headers, and JSON body.
+- **JSON-to-Lean4 Schema Inference:** Automatically maps response fields to `Nat`, `Int`, `Bool`, and `String` columns with seed rows.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open the Built-in JetBrains .http Client (Alt+⇧+H)
+
+Press Alt+Shift+H or click 🌐 HTTP & Cleanup in Instruments to open the built-in JetBrains `.http` scratch editor and request runner.
+
+- **What:** Multi-request `.http` scratch editor supporting `###` separators, `{{baseUrl}}` variables, headers, and JSON bodies.
+- **Why:** Test API contracts right inside the IDE alongside your UI graph without switching to external REST tools.
+- **How:** parseJetBrainsHttpFile() parses every `###` request block into clickable ▶ Run triggers.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Press Alt+Shift+H anytime to draft or test REST endpoints for your current project.
+
+**Shortcut:** `Alt+Shift+H`
+
+<!-- screen: jb-http-client | JetBrains .http Scratch Client, Response Assertions, 1-Click Typed DataSource Generator & Code Cleanup -->
+
+#### Step 2: Edit Standard JetBrains .http Request Syntax
+
+Write `GET`, `POST`, `PUT`, `PATCH`, or `DELETE` requests separated by `### Request Name` with headers and JSON payloads—your scratch script persists automatically.
+
+- **What:** Persistent `.http` scratchpad stored inside `ideWorkbench.httpScratchScript`.
+- **Why:** Matches exact IntelliJ IDEA / Rider / WebStorm `.http` file conventions.
+- **How:** Automatically expands `{{baseUrl}}` environment placeholders before execution.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Add a `### My Endpoint` block in the textarea to create a new runnable button immediately.
+
+#### Step 3: Execute Any Request & Verify Response Assertions
+
+Click any ▶ GET / POST button to execute the request in the deterministic offline-verified simulator and inspect HTTP status, latency, and automated assertion pills.
+
+- **What:** Live response viewer with 2xx Status, Valid JSON, and Typed Schema assertion checks.
+- **Why:** Works 100% deterministically offline with zero CORS blockers while prototyping.
+- **How:** executeJetBrainsHttpRequest() infers exact Lean 4 field types (`Nat`, `Int`, `Bool`, `String`) from JSON values.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click ▶ GET Fetch Verified Inventory Items to inspect the live response and inferred columns.
+
+#### Step 4: Inspect Inferred Lean 4 Types & JSON Payload
+
+Review the formatted JSON response and inferred column types (`id:Nat`, `sku:String`, `stock:Nat`, `verified:Bool`) inside the response card.
+
+- **What:** Automatic JSON-to-Lean4 schema inference engine.
+- **Why:** Eliminates manual schema typing when wiring external REST payloads into LeanUI views and tables.
+- **How:** Classifies non-negative integers as `Nat`, signed numbers as `Int`, booleans as `Bool`, and strings as `String`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Confirm the inferred schema badge matches every field your UI table or form expects.
+
+#### Step 5: 1-Click Generate Typed DataSourceNode on Canvas
+
+Click + Generate DataSource Node to turn the live HTTP response directly into a typed `datasource` node populated with its endpoint, inferred schema, and seed rows.
+
+- **What:** Zero-boilerplate bridge from JetBrains `.http` client straight to LeanUI’s reactive graph.
+- **Why:** Connects API prototyping directly into verified data grids, queries, and formal invariants in one click.
+- **How:** generateDataSourceFromHttpResult() creates a clean non-overlapping `datasource` node and records Local History.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click + Generate DataSource Node and wire its `rows` port to a DataTable or DataQuery node.
+
+#### Step 6: Agentic API Prototyping via `leanui_jb_http_client_and_schema`
+
+AI agents can parse `.http` scripts, execute requests, verify assertions, and materialize typed `DataSourceNode`s via MCP.
+
+- **What:** Complete Rule 11 MCP parity across the entire JetBrains workbench (101 total tools).
+- **Why:** Lets agents scaffold end-to-end API-backed verified screens from a single `.http` spec.
+- **How:** Exposed in `@leanui/mcp-server` as `leanui_jb_http_client_and_schema`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Ask the Studio Agent to run a `.http` request and wire the generated DataSource into a live table.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 🌐 HTTP & Cleanup (Alt+Shift+H) to edit JetBrains .http scratch requests | `[data-prof-tab="http_cleanup"], #panel-profiler` | 1900ms |
+| 2 | Execute ▶ GET Fetch Verified Inventory Items with offline assertions | `[data-jb-run-http="req_1"], #panel-profiler` | 2100ms |
+| 3 | Inspect HTTP 200 OK status, assertion pills & inferred Lean 4 schema | `#jbHttpResponseCard, #panel-profiler` | 2000ms |
+| 4 | Click + Generate DataSource Node to drop a typed DataSource straight onto the canvas | `#jbGenDsFromHttpBtn, #panel-profiler` | 2100ms |
+| 5 | Verify the newly created typed DataSourceNode right on the live graph | `#canvasViewport` | 1900ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Alt+Shift+H` | Open JetBrains .http Client & Code Cleanup |
+
+- **Pro Tip:** After generating a DataSource node, open 📦 Organizer (Alt+Shift+O) to verify the `network_client` capability audit.
+- **Pro Tip:** Use `POST` requests with custom JSON bodies to quickly test creation payloads and infer schemas for new entities.
 

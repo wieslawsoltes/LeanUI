@@ -61,6 +61,10 @@
   gap: 8px;
 }
 
+.idew-body > * {
+  flex-shrink: 0;
+}
+
 .idew-row {
   display: flex;
   align-items: center;

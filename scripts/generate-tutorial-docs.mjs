@@ -65,7 +65,11 @@ const STEP_SCREENS = {
   qo_1_open: { id: 'ide-quick-open', cap: 'Xcode Open Quickly (⇧⌘O) / Visual Studio Go To All (Ctrl+T) — Unified Fuzzy Omnibox' },
   wp_1_open: { id: 'ide-debug-watches', cap: 'Debugger — Watch Expressions, Data Breakpoints (LLDB Watchpoints) & Exception Settings' },
   arch_1_open: { id: 'ide-architecture-dgml', cap: 'Solution Architecture Dependency Graph (.dgml), Martin Coupling & Crash/Proof Counterexample Triage' },
-  arch_4_git_changes: { id: 'ide-git-changes-stash', cap: 'Structural Git Changes, AI-Ready Commit Summary, Per-Node Revert & Persistent Stash Shelf' }
+  arch_4_git_changes: { id: 'ide-git-changes-stash', cap: 'Structural Git Changes, AI-Ready Commit Summary, Per-Node Revert & Persistent Stash Shelf' },
+  jb_ssr_1_open: { id: 'jb-structural-search', cap: 'JetBrains Structural Search & Replace (SSR) — AST/Graph Pattern Matching & Atomic Batch Replace' },
+  jb_ref_1_open: { id: 'jb-refactor-safe-delete', cap: 'JetBrains Refactor This & Safe Delete Audit — Cross-Solution Usages, Inline Computed & Introduce State' },
+  jb_lt_1_open: { id: 'jb-local-history-templates', cap: 'JetBrains Parameterized Live Templates ($VAR$/$MAX$) & Local History Time Machine' },
+  jb_http_1_open: { id: 'jb-http-client', cap: 'JetBrains .http Scratch Client, Response Assertions, 1-Click Typed DataSource Generator & Code Cleanup' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

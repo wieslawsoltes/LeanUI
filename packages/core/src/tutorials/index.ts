@@ -7,6 +7,7 @@ export { VERIFICATION_AND_TESTING_TUTORIALS } from './catalog-verification-testi
 export { SPATIAL_AND_AI_TUTORIALS } from './catalog-spatial-ai.js';
 export { BUILD_FROM_SCRATCH_TUTORIALS } from './catalog-from-scratch.js';
 export { IDE_WORKBENCH_TUTORIALS } from './catalog-ide-workbench.js';
+export { JETBRAINS_TUTORIALS } from './catalog-jetbrains.js';
 export { buildAllSampleProjectTutorials } from './catalog-samples.js';
 
 import { BASICS_AND_WORKSPACE_TUTORIALS } from './catalog-basics-workspace.js';
@@ -17,6 +18,7 @@ import { TUTORIAL_EXTENSIONS_A, type TutorialModuleExtension } from './catalog-e
 import { TUTORIAL_EXTENSIONS_B } from './catalog-extensions-b.js';
 import { BUILD_FROM_SCRATCH_TUTORIALS } from './catalog-from-scratch.js';
 import { IDE_WORKBENCH_TUTORIALS } from './catalog-ide-workbench.js';
+import { JETBRAINS_TUTORIALS } from './catalog-jetbrains.js';
 import { buildAllSampleProjectTutorials } from './catalog-samples.js';
 import { featureTutorialRegistry } from './registry.js';
 import type { FeatureTutorialModule } from './types.js';
@@ -53,6 +55,7 @@ export const BUILTIN_FEATURE_TUTORIALS: readonly FeatureTutorialModule[] = [
     ...SPATIAL_AND_AI_TUTORIALS
   ].map(applyExtension),
   ...IDE_WORKBENCH_TUTORIALS,
+  ...JETBRAINS_TUTORIALS,
   ...BUILD_FROM_SCRATCH_TUTORIALS,
   ...SAMPLE_PROJECT_TUTORIALS
 ];

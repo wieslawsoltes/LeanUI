@@ -5535,6 +5535,22 @@ function bootstrap(): void {
       ideWorkbenchController.openGitChanges();
       return;
     }
+    // JetBrains Pro IDE Shortcuts: Alt+Delete (Safe Delete), Ctrl+Alt+T (Refactor This), Alt+Shift+H (HTTP Client & Code Cleanup)
+    if (e.altKey && !e.shiftKey && !mod && (e.key === 'Delete' || e.key === 'Backspace')) {
+      e.preventDefault();
+      ideWorkbenchController.openJetBrainsTab('refactor');
+      return;
+    }
+    if (e.ctrlKey && e.altKey && !e.shiftKey && key === 't') {
+      e.preventDefault();
+      ideWorkbenchController.openJetBrainsTab('refactor');
+      return;
+    }
+    if (e.altKey && e.shiftKey && !mod && key === 'h') {
+      e.preventDefault();
+      ideWorkbenchController.openJetBrainsHttpClient();
+      return;
+    }
 
     // Alt+Shift+S = Open IDE State & Snapshot Manager, Alt+Shift+K = Instant Quick Snapshot, Alt+G = Guided Tutorials Hub
     if (e.altKey && !e.shiftKey && !mod && key === 'g') {
@@ -5704,6 +5720,24 @@ function bootstrap(): void {
 
   window.addEventListener('resize', () => {
     requestAnimationFrame(() => callbacks.renderEdges());
+  });
+
+  // JetBrains Iconic Double-Shift ("Search Everywhere") listener
+  let lastShiftTapAt = 0;
+  window.addEventListener('keyup', (e) => {
+    if (e.key !== 'Shift' || e.ctrlKey || e.metaKey || e.altKey) {
+      lastShiftTapAt = 0;
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+    const now = Date.now();
+    if (now - lastShiftTapAt > 40 && now - lastShiftTapAt < 340) {
+      lastShiftTapAt = 0;
+      ideWorkbenchController.openQuickOpen();
+    } else {
+      lastShiftTapAt = now;
+    }
   });
 
   // Initialize Xcode & Visual Studio Pro IDE Workbench (Symbols, Search, Instruments, Build Schemes, Packages, Catalogs & Metrics)

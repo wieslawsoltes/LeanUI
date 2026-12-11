@@ -15,6 +15,7 @@ import {
   DEFAULT_BUILD_SCHEMES,
   DEFAULT_DEBUG_EXCEPTION_SETTINGS,
   DEFAULT_ENABLED_CAPABILITIES,
+  DEFAULT_HTTP_SCRATCH_SCRIPT,
   DEFAULT_INSTALLED_PACKAGES,
   DEFAULT_PREVIEW_ENV_OVERRIDES,
   DEFAULT_PUBLISH_PROFILES,
@@ -49,6 +50,7 @@ import {
   instantiateIdeSnippet,
   previewSafeRenameSymbol,
   profileSolutionGraph,
+  recordLocalHistoryRevision,
   replaceInWorkspace,
   revertNodeChange,
   runSolutionBuildPipeline,
@@ -70,6 +72,7 @@ import {
   type IdeCodeSnippet,
   type IdeWorkbenchSnapshot,
   type InstalledSolutionPackage,
+  type LocalHistoryRevision,
   type PackageEcosystem,
   type PreviewEnvironmentOverrides,
   type ProfilerSnapshot,
@@ -93,11 +96,17 @@ import {
 import { downloadFile, showToast } from './dom.js';
 import { notifyIdeStateDirty } from './ide-state-events.js';
 import { openAnchoredToolbarMenu } from './studio-toolbar.js';
+import {
+  renderJetBrainsHttpAndCleanupTab,
+  renderJetBrainsNavTab,
+  type JetBrainsNavSubView,
+  type JetBrainsUiContext
+} from './jetbrains-workbench-ui.js';
 
 const STORAGE_KEY = 'leanui_ide_workbench_v1';
 
-export type NavigateSubTab = 'search' | 'symbols' | 'snippets' | 'tests' | 'changes' | 'bookmarks';
-export type ProfilerSubTab = 'instruments' | 'schemes' | 'analyzer' | 'architecture' | 'organizer' | 'packages' | 'metrics';
+export type NavigateSubTab = 'search' | 'symbols' | 'snippets' | 'tests' | 'changes' | 'jetbrains' | 'bookmarks';
+export type ProfilerSubTab = 'instruments' | 'schemes' | 'analyzer' | 'architecture' | 'organizer' | 'http_cleanup' | 'packages' | 'metrics';
 
 class IdeWorkbenchController {
   private state: StudioState | null = null;
@@ -122,6 +131,9 @@ class IdeWorkbenchController {
   private dataWatchpoints: DataWatchpointItem[] = [];
   private exceptionSettings: DebugExceptionSettings = { ...DEFAULT_DEBUG_EXCEPTION_SETTINGS };
   private graphStashes: GraphStashRecord[] = [];
+  private localHistory: LocalHistoryRevision[] = [];
+  private httpScratchScript = DEFAULT_HTTP_SCRATCH_SCRIPT;
+  private jbSubView: JetBrainsNavSubView = 'ssr';
 
   // Ephemeral UI state
   private navTab: NavigateSubTab = 'search';
@@ -233,7 +245,9 @@ class IdeWorkbenchController {
       watchExpressions: [...this.watchExpressions],
       dataWatchpoints: [...this.dataWatchpoints],
       exceptionSettings: { ...this.exceptionSettings },
-      graphStashes: [...this.graphStashes.slice(0, 12)]
+      graphStashes: [...this.graphStashes.slice(0, 12)],
+      localHistory: [...this.localHistory.slice(0, 20)],
+      httpScratchScript: this.httpScratchScript
     };
   }
 
@@ -264,6 +278,10 @@ class IdeWorkbenchController {
       this.exceptionSettings = { ...DEFAULT_DEBUG_EXCEPTION_SETTINGS, ...snap.exceptionSettings };
     }
     if (Array.isArray(snap.graphStashes)) this.graphStashes = snap.graphStashes;
+    if (Array.isArray(snap.localHistory)) this.localHistory = snap.localHistory;
+    if (typeof snap.httpScratchScript === 'string' && snap.httpScratchScript.trim()) {
+      this.httpScratchScript = snap.httpScratchScript;
+    }
     this.syncTopbarSchemePill();
     this.applyPreviewEnvironmentOverrides();
     this.renderAll();
@@ -681,6 +699,51 @@ class IdeWorkbenchController {
     this.navTab = 'changes';
     this.focusPanelFn?.('navigate');
     this.renderNavigatePanel();
+  }
+
+  public openJetBrainsTab(subView: JetBrainsNavSubView = 'ssr'): void {
+    this.jbSubView = subView;
+    this.navTab = 'jetbrains';
+    this.focusPanelFn?.('navigate');
+    this.renderNavigatePanel();
+  }
+
+  public openJetBrainsHttpClient(): void {
+    this.profTab = 'http_cleanup';
+    this.focusPanelFn?.('profiler');
+    this.renderProfilerPanel();
+  }
+
+  public recordLocalHistory(label: string, trigger: LocalHistoryRevision['trigger'] = 'auto', graph?: SpecGraph): void {
+    if (!this.state) return;
+    const g = graph ?? toRuntimeGraph(this.state);
+    this.localHistory = recordLocalHistoryRevision(this.localHistory, g, label, trigger);
+    this.persist();
+  }
+
+  private createJetBrainsUiContext(): JetBrainsUiContext {
+    return {
+      state: this.state!,
+      getSubView: () => this.jbSubView,
+      setSubView: (v) => {
+        this.jbSubView = v;
+      },
+      getLocalHistory: () => this.localHistory,
+      recordHistoryCheckpoint: (label, trigger, graph) => this.recordLocalHistory(label, trigger, graph),
+      getHttpScript: () => this.httpScratchScript,
+      setHttpScript: (s) => {
+        this.httpScratchScript = s;
+        this.persist();
+      },
+      applyGraph: (g, pushUndo = true) => {
+        this.applyGraphFn?.(g, pushUndo);
+        this.renderAll();
+      },
+      jumpToModuleAndNode: (m, n) => this.jumpToModuleAndNode(m, n, true),
+      rerenderNav: () => this.renderNavigatePanel(),
+      rerenderProf: () => this.renderProfilerPanel(),
+      openSafeRename: () => this.findReferencesForSelection()
+    };
   }
 
   public ensureBaselineForActiveModule(): void {
@@ -1289,6 +1352,7 @@ class IdeWorkbenchController {
           <button type="button" class="idew-tab${this.navTab === 'snippets' ? ' active' : ''}" data-nav-tab="snippets">🧩 Snippets</button>
           <button type="button" class="idew-tab${this.navTab === 'tests' ? ' active' : ''}" data-nav-tab="tests">✓ Tests</button>
           <button type="button" class="idew-tab${this.navTab === 'changes' ? ' active' : ''}" data-nav-tab="changes">🔀 Changes</button>
+          <button type="button" class="idew-tab${this.navTab === 'jetbrains' ? ' active' : ''}" data-nav-tab="jetbrains">⚡ JetBrains</button>
           <button type="button" class="idew-tab${this.navTab === 'bookmarks' ? ' active' : ''}" data-nav-tab="bookmarks">⚑ Marks (${this.bookmarks.length + tasks.length})</button>
         </div>
         <div class="idew-body" id="idewNavBody"></div>
@@ -1785,6 +1849,8 @@ class IdeWorkbenchController {
           this.renderNavigatePanel();
         });
       });
+    } else if (this.navTab === 'jetbrains') {
+      renderJetBrainsNavTab(body, this.createJetBrainsUiContext());
     } else {
       // Bookmarks & Task List
       body.innerHTML = `
@@ -1872,6 +1938,7 @@ class IdeWorkbenchController {
           <button type="button" class="idew-tab${this.profTab === 'analyzer' ? ' active' : ''}" data-prof-tab="analyzer">🔬 Analyzer</button>
           <button type="button" class="idew-tab${this.profTab === 'architecture' ? ' active' : ''}" data-prof-tab="architecture">🏛 Architecture</button>
           <button type="button" class="idew-tab${this.profTab === 'organizer' ? ' active' : ''}" data-prof-tab="organizer">📦 Organizer</button>
+          <button type="button" class="idew-tab${this.profTab === 'http_cleanup' ? ' active' : ''}" data-prof-tab="http_cleanup">🌐 HTTP &amp; Cleanup</button>
           <button type="button" class="idew-tab${this.profTab === 'packages' ? ' active' : ''}" data-prof-tab="packages">📚 Packages</button>
           <button type="button" class="idew-tab${this.profTab === 'metrics' ? ' active' : ''}" data-prof-tab="metrics">📐 Metrics</button>
         </div>
@@ -2509,6 +2576,8 @@ class IdeWorkbenchController {
           downloadFile(`${arc.solutionName.replace(/\s+/g, '-')}-v${arc.version}-b${arc.buildNumber}.archive.json`, JSON.stringify(arc, null, 2), 'application/json');
         });
       });
+    } else if (this.profTab === 'http_cleanup') {
+      renderJetBrainsHttpAndCleanupTab(body, this.createJetBrainsUiContext());
     } else if (this.profTab === 'packages') {
       const installedIds = new Set(this.installedPackages.map((p) => p.id));
       const catalog =
