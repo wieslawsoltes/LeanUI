@@ -4,7 +4,7 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 
 <!-- screen: track-proofs-math | Track 5 Live Studio Screen · Typeset Math Proof Workbench, Gentzen Trees & Lean 4 WASM -->
 
-## Included Feature Tutorials (12 Modules)
+## Included Feature Tutorials (13 Modules)
 
 1. **Formal Proofs & Math Notation Workbench** (6 steps · 5 showcase beats · `intermediate`)
 2. **Proof Trees, Blueprint, Infoview & Lean 4 Kernel** (6 steps · 5 showcase beats · `intermediate`)
@@ -18,6 +18,7 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 10. **PDF AcroForms, OWL 2 / PDF/UA Ontology & 10 Lean 4 Proofs** (6 steps · 5 showcase beats · `advanced`)
 11. **Markdown OWL 2 Ontology, XSS Safety & 10 Lean 4 Proofs** (6 steps · 5 showcase beats · `advanced`)
 12. **Formal Lean 4 Excel Proofs, OWL 2 Formula Knowledge Graph & 1-Click Auto-Repair** (6 steps · 5 showcase beats · `advanced`)
+13. **Formal Lean 4 HTML5 WCAG & XSS Proofs, OWL 2 DOM Ontology & 1-Click Auto-Repair** (6 steps · 5 showcase beats · `advanced`)
 
 ---
 
@@ -1081,4 +1082,103 @@ You now have end-to-end mastery of LeanUI Microsoft Excel Studio: ECMA-376 `.xls
 
 - **Pro Tip:** Run `leanui xlsx financial_pnl_model --xlsx model.xlsx --lean model.lean && lean model.lean` in CI to certify every spreadsheet release.
 - **Pro Tip:** Switch the OWL tab between `Excel Formula KG` and `LeanUI Core Graph` to query cross-domain semantic relationships.
+
+---
+
+## 13. Formal Lean 4 HTML5 WCAG & XSS Proofs, OWL 2 DOM Ontology & 1-Click Auto-Repair
+
+> **Prove 10 HTML5 correctness theorems (landmarks, monotonic headings, img alt, interactive labels, zero XSS, OWL 2 consistency) with 0-sorry Lean 4.14.0 specs, CLI & 5 MCP tools**
+> **Difficulty:** `advanced` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Formal Lean 4 HTML5 verification (10/10 QED), WCAG 2.2 AA & zero-XSS static guarantees, reusable OWL 2 / SHACL DOM ontology, 1-click Auto-Repair, CLI (`leanui html`), and 5 Rule 11 MCP tools (145 total).
+
+**When to use:** Use whenever auditing web pages, landing pages, or imported `.html` files for accessibility, CSP/XSS safety, semantic structure, and Lean 4 certification.
+
+### Key Concepts
+
+- **10 Formal HTML5 + WCAG + XSS Theorems:** Verifies doctype/lang/viewport, unique IDs, single `<main>` + landmarks, monotonic heading outline, `img[alt]`, accessible interactive names & tab order, zero XSS, internal anchors, CSS3 rules, and OWL consistency.
+- **1-Click Auto-Repair & Lean 4 Kernel Cert:** Deterministically heals broken legacy HTML and emits a standalone `.lean` certificate verified directly by Lean 4.14.0.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Inspect All 10 Formal HTML5 + WCAG + XSS Theorems
+
+Click the `✓ 10/10 QED` status pill or the `λ 10/10` inspector tab to inspect every live Lean 4 verification obligation covering doctype/lang, unique IDs, single `<main>`, monotonic headings, `img[alt]`, accessible interactive names, zero XSS, internal anchors, CSS3 rules, and OWL consistency.
+
+- **What:** Continuous formal verification of HTML Living Standard, WCAG 2.2 AA, and CSP/XSS invariants.
+- **Why:** Catches accessibility regressions, broken `#id` links, and XSS vectors before code ever ships.
+- **How:** Powered by `verifyHtmlDocument` in `@leanui/core/html-studio`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click `λ 10/10` to inspect each theorem card and live metrics.
+
+#### Step 2: Inspect the Machine-Checked Lean 4.14.0 Specification
+
+Review the generated `LeanUI.HtmlStudio` Lean 4.14.0 proof module containing `html_valid_doctype_and_lang`, `html_wcag_heading_hierarchy`, `html_xss_security_clean`, and `html_master_certification` with zero `sorry`.
+
+- **What:** Standalone Lean 4 file verified directly by the Lean 4.14.0 kernel.
+- **Why:** Provides a cryptographically verifiable accessibility and security certificate for web releases.
+- **How:** Click `⬇ .lean` to export the specification.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Export `.lean` and run `lean page.lean` in CI.
+
+#### Step 3: Query the Reusable OWL 2 / SHACL HTML5 DOM Knowledge Graph
+
+Switch to the `🕸 OWL` tab to explore every HTML5 document, semantic landmark, heading, interactive control, and CSS rule as an inferred OWL 2 RL + SHACL knowledge graph with `html:contains`, `html:referencesId`, and `html:labelsControl` triples.
+
+- **What:** Shared `@leanui/core/ontology` semantic reasoner with RDF Turtle (`.ttl`) and JSON-LD (`.jsonld`) export.
+- **Why:** Enables structural semantic queries across HTML5 pages and the LeanUI Core Graph.
+- **How:** Toggle between `HTML5 DOM KG` and `LeanUI Core Graph` or filter by predicate.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Filter triples by `html:referencesId` or `html:labelsControl` to trace anchor and form bindings.
+
+#### Step 4: Run 1-Click Deterministic Auto-Repair on Broken HTML
+
+Import any legacy `.html` file containing `<script>` XSS tags, inline `onclick` handlers, missing `<main>`, duplicate `<h1>`, missing `alt` text, or broken `#anchors`, and click `✨ Auto-Repair` to deterministically heal it back to `10/10 QED`.
+
+- **What:** Deterministic repair pass for doctype, XSS sanitization, landmark wrapping, heading normalization, alt/aria labels, and anchor healing.
+- **Why:** Modernizes and secures legacy HTML pages in a single click.
+- **How:** Backed by `autoRepairHtmlDocument` in `@leanui/core/html-studio`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click `✨ Auto-Repair` anytime a theorem shows FAILED to heal the document automatically.
+
+#### Step 5: Verify & Export via CLI (`leanui html`) and 5 Rule 11 MCP Tools
+
+Run `leanui html saas_landing_page --html out.html --css out.css --pdf out.pdf --ttl out.ttl --lean out.lean && lean out.lean` in CI, or call the 5 `leanui_html_*` MCP tools (145 total MCP tools) from AI agents.
+
+- **What:** 100% parity across Browser Studio IDE, Node CLI, and JSON-RPC MCP Server.
+- **Why:** Guarantees identical HTML5 verification and export results everywhere.
+- **How:** All surfaces run the exact same zero-DOM `@leanui/core/html-studio` engine.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Try `leanui html semantic_docs_portal --html docs.html --lean docs.lean` in your terminal.
+
+<!-- screen: html-studio-ontology-lean4 | Live Code | Preview Split, Reusable OWL 2 / SHACL HTML5 DOM Ontology & 10 Formal Lean 4 WCAG/XSS Proofs -->
+
+#### Step 6: HTML5 Certification Workflow Complete
+
+You now master LeanUI Dual-Mode HTML5 Studio: semantic WYSIWYG & Code Split, responsive viewports, CSS3 rules, non-destructive CSP/a11y transforms, OWL 2 DOM KG, and 10/10 Lean 4 proofs.
+
+- **What:** End-to-end formally verified web authoring workflow.
+- **Why:** Every exported `.html`, `.css`, `.pdf`, `.ttl`, and `.lean` artifact stays provably accessible and XSS-free.
+- **How:** Combine HTML5 Studio with Vector, Markdown, PDF, and Excel Studios for unified multi-format publishing.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click Finish to return to your verified HTML5 page.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 🌐 HTML5 Studio and switch to the 🕸 OWL Semantic Ontology tab | `[data-hs-tab="ontology"]` | 1900ms |
+| 2 | Inspect inferred HTML5 DOM OWL classes and html:contains triples | `.hs-right-body` | 1900ms |
+| 3 | Open λ 10/10 Proofs to verify all 10 formal HTML5 & WCAG theorems | `[data-hs-tab="proofs"]` | 2100ms |
+| 4 | Inspect the generated Lean 4.14.0 specification preview | `.hs-lean-preview` | 1900ms |
+| 5 | Export the Lean 4 certificate directly with ⬇ .lean | `#hsExportLeanBtn` | 1600ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `✓ 10/10 QED Pill` | Open the 10-theorem Lean 4 Proofs & Auto-Repair inspector |
+
+- **Pro Tip:** Run `leanui html saas_landing_page --html index.html --lean index.lean && lean index.lean` in CI to formally certify every static web deploy.
+- **Pro Tip:** Switch the OWL tab between `HTML5 DOM KG` and `LeanUI Core Graph` to query cross-domain semantic relationships.
 

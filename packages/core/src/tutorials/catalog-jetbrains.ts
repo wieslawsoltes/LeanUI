@@ -2777,5 +2777,236 @@ export const JETBRAINS_TUTORIALS: readonly FeatureTutorialModule[] = [
       { id: 'xl_pr_b4', caption: 'Inspect the generated Lean 4.14.0 specification preview', targetSelector: '.xs-lean-preview', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.xs-lean-preview' }] },
       { id: 'xl_pr_b5', caption: 'Export the Lean 4 certificate directly with ⬇ .lean', targetSelector: '#xsExportLeanBtn', durationMs: 1600, cursorClick: false, actions: [{ kind: 'pulse', selector: '#xsExportLeanBtn' }] }
     ]
+  },
+  {
+    id: 'html_studio_wysiwyg_and_graph_split',
+    title: 'Dual-Mode HTML5 & Semantic Web Studio: Sandboxed WYSIWYG / Code & Graph ⇄ HTML Split',
+    shortTitle: 'HTML5 Studio',
+    tagline: 'Author modern WCAG 2.2 AA semantic HTML5 + CSS3 pages visually or in raw code with 14 element tools, Desktop/Tablet/Mobile viewports, PDF 1.7 export & lossless Graph ⇄ HTML sync',
+    category: 'design',
+    difficulty: 'intermediate',
+    estimatedMinutes: 8,
+    order: 56,
+    stageModes: ['html', 'html_split'],
+    learningPresetKey: 'counter',
+    tags: ['html', 'html5', 'css', 'css3', 'dom', 'wcag', 'a11y', 'xss', 'csp', 'wysiwyg', 'graph', 'pdf', 'lean4'],
+    steps: [
+      {
+        id: 'html_wg_1_open',
+        title: 'Open Dual-Mode HTML5 & Semantic Web Studio',
+        body: 'Click `🌐 HTML` in the top stage bar to launch LeanUI’s HTML5 Studio loaded with a modern, WCAG 2.2 AA verified SaaS Landing Page inside a live sandboxed browser viewport.',
+        what: 'Zero-DOM pure-TS HTML5 tokenizer, tree builder, CSS3 cascade serializer, and sandboxed live WYSIWYG preview.',
+        why: 'Builds semantic landmarks (`<header>`, `<nav>`, `<main>`, `<section>`, `<article>`, `<footer>`) with mathematical accessibility and security guarantees.',
+        how: 'Powered by `@leanui/core/html-studio` (`createHtmlDocumentFromTemplate` + `serializeHtmlDocument`).',
+        targetSelector: '#stageHtmlBtn, #htmlStage',
+        placement: 'bottom',
+        tryItLabel: 'Open 🌐 HTML Studio',
+        tryItActions: [{ kind: 'click', selector: '#stageHtmlBtn' }],
+        liveAppHint: 'Switch between SaaS Landing, Semantic Docs Portal, Reliability Dashboard, and Blank HTML5 from the top selector.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'click', selector: '#stageHtmlBtn' }]
+      },
+      {
+        id: 'html_wg_2_tools',
+        title: 'Insert Semantic Elements from the 14-Tool Left Rail',
+        body: 'Click any tool on the left rail (`hdr`, `nav`, `sec`, `h2`, `p`, `btn`, `a`, `img`, `frm`, `dtl`, `tbl`, `art`, `ftr`) to insert accessible HTML5 landmarks, forms with `<label for>`, `<details>` disclosures, or `<table>` blocks with `<caption>` and `<th scope="col">`.',
+        what: '14 semantic HTML5 element presets following Modern Web Guidance best practices.',
+        why: 'Native HTML5 elements provide keyboard navigation, ARIA roles, and screen-reader semantics out of the box.',
+        how: 'Every insertion commits an immutable snapshot onto the 40-step Undo/Redo stack (`Ctrl+Z` / `Ctrl+Y`).',
+        targetSelector: '.hs-tool-rail, #htmlStage',
+        placement: 'right',
+        liveAppHint: 'Click any element directly inside the live preview frame to select it in the DOM inspector.',
+        prepareActions: [{ kind: 'click', selector: '#stageHtmlBtn' }]
+      },
+      {
+        id: 'html_wg_3_modes_and_viewport',
+        title: 'Switch Between WYSIWYG, Code | Preview & Responsive Viewports',
+        body: 'Use `#hsViewModeSelect` to toggle between `WYSIWYG`, side-by-side `Code | Preview`, and `Raw HTML`, and switch `#hsViewportSelect` across `Desktop`, `Tablet 768px`, and `Mobile 390px`.',
+        what: 'Live bidirectional HTML5 code and responsive viewport preview over a single canonical DOM AST.',
+        why: 'Lets you verify mobile reflow and inspect clean serialized markup side-by-side in real time.',
+        how: 'Clicking `Apply HTML` re-parses edited markup through `parseHtmlToDocument()`.',
+        targetSelector: '#hsViewModeSelect, #htmlStage',
+        placement: 'bottom',
+        liveAppHint: 'Try `Code | Preview` with `Mobile 390px` to verify responsive layout and semantic markup together.',
+        prepareActions: [{ kind: 'click', selector: '#stageHtmlBtn' }]
+      },
+      {
+        id: 'html_wg_4_style_fx',
+        title: 'Inspect Attributes, CSS3 Rules & Non-Destructive Publishing FX',
+        body: 'Open the `◈ Style` inspector tab to edit element text, `id`, and `class`, inspect parsed CSS3 rules, and toggle non-destructive publishing transforms (`Inject WCAG Skip-to-Main Link`, `Inject Strict CSP Meta Policy`, `Enforce Lazy Image Loading`, `Minify HTML5 & CSS Output`).',
+        what: 'Non-destructive security, performance, and accessibility publishing filters.',
+        why: 'Hardens production HTML5 output with CSP headers and lazy image loading without mutating your authoring DOM.',
+        how: 'Toggle any transform ON/OFF inside the `◈ Style` tab.',
+        targetSelector: '[data-hs-tab="style"], #htmlStage',
+        placement: 'left',
+        tryItLabel: 'Open Style & Publishing FX Tab',
+        tryItActions: [{ kind: 'click', selector: '[data-hs-tab="style"]' }],
+        liveAppHint: 'Enable `Inject Strict CSP Meta Policy` and switch to `Code | Preview` to see the generated CSP `<meta>` header.',
+        prepareActions: [{ kind: 'click', selector: '#stageHtmlBtn' }, { kind: 'click', selector: '[data-hs-tab="style"]' }]
+      },
+      {
+        id: 'html_wg_5_split',
+        title: 'Open Live Side-by-Side Graph ⇄ HTML5 Split',
+        body: 'Click `◫ Graph ⇄ HTML` to project every semantic landmark, heading, interactive control, CSS rule count, and Lean 4 invariant into the Studio Node Graph alongside the live web page.',
+        what: '100% lossless bidirectional synchronization (`htmlDocumentToSpecGraph` ↔ `specGraphToHtmlDocument`).',
+        why: 'Turns web page DOM architecture into a formally verified procedural graph.',
+        how: 'Click `#hsToggleSplitBtn` to open `html_split` mode and drag the center resizer handle.',
+        targetSelector: '#hsToggleSplitBtn, #htmlStage',
+        placement: 'bottom',
+        tryItLabel: 'Toggle ◫ Graph ⇄ HTML Split',
+        tryItActions: [{ kind: 'click', selector: '#hsToggleSplitBtn' }],
+        liveAppHint: 'Inspect the live DOM landmark DAG on the left while editing the HTML5 page on the right.',
+        prepareActions: [{ kind: 'click', selector: '#stageHtmlBtn' }]
+      },
+      {
+        id: 'html_wg_6_export',
+        title: 'Export Standalone `.html`, `.css` & Binary PDF 1.7',
+        body: 'Click `⬇ .html` for standards-compliant standalone HTML5, `⬇ .css` for the extracted CSS3 stylesheet, `⬇ .pdf` for an ISO 32000-1 PDF 1.7 print document, or `⬆ Import` to load any external `.html` file for instant auditing.',
+        what: 'Zero-dependency multi-format export and external HTML5 import.',
+        why: 'Delivers clean production HTML5/CSS3 plus archival PDF deliverables from one verified source.',
+        how: 'Backed by `serializeHtmlDocument`, `serializeCssRules`, and `htmlDocumentToPdfDocument`.',
+        targetSelector: '#hsExportHtmlBtn, #htmlStage',
+        placement: 'bottom',
+        liveAppHint: 'Import any existing `.html` page via `⬆ Import` to run all 10 WCAG/XSS proofs immediately.',
+        prepareActions: [{ kind: 'click', selector: '#stageHtmlBtn' }]
+      }
+    ],
+    help: {
+      summary: 'Dual-Mode HTML5 & Semantic Web Studio with 14 semantic element tools, sandboxed Desktop/Tablet/Mobile WYSIWYG + Code | Preview split, CSS3 rule inspector, non-destructive CSP/skip-link/lazy-image transforms, binary PDF 1.7 export, and 100% lossless Graph ⇄ HTML sync.',
+      whenToUse: 'Use whenever designing landing pages, documentation portals, dashboards, or auditing external `.html` files for WCAG 2.2 AA and XSS safety.',
+      keyConcepts: [
+        { term: 'Sandboxed Live WYSIWYG Preview', detail: 'Renders inside `iframe[sandbox="allow-same-origin"]` with inline event handlers and scripts stripped while preserving live click-to-select DOM inspection.' },
+        { term: 'Lossless Graph ⇄ HTML5 Sync', detail: '`htmlDocumentToSpecGraph` projects landmarks, headings, controls, and Lean 4 invariants into the Studio Graph and round-trips losslessly.' }
+      ],
+      shortcuts: [
+        { keys: 'Ctrl/Cmd + Z / Y', action: '40-Step HTML5 DOM Undo / Redo' },
+        { keys: 'Delete / Backspace', action: 'Delete selected DOM element' }
+      ],
+      proTips: [
+        'Use `Code | Preview` mode with `Mobile 390px` to verify responsive CSS rules and markup simultaneously.',
+        'Enable `Inject Strict CSP Meta Policy` before exporting standalone `.html` for hardened deployments.'
+      ],
+      docsPath: 'guide-html-studio.html',
+      relatedFeatureIds: ['html_studio_a11y_owl_and_lean4', 'excel_studio_wysiwyg_and_graph_split']
+    },
+    showcase: [
+      { id: 'html_wg_b1', caption: 'Open 🌐 HTML5 Studio with the verified SaaS Landing Page', targetSelector: '#stageHtmlBtn', durationMs: 1800, cursorClick: true, actions: [{ kind: 'click', selector: '#stageHtmlBtn' }] },
+      { id: 'html_wg_b2', caption: 'Inspect the 14-tool semantic HTML5 element rail', targetSelector: '.hs-tool-rail', durationMs: 1800, cursorClick: false, actions: [{ kind: 'pulse', selector: '.hs-tool-rail' }] },
+      { id: 'html_wg_b3', caption: 'Open ◈ Style to inspect attributes, CSS3 rules & Publishing FX', targetSelector: '[data-hs-tab="style"]', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '[data-hs-tab="style"]' }] },
+      { id: 'html_wg_b4', caption: 'Switch to ◫ Graph ⇄ HTML Split for live DOM DAG synchronization', targetSelector: '#hsToggleSplitBtn', durationMs: 2200, cursorClick: true, actions: [{ kind: 'click', selector: '#hsToggleSplitBtn' }] },
+      { id: 'html_wg_b5', caption: 'Export standalone .html, .css, or Binary PDF 1.7 directly from the toolbar', targetSelector: '#hsExportHtmlBtn', durationMs: 1700, cursorClick: false, actions: [{ kind: 'pulse', selector: '#hsExportHtmlBtn' }] }
+    ]
+  },
+  {
+    id: 'html_studio_a11y_owl_and_lean4',
+    title: 'Formal Lean 4 HTML5 WCAG & XSS Proofs, OWL 2 DOM Ontology & 1-Click Auto-Repair',
+    shortTitle: 'HTML5 Proofs',
+    tagline: 'Prove 10 HTML5 correctness theorems (landmarks, monotonic headings, img alt, interactive labels, zero XSS, OWL 2 consistency) with 0-sorry Lean 4.14.0 specs, CLI & 5 MCP tools',
+    category: 'verification',
+    difficulty: 'advanced',
+    estimatedMinutes: 7,
+    order: 57,
+    stageModes: ['html'],
+    learningPresetKey: 'counter',
+    tags: ['html', 'html5', 'wcag', 'a11y', 'xss', 'csp', 'lean4', 'owl', 'shacl', 'auto-repair', 'cli', 'mcp'],
+    steps: [
+      {
+        id: 'html_pr_1_open_proofs',
+        title: 'Inspect All 10 Formal HTML5 + WCAG + XSS Theorems',
+        body: 'Click the `✓ 10/10 QED` status pill or the `λ 10/10` inspector tab to inspect every live Lean 4 verification obligation covering doctype/lang, unique IDs, single `<main>`, monotonic headings, `img[alt]`, accessible interactive names, zero XSS, internal anchors, CSS3 rules, and OWL consistency.',
+        what: 'Continuous formal verification of HTML Living Standard, WCAG 2.2 AA, and CSP/XSS invariants.',
+        why: 'Catches accessibility regressions, broken `#id` links, and XSS vectors before code ever ships.',
+        how: 'Powered by `verifyHtmlDocument` in `@leanui/core/html-studio`.',
+        targetSelector: '[data-hs-tab="proofs"], #htmlStage',
+        placement: 'left',
+        tryItLabel: 'Open λ 10/10 Proofs',
+        tryItActions: [{ kind: 'click', selector: '#stageHtmlBtn' }, { kind: 'click', selector: '[data-hs-tab="proofs"]' }],
+        liveAppHint: 'Click `λ 10/10` to inspect each theorem card and live metrics.',
+        prepareActions: [{ kind: 'click', selector: '#stageHtmlBtn' }, { kind: 'click', selector: '[data-hs-tab="proofs"]' }]
+      },
+      {
+        id: 'html_pr_2_lean4_spec',
+        title: 'Inspect the Machine-Checked Lean 4.14.0 Specification',
+        body: 'Review the generated `LeanUI.HtmlStudio` Lean 4.14.0 proof module containing `html_valid_doctype_and_lang`, `html_wcag_heading_hierarchy`, `html_xss_security_clean`, and `html_master_certification` with zero `sorry`.',
+        what: 'Standalone Lean 4 file verified directly by the Lean 4.14.0 kernel.',
+        why: 'Provides a cryptographically verifiable accessibility and security certificate for web releases.',
+        how: 'Click `⬇ .lean` to export the specification.',
+        targetSelector: '.hs-lean-preview, #htmlStage',
+        placement: 'left',
+        liveAppHint: 'Export `.lean` and run `lean page.lean` in CI.',
+        prepareActions: [{ kind: 'click', selector: '#stageHtmlBtn' }, { kind: 'click', selector: '[data-hs-tab="proofs"]' }]
+      },
+      {
+        id: 'html_pr_3_ontology',
+        title: 'Query the Reusable OWL 2 / SHACL HTML5 DOM Knowledge Graph',
+        body: 'Switch to the `🕸 OWL` tab to explore every HTML5 document, semantic landmark, heading, interactive control, and CSS rule as an inferred OWL 2 RL + SHACL knowledge graph with `html:contains`, `html:referencesId`, and `html:labelsControl` triples.',
+        what: 'Shared `@leanui/core/ontology` semantic reasoner with RDF Turtle (`.ttl`) and JSON-LD (`.jsonld`) export.',
+        why: 'Enables structural semantic queries across HTML5 pages and the LeanUI Core Graph.',
+        how: 'Toggle between `HTML5 DOM KG` and `LeanUI Core Graph` or filter by predicate.',
+        targetSelector: '[data-hs-tab="ontology"], #htmlStage',
+        placement: 'left',
+        liveAppHint: 'Filter triples by `html:referencesId` or `html:labelsControl` to trace anchor and form bindings.',
+        prepareActions: [{ kind: 'click', selector: '#stageHtmlBtn' }, { kind: 'click', selector: '[data-hs-tab="ontology"]' }]
+      },
+      {
+        id: 'html_pr_4_auto_repair',
+        title: 'Run 1-Click Deterministic Auto-Repair on Broken HTML',
+        body: 'Import any legacy `.html` file containing `<script>` XSS tags, inline `onclick` handlers, missing `<main>`, duplicate `<h1>`, missing `alt` text, or broken `#anchors`, and click `✨ Auto-Repair` to deterministically heal it back to `10/10 QED`.',
+        what: 'Deterministic repair pass for doctype, XSS sanitization, landmark wrapping, heading normalization, alt/aria labels, and anchor healing.',
+        why: 'Modernizes and secures legacy HTML pages in a single click.',
+        how: 'Backed by `autoRepairHtmlDocument` in `@leanui/core/html-studio`.',
+        targetSelector: '#hsAutoRepairBtn, #htmlStage',
+        placement: 'left',
+        liveAppHint: 'Click `✨ Auto-Repair` anytime a theorem shows FAILED to heal the document automatically.',
+        prepareActions: [{ kind: 'click', selector: '#stageHtmlBtn' }, { kind: 'click', selector: '[data-hs-tab="proofs"]' }]
+      },
+      {
+        id: 'html_pr_5_lean4',
+        title: 'Verify & Export via CLI (`leanui html`) and 5 Rule 11 MCP Tools',
+        body: 'Run `leanui html saas_landing_page --html out.html --css out.css --pdf out.pdf --ttl out.ttl --lean out.lean && lean out.lean` in CI, or call the 5 `leanui_html_*` MCP tools (145 total MCP tools) from AI agents.',
+        what: '100% parity across Browser Studio IDE, Node CLI, and JSON-RPC MCP Server.',
+        why: 'Guarantees identical HTML5 verification and export results everywhere.',
+        how: 'All surfaces run the exact same zero-DOM `@leanui/core/html-studio` engine.',
+        targetSelector: '#hsProofPillBtn, #htmlStage',
+        placement: 'bottom',
+        liveAppHint: 'Try `leanui html semantic_docs_portal --html docs.html --lean docs.lean` in your terminal.',
+        prepareActions: [{ kind: 'click', selector: '#stageHtmlBtn' }]
+      },
+      {
+        id: 'html_pr_6_summary',
+        title: 'HTML5 Certification Workflow Complete',
+        body: 'You now master LeanUI Dual-Mode HTML5 Studio: semantic WYSIWYG & Code Split, responsive viewports, CSS3 rules, non-destructive CSP/a11y transforms, OWL 2 DOM KG, and 10/10 Lean 4 proofs.',
+        what: 'End-to-end formally verified web authoring workflow.',
+        why: 'Every exported `.html`, `.css`, `.pdf`, `.ttl`, and `.lean` artifact stays provably accessible and XSS-free.',
+        how: 'Combine HTML5 Studio with Vector, Markdown, PDF, and Excel Studios for unified multi-format publishing.',
+        targetSelector: '#htmlStage',
+        placement: 'auto',
+        liveAppHint: 'Click Finish to return to your verified HTML5 page.',
+        prepareActions: [{ kind: 'click', selector: '#stageHtmlBtn' }]
+      }
+    ],
+    help: {
+      summary: 'Formal Lean 4 HTML5 verification (10/10 QED), WCAG 2.2 AA & zero-XSS static guarantees, reusable OWL 2 / SHACL DOM ontology, 1-click Auto-Repair, CLI (`leanui html`), and 5 Rule 11 MCP tools (145 total).',
+      whenToUse: 'Use whenever auditing web pages, landing pages, or imported `.html` files for accessibility, CSP/XSS safety, semantic structure, and Lean 4 certification.',
+      keyConcepts: [
+        { term: '10 Formal HTML5 + WCAG + XSS Theorems', detail: 'Verifies doctype/lang/viewport, unique IDs, single `<main>` + landmarks, monotonic heading outline, `img[alt]`, accessible interactive names & tab order, zero XSS, internal anchors, CSS3 rules, and OWL consistency.' },
+        { term: '1-Click Auto-Repair & Lean 4 Kernel Cert', detail: 'Deterministically heals broken legacy HTML and emits a standalone `.lean` certificate verified directly by Lean 4.14.0.' }
+      ],
+      shortcuts: [
+        { keys: '✓ 10/10 QED Pill', action: 'Open the 10-theorem Lean 4 Proofs & Auto-Repair inspector' }
+      ],
+      proTips: [
+        'Run `leanui html saas_landing_page --html index.html --lean index.lean && lean index.lean` in CI to formally certify every static web deploy.',
+        'Switch the OWL tab between `HTML5 DOM KG` and `LeanUI Core Graph` to query cross-domain semantic relationships.'
+      ],
+      docsPath: 'guide-html-studio.html',
+      relatedFeatureIds: ['html_studio_wysiwyg_and_graph_split', 'excel_studio_ooxml_owl_and_lean4']
+    },
+    showcase: [
+      { id: 'html_pr_b1', caption: 'Open 🌐 HTML5 Studio and switch to the 🕸 OWL Semantic Ontology tab', targetSelector: '[data-hs-tab="ontology"]', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '#stageHtmlBtn' }, { kind: 'click', selector: '[data-hs-tab="ontology"]' }] },
+      { id: 'html_pr_b2', caption: 'Inspect inferred HTML5 DOM OWL classes and html:contains triples', targetSelector: '.hs-right-body', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.hs-right-body' }] },
+      { id: 'html_pr_b3', caption: 'Open λ 10/10 Proofs to verify all 10 formal HTML5 & WCAG theorems', targetSelector: '[data-hs-tab="proofs"]', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-hs-tab="proofs"]' }] },
+      { id: 'html_pr_b4', caption: 'Inspect the generated Lean 4.14.0 specification preview', targetSelector: '.hs-lean-preview', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.hs-lean-preview' }] },
+      { id: 'html_pr_b5', caption: 'Export the Lean 4 certificate directly with ⬇ .lean', targetSelector: '#hsExportLeanBtn', durationMs: 1600, cursorClick: false, actions: [{ kind: 'pulse', selector: '#hsExportLeanBtn' }] }
+    ]
   }
 ];

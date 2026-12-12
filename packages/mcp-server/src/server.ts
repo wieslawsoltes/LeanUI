@@ -192,6 +192,10 @@ import {
   EXCEL_STUDIO_MCP_TOOLS,
   handleExcelStudioMcpTool
 } from './excel-studio-tools.js';
+import {
+  HTML_STUDIO_MCP_TOOLS,
+  handleHtmlStudioMcpTool
+} from './html-studio-tools.js';
 
 export interface LeanUIMcpServerOptions {
   leanProjectDir?: string;
@@ -868,7 +872,8 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   ...CAD_ONTOLOGY_MCP_TOOLS,
   ...PDF_STUDIO_MCP_TOOLS,
   ...MARKDOWN_STUDIO_MCP_TOOLS,
-  ...EXCEL_STUDIO_MCP_TOOLS
+  ...EXCEL_STUDIO_MCP_TOOLS,
+  ...HTML_STUDIO_MCP_TOOLS
 ];
 
 export const LEANUI_MCP_RESOURCES: McpResourceDefinition[] = [
@@ -3010,6 +3015,14 @@ export class LeanUIMcpServer {
           }
         });
         if (xlRes) return xlRes;
+        const htmlRes = await handleHtmlStudioMcpTool(name, args, {
+          getActiveGraph: () => this.graph,
+          setActiveGraph: (g) => {
+            this.graph = g;
+            this.syncActiveGraphToSolution();
+          }
+        });
+        if (htmlRes) return htmlRes;
         return toolJsonResult({ error: `Unknown tool '${name}'` }, true);
       }
     }

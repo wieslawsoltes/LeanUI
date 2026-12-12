@@ -25,6 +25,7 @@ import './styles/cad-studio.css';
 import './styles/pdf-studio.css';
 import './styles/markdown-studio.css';
 import './styles/excel-studio.css';
+import './styles/html-studio.css';
 import './styles/tutorials.css';
 import './styles/ide-workbench.css';
 
@@ -244,6 +245,10 @@ import {
   handleExcelStageKeydown,
   renderExcelStudioStage
 } from './ui/excel-studio-stage.js';
+import {
+  handleHtmlStageKeydown,
+  renderHtmlStudioStage
+} from './ui/html-studio-stage.js';
 import { initDebuggerPanel, renderDebuggerPanel } from './ui/debugger.js';
 import { openDiagramExportDialog } from './ui/diagram-export.js';
 import {
@@ -501,6 +506,11 @@ const callbacks: StudioCallbacks = {
       renderExcelStudioStage(state, callbacks, {
         isSplit: state.centerStageMode === 'excel_split',
         onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'excel_split' ? 'excel' : 'excel_split')
+      });
+    } else if (state.centerStageMode === 'html' || state.centerStageMode === 'html_split') {
+      renderHtmlStudioStage(state, callbacks, {
+        isSplit: state.centerStageMode === 'html_split',
+        onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'html_split' ? 'html' : 'html_split')
       });
     }
   },
@@ -923,7 +933,9 @@ function renderDocumentTabs(): void {
   const isMarkdownMode = mode === 'markdown' || isMarkdownSplit;
   const isExcelSplit = mode === 'excel_split';
   const isExcelMode = mode === 'excel' || isExcelSplit;
-  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && (mode === 'graph' || mode === 'design' || isDesignSplit || isLuiMode || isVectorMode || isRasterMode || isCadMode || isPdfMode || isMarkdownMode || isExcelMode || mode === 'code'));
+  const isHtmlSplit = mode === 'html_split';
+  const isHtmlMode = mode === 'html' || isHtmlSplit;
+  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && (mode === 'graph' || mode === 'design' || isDesignSplit || isLuiMode || isVectorMode || isRasterMode || isCadMode || isPdfMode || isMarkdownMode || isExcelMode || isHtmlMode || mode === 'code'));
 
   const emptyEl = document.getElementById('workspaceEmptyStage');
   if (emptyEl) emptyEl.hidden = !showEmptyStage;
@@ -938,12 +950,13 @@ function renderDocumentTabs(): void {
     stageHostEl.classList.toggle('is-pdf-split', !showEmptyStage && isPdfSplit);
     stageHostEl.classList.toggle('is-markdown-split', !showEmptyStage && isMarkdownSplit);
     stageHostEl.classList.toggle('is-excel-split', !showEmptyStage && isExcelSplit);
+    stageHostEl.classList.toggle('is-html-split', !showEmptyStage && isHtmlSplit);
   }
 
-  getRequiredEl('canvasViewport').hidden = showEmptyStage || (mode !== 'graph' && !isDesignSplit && !isLuiSplit && !isVectorSplit && !isRasterSplit && !isCadSplit && !isPdfSplit && !isMarkdownSplit && !isExcelSplit);
+  getRequiredEl('canvasViewport').hidden = showEmptyStage || (mode !== 'graph' && !isDesignSplit && !isLuiSplit && !isVectorSplit && !isRasterSplit && !isCadSplit && !isPdfSplit && !isMarkdownSplit && !isExcelSplit && !isHtmlSplit);
   const splitResizerEl = document.getElementById('designSplitResizer');
   if (splitResizerEl) {
-    splitResizerEl.hidden = showEmptyStage || (!isDesignSplit && !isLuiSplit && !isVectorSplit && !isRasterSplit && !isCadSplit && !isPdfSplit && !isMarkdownSplit && !isExcelSplit);
+    splitResizerEl.hidden = showEmptyStage || (!isDesignSplit && !isLuiSplit && !isVectorSplit && !isRasterSplit && !isCadSplit && !isPdfSplit && !isMarkdownSplit && !isExcelSplit && !isHtmlSplit);
     splitResizerEl.title = isLuiSplit
       ? 'Drag to resize Graph / .lui Editor split (double-click to reset)'
       : isVectorSplit
@@ -958,7 +971,9 @@ function renderDocumentTabs(): void {
                 ? 'Drag to resize Graph / Markdown Studio split (double-click to reset)'
                 : isExcelSplit
                   ? 'Drag to resize Graph / Excel Studio split (double-click to reset)'
-                  : 'Drag to resize Graph / Design split (double-click for 50/50)';
+                  : isHtmlSplit
+                    ? 'Drag to resize Graph / HTML5 Studio split (double-click to reset)'
+                    : 'Drag to resize Graph / Design split (double-click for 50/50)';
   }
   const designStageEl = document.getElementById('designStage');
   if (designStageEl) designStageEl.hidden = showEmptyStage || (mode !== 'design' && !isDesignSplit);
@@ -976,6 +991,8 @@ function renderDocumentTabs(): void {
   if (markdownStageEl) markdownStageEl.hidden = showEmptyStage || !isMarkdownMode;
   const excelStageEl = document.getElementById('excelStage');
   if (excelStageEl) excelStageEl.hidden = showEmptyStage || !isExcelMode;
+  const htmlStageEl = document.getElementById('htmlStage');
+  if (htmlStageEl) htmlStageEl.hidden = showEmptyStage || !isHtmlMode;
   const codeDocStageEl = document.getElementById('codeDocumentStage');
   if (codeDocStageEl) codeDocStageEl.hidden = showEmptyStage || mode !== 'code';
 
@@ -1012,7 +1029,8 @@ function renderDocumentTabs(): void {
       (btn.dataset.stageMode === 'cad' && mode === 'cad_split') ||
       (btn.dataset.stageMode === 'pdf' && mode === 'pdf_split') ||
       (btn.dataset.stageMode === 'markdown' && mode === 'markdown_split') ||
-      (btn.dataset.stageMode === 'excel' && mode === 'excel_split');
+      (btn.dataset.stageMode === 'excel' && mode === 'excel_split') ||
+      (btn.dataset.stageMode === 'html' && mode === 'html_split');
     btn.classList.toggle('active', !showEmptyStage && isMatch);
   });
 
@@ -1053,6 +1071,8 @@ function renderDocumentTabs(): void {
       markdown_split: '📝 MD',
       excel: '📊 Excel',
       excel_split: '📊 Excel',
+      html: '🌐 HTML',
+      html_split: '🌐 HTML',
       code: 'Code',
       spatial_canvas: 'Canvas',
       appflow: 'Flow',
@@ -1131,6 +1151,14 @@ function renderDocumentTabs(): void {
     if (mode === 'excel_split') {
       requestAnimationFrame(() => callbacks.renderEdges());
     }
+  } else if (mode === 'html' || mode === 'html_split') {
+    renderHtmlStudioStage(state, callbacks, {
+      isSplit: mode === 'html_split',
+      onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'html_split' ? 'html' : 'html_split')
+    });
+    if (mode === 'html_split') {
+      requestAnimationFrame(() => callbacks.renderEdges());
+    }
   } else if (mode === 'spatial_canvas') {
     renderSpatialCanvasStage(state, callbacks);
   } else if (mode === 'design' || isDesignSplit) {
@@ -1160,7 +1188,7 @@ function renderDocumentTabs(): void {
 }
 
 function setCenterStageMode(
-  mode: 'graph' | 'design_split' | 'design' | 'lui_split' | 'lui_code' | 'vector' | 'vector_split' | 'raster' | 'raster_split' | 'cad' | 'cad_split' | 'pdf' | 'pdf_split' | 'markdown' | 'markdown_split' | 'excel' | 'excel_split' | 'code' | 'spatial_canvas' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'testing' | 'prototype' | 'stages',
+  mode: 'graph' | 'design_split' | 'design' | 'lui_split' | 'lui_code' | 'vector' | 'vector_split' | 'raster' | 'raster_split' | 'cad' | 'cad_split' | 'pdf' | 'pdf_split' | 'markdown' | 'markdown_split' | 'excel' | 'excel_split' | 'html' | 'html_split' | 'code' | 'spatial_canvas' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'testing' | 'prototype' | 'stages',
   opts?: { moduleId?: string; pinModules?: string[]; codeTarget?: CodeTarget }
 ): void {
   const prevMode = state.centerStageMode;
@@ -3892,6 +3920,7 @@ function bootstrap(): void {
   document.getElementById('stagePdfBtn')?.addEventListener('click', () => setCenterStageMode('pdf'));
   document.getElementById('stageMarkdownBtn')?.addEventListener('click', () => setCenterStageMode('markdown'));
   document.getElementById('stageExcelBtn')?.addEventListener('click', () => setCenterStageMode('excel'));
+  document.getElementById('stageHtmlBtn')?.addEventListener('click', () => setCenterStageMode('html'));
   document.getElementById('stageCodeBtn')?.addEventListener('click', () => setCenterStageMode('code'));
   loadDocSplitPrefs(state);
   loadCodegenConfig(state);
@@ -4044,6 +4073,12 @@ function bootstrap(): void {
         onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'excel_split' ? 'excel' : 'excel_split')
       });
       if (handled) return;
+    } else if (state.centerStageMode === 'html' || state.centerStageMode === 'html_split') {
+      const handled = handleHtmlStageKeydown(e, state, callbacks, {
+        isSplit: state.centerStageMode === 'html_split',
+        onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'html_split' ? 'html' : 'html_split')
+      });
+      if (handled) return;
     }
   });
   window.addEventListener('leanui:open-all-outputs-split', () => {
@@ -4066,7 +4101,8 @@ function bootstrap(): void {
       const isPdf = stageHostForSplit.classList.contains('is-pdf-split');
       const isMd = stageHostForSplit.classList.contains('is-markdown-split');
       const isXl = stageHostForSplit.classList.contains('is-excel-split');
-      const varLeft = isLui ? '--lui-split-left' : isVec ? '--vector-split-left' : isRst ? '--raster-split-left' : isCad ? '--cad-split-left' : isPdf ? '--pdf-split-left' : isMd ? '--markdown-split-left' : isXl ? '--excel-split-left' : '--vd-split-left';
+      const isHtml = stageHostForSplit.classList.contains('is-html-split');
+      const varLeft = isLui ? '--lui-split-left' : isVec ? '--vector-split-left' : isRst ? '--raster-split-left' : isCad ? '--cad-split-left' : isPdf ? '--pdf-split-left' : isMd ? '--markdown-split-left' : isXl ? '--excel-split-left' : isHtml ? '--html-split-left' : '--vd-split-left';
       const varTop = isLui ? '--lui-split-top' : '--vd-split-top';
       const onMove = (me: PointerEvent) => {
         if (isVertical) {

@@ -97,7 +97,10 @@ const STEP_SCREENS = {
   md_pr_5_lean4: { id: 'markdown-studio-ontology-lean4', cap: 'Live Source | Preview Split, Reusable OWL 2 / SHACL Markdown Ontology & 10 Formal Lean 4 Proofs' },
   xl_wg_1_open: { id: 'excel-studio-wysiwyg', cap: 'Dual-Mode Microsoft Excel Studio — Live Financial P&L Model, Formula Bar, Embedded SVG Charts & 10/10 Lean 4 QED' },
   xl_wg_5_split: { id: 'excel-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ Microsoft Excel Split — Lossless Bidirectional Formula DAG Sync' },
-  xl_pr_5_lean4: { id: 'excel-studio-ontology-lean4', cap: 'Reusable OWL 2 / SHACL Excel Formula Knowledge Graph & 10 Formal Lean 4 Excel Proofs (0 Sorry)' }
+  xl_pr_5_lean4: { id: 'excel-studio-ontology-lean4', cap: 'Reusable OWL 2 / SHACL Excel Formula Knowledge Graph & 10 Formal Lean 4 Excel Proofs (0 Sorry)' },
+  html_wg_1_open: { id: 'html-studio-wysiwyg', cap: 'Dual-Mode HTML5 & Semantic Web Studio — Sandboxed WYSIWYG Preview, 14 Semantic Element Tools, DOM Tree & 10/10 Lean 4 QED' },
+  html_wg_5_split: { id: 'html-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ HTML5 Split — Lossless Bidirectional DOM DAG Sync' },
+  html_pr_5_lean4: { id: 'html-studio-ontology-lean4', cap: 'Live Code | Preview Split, Reusable OWL 2 / SHACL HTML5 DOM Ontology & 10 Formal Lean 4 WCAG/XSS Proofs' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

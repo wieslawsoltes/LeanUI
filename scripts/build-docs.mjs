@@ -130,6 +130,7 @@ const DOC_SECTIONS = [
       { file: 'guide-pdf-studio.md', slug: 'guide-pdf-studio', label: 'Dual-Mode PDF 1.7 / PDF/A-2b Studio (AcroForm + OCG ⇄ Graph + Lean 4)', badge: 'New' },
       { file: 'guide-markdown-studio.md', slug: 'guide-markdown-studio', label: 'Dual-Mode Markdown Studio (GFM + Mermaid + PDF 1.7 ⇄ Graph + Lean 4)', badge: 'New' },
       { file: 'guide-excel-studio.md', slug: 'guide-excel-studio', label: 'Dual-Mode Microsoft Excel Studio (.xlsx OOXML + Formulas + Charts ⇄ Graph + Lean 4)', badge: 'New' },
+      { file: 'guide-html-studio.md', slug: 'guide-html-studio', label: 'Dual-Mode HTML5 & Semantic Web Studio (WYSIWYG / Code + CSS3 + WCAG ⇄ Graph + Lean 4)', badge: 'New' },
       { file: 'guide-guided-tutorials-and-showcases.md', slug: 'guide-guided-tutorials-and-showcases', label: 'Guided Visual Tutorials & Showcases (Rule 12)', badge: 'Rule 12' },
       { file: 'guide-ide-state-manager.md', slug: 'guide-ide-state-manager', label: 'IDE State & Snapshot Manager', badge: 'New' },
       { file: 'guide-ui-ux-hierarchy-and-toolbar-system.md', slug: 'guide-ui-ux-hierarchy-and-toolbar-system', label: 'UI/UX Hierarchy & Command Bar (Rule 9)', badge: 'Rules' },

@@ -4,7 +4,7 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 
 <!-- screen: track-design-canvas | Track 3 Live Studio Screen · Vector Design Split, Artboards, Tokens & Figma Export -->
 
-## Included Feature Tutorials (11 Modules)
+## Included Feature Tutorials (12 Modules)
 
 1. **WYSIWYG Vector Design Canvas** (6 steps · 5 showcase beats · `beginner`)
 2. **Side-by-Side Graph | Design Split** (6 steps · 5 showcase beats · `beginner`)
@@ -17,6 +17,7 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 9. **Dual-Mode PDF 1.7 / PDF/A-2b Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `intermediate`)
 10. **Dual-Mode Markdown Studio (GFM WYSIWYG / Source ⇄ Graph)** (6 steps · 5 showcase beats · `intermediate`)
 11. **Dual-Mode Microsoft Excel Studio: Live Formula Engine, Charts & Graph ⇄ Workbook Split** (6 steps · 5 showcase beats · `intermediate`)
+12. **Dual-Mode HTML5 & Semantic Web Studio: Sandboxed WYSIWYG / Code & Graph ⇄ HTML Split** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -1030,4 +1031,106 @@ Click `⬇ .xlsx` to download a genuine ECMA-376 PKZIP OpenXML workbook that ope
 
 - **Pro Tip:** Use Named Ranges (e.g. `TaxRate`, `QuarterlyRevenue`) inside formulas so both Excel and the Lean 4 verifier keep semantic intent explicit.
 - **Pro Tip:** Switch between the 4 built-in templates (`Financial P&L Model`, `Inventory & BOM Tracker`, `Project KPI Scorecard`, `Blank Workbook`) from the top-left selector.
+
+---
+
+## 12. Dual-Mode HTML5 & Semantic Web Studio: Sandboxed WYSIWYG / Code & Graph ⇄ HTML Split
+
+> **Author modern WCAG 2.2 AA semantic HTML5 + CSS3 pages visually or in raw code with 14 element tools, Desktop/Tablet/Mobile viewports, PDF 1.7 export & lossless Graph ⇄ HTML sync**
+> **Difficulty:** `intermediate` · **Estimated Time:** `8 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Dual-Mode HTML5 & Semantic Web Studio with 14 semantic element tools, sandboxed Desktop/Tablet/Mobile WYSIWYG + Code | Preview split, CSS3 rule inspector, non-destructive CSP/skip-link/lazy-image transforms, binary PDF 1.7 export, and 100% lossless Graph ⇄ HTML sync.
+
+**When to use:** Use whenever designing landing pages, documentation portals, dashboards, or auditing external `.html` files for WCAG 2.2 AA and XSS safety.
+
+### Key Concepts
+
+- **Sandboxed Live WYSIWYG Preview:** Renders inside `iframe[sandbox="allow-same-origin"]` with inline event handlers and scripts stripped while preserving live click-to-select DOM inspection.
+- **Lossless Graph ⇄ HTML5 Sync:** `htmlDocumentToSpecGraph` projects landmarks, headings, controls, and Lean 4 invariants into the Studio Graph and round-trips losslessly.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open Dual-Mode HTML5 & Semantic Web Studio
+
+Click `🌐 HTML` in the top stage bar to launch LeanUI’s HTML5 Studio loaded with a modern, WCAG 2.2 AA verified SaaS Landing Page inside a live sandboxed browser viewport.
+
+- **What:** Zero-DOM pure-TS HTML5 tokenizer, tree builder, CSS3 cascade serializer, and sandboxed live WYSIWYG preview.
+- **Why:** Builds semantic landmarks (`<header>`, `<nav>`, `<main>`, `<section>`, `<article>`, `<footer>`) with mathematical accessibility and security guarantees.
+- **How:** Powered by `@leanui/core/html-studio` (`createHtmlDocumentFromTemplate` + `serializeHtmlDocument`).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Switch between SaaS Landing, Semantic Docs Portal, Reliability Dashboard, and Blank HTML5 from the top selector.
+
+<!-- screen: html-studio-wysiwyg | Dual-Mode HTML5 & Semantic Web Studio — Sandboxed WYSIWYG Preview, 14 Semantic Element Tools, DOM Tree & 10/10 Lean 4 QED -->
+
+#### Step 2: Insert Semantic Elements from the 14-Tool Left Rail
+
+Click any tool on the left rail (`hdr`, `nav`, `sec`, `h2`, `p`, `btn`, `a`, `img`, `frm`, `dtl`, `tbl`, `art`, `ftr`) to insert accessible HTML5 landmarks, forms with `<label for>`, `<details>` disclosures, or `<table>` blocks with `<caption>` and `<th scope="col">`.
+
+- **What:** 14 semantic HTML5 element presets following Modern Web Guidance best practices.
+- **Why:** Native HTML5 elements provide keyboard navigation, ARIA roles, and screen-reader semantics out of the box.
+- **How:** Every insertion commits an immutable snapshot onto the 40-step Undo/Redo stack (`Ctrl+Z` / `Ctrl+Y`).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click any element directly inside the live preview frame to select it in the DOM inspector.
+
+#### Step 3: Switch Between WYSIWYG, Code | Preview & Responsive Viewports
+
+Use `#hsViewModeSelect` to toggle between `WYSIWYG`, side-by-side `Code | Preview`, and `Raw HTML`, and switch `#hsViewportSelect` across `Desktop`, `Tablet 768px`, and `Mobile 390px`.
+
+- **What:** Live bidirectional HTML5 code and responsive viewport preview over a single canonical DOM AST.
+- **Why:** Lets you verify mobile reflow and inspect clean serialized markup side-by-side in real time.
+- **How:** Clicking `Apply HTML` re-parses edited markup through `parseHtmlToDocument()`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Try `Code | Preview` with `Mobile 390px` to verify responsive layout and semantic markup together.
+
+#### Step 4: Inspect Attributes, CSS3 Rules & Non-Destructive Publishing FX
+
+Open the `◈ Style` inspector tab to edit element text, `id`, and `class`, inspect parsed CSS3 rules, and toggle non-destructive publishing transforms (`Inject WCAG Skip-to-Main Link`, `Inject Strict CSP Meta Policy`, `Enforce Lazy Image Loading`, `Minify HTML5 & CSS Output`).
+
+- **What:** Non-destructive security, performance, and accessibility publishing filters.
+- **Why:** Hardens production HTML5 output with CSP headers and lazy image loading without mutating your authoring DOM.
+- **How:** Toggle any transform ON/OFF inside the `◈ Style` tab.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Enable `Inject Strict CSP Meta Policy` and switch to `Code | Preview` to see the generated CSP `<meta>` header.
+
+#### Step 5: Open Live Side-by-Side Graph ⇄ HTML5 Split
+
+Click `◫ Graph ⇄ HTML` to project every semantic landmark, heading, interactive control, CSS rule count, and Lean 4 invariant into the Studio Node Graph alongside the live web page.
+
+- **What:** 100% lossless bidirectional synchronization (`htmlDocumentToSpecGraph` ↔ `specGraphToHtmlDocument`).
+- **Why:** Turns web page DOM architecture into a formally verified procedural graph.
+- **How:** Click `#hsToggleSplitBtn` to open `html_split` mode and drag the center resizer handle.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Inspect the live DOM landmark DAG on the left while editing the HTML5 page on the right.
+
+<!-- screen: html-studio-graph-split | Side-by-Side Procedural Node Graph ⇄ HTML5 Split — Lossless Bidirectional DOM DAG Sync -->
+
+#### Step 6: Export Standalone `.html`, `.css` & Binary PDF 1.7
+
+Click `⬇ .html` for standards-compliant standalone HTML5, `⬇ .css` for the extracted CSS3 stylesheet, `⬇ .pdf` for an ISO 32000-1 PDF 1.7 print document, or `⬆ Import` to load any external `.html` file for instant auditing.
+
+- **What:** Zero-dependency multi-format export and external HTML5 import.
+- **Why:** Delivers clean production HTML5/CSS3 plus archival PDF deliverables from one verified source.
+- **How:** Backed by `serializeHtmlDocument`, `serializeCssRules`, and `htmlDocumentToPdfDocument`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Import any existing `.html` page via `⬆ Import` to run all 10 WCAG/XSS proofs immediately.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 🌐 HTML5 Studio with the verified SaaS Landing Page | `#stageHtmlBtn` | 1800ms |
+| 2 | Inspect the 14-tool semantic HTML5 element rail | `.hs-tool-rail` | 1800ms |
+| 3 | Open ◈ Style to inspect attributes, CSS3 rules & Publishing FX | `[data-hs-tab="style"]` | 1900ms |
+| 4 | Switch to ◫ Graph ⇄ HTML Split for live DOM DAG synchronization | `#hsToggleSplitBtn` | 2200ms |
+| 5 | Export standalone .html, .css, or Binary PDF 1.7 directly from the toolbar | `#hsExportHtmlBtn` | 1700ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Ctrl/Cmd + Z / Y` | 40-Step HTML5 DOM Undo / Redo |
+| `Delete / Backspace` | Delete selected DOM element |
+
+- **Pro Tip:** Use `Code | Preview` mode with `Mobile 390px` to verify responsive CSS rules and markup simultaneously.
+- **Pro Tip:** Enable `Inject Strict CSP Meta Policy` before exporting standalone `.html` for hardened deployments.
 
