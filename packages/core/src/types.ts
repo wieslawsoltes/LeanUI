@@ -595,6 +595,8 @@ export interface BaseNode {
   cardHeight?: number;
   /** Non-destructive Vector Design Mode styling/layout overrides (enables full Design Mode on all existing LeanUI nodes without refactoring). */
   designMeta?: NodeDesignMeta;
+  /** Optional lossless serialized Vector Studio node/document metadata for Graph <-> Vector bidirectional sync. */
+  vectorData?: string;
   /** Sizing strategy: 'hug' wraps tightly, 'auto' fits content smartly, 'fixed' honors manual W/H. */
   sizingMode?: NodeSizingMode;
   minWidth?: number;

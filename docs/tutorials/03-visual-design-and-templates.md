@@ -4,13 +4,14 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 
 <!-- screen: track-design-canvas | Track 3 Live Studio Screen · Vector Design Split, Artboards, Tokens & Figma Export -->
 
-## Included Feature Tutorials (5 Modules)
+## Included Feature Tutorials (6 Modules)
 
 1. **WYSIWYG Vector Design Canvas** (6 steps · 5 showcase beats · `beginner`)
 2. **Side-by-Side Graph | Design Split** (6 steps · 5 showcase beats · `beginner`)
 3. **Live Interactive Preview & Multi-Preview** (6 steps · 5 showcase beats · `beginner`)
 4. **Connected Multi-Screen Prototype Player** (6 steps · 5 showcase beats · `intermediate`)
 5. **Figma (.fig), Sketch (.sketch) & Diagram Export** (6 steps · 5 showcase beats · `intermediate`)
+6. **Dual-Mode Vector Graphics Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `beginner`)
 
 ---
 
@@ -400,4 +401,112 @@ Use Export ▾ → Export Diagram (SVG/PNG/PDF) with Light or Dark theme to embe
 
 - **Pro Tip:** Run the 10-Rule Heuristic Auto-Fix in Design Mode before exporting to Figma for clean Auto-Layout frames.
 - **Pro Tip:** Choose "Clean" mode in Diagram Export to export crisp un-dimmed architecture diagrams.
+
+---
+
+## 6. Dual-Mode Vector Graphics Studio (WYSIWYG ⇄ Procedural Graph)
+
+> **Draw with 12 Illustrator/CorelDRAW tools, edit cubic Bézier handles with G¹ tangent coupling, run live Boolean Pathfinders, and sync losslessly with LeanUI’s Visual Node Graph.**
+> **Difficulty:** `beginner` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Full Adobe Illustrator & CorelDRAW-class Dual-Mode Vector Graphics Studio inside LeanUI: 12 drawing tools, cubic Bézier anchor/handle editing, Convert to Curves (Ctrl+Q), live non-destructive Boolean Pathfinder, bidirectional Graph ⇄ Vector split mode, standalone SVG 1.1 export, CLI, and 4 MCP tools.
+
+**When to use:** Use whenever designing icons, emblems, diagrams, illustrations, or procedural vector artwork that requires non-destructive editing and mathematical Lean 4 verification.
+
+### Key Concepts
+
+- **Dual-Mode Graph ⇄ WYSIWYG:** Every artboard, layer, vector shape, live Boolean, and modifier is simultaneously a WYSIWYG object and a connected SpecGraph DAG node.
+- **G¹ Smooth & Symmetric Bézier Handles:** Cubic Bézier control handles stay strictly collinear during interactive editing, satisfying mathematical continuity theorems.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open the ✒ Vector Graphics Studio Stage
+
+Click ✒ Vector in the primary Stage Switcher to launch LeanUI’s full-screen Adobe Illustrator & CorelDRAW-class non-destructive vector artboard.
+
+- **What:** Dedicated Dual-Mode Vector Graphics Studio backed by a zero-DOM reusable `@leanui/core` computational geometry engine.
+- **Why:** Combines direct tactile Bézier illustration with procedural node-graph composability and Lean 4 formal geometry proofs.
+- **How:** Renders pure SVG 1.1 from an immutable VectorDocument DAG with interactive selection, resize, rotate, and Bézier handle overlays.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Switch between Emblem Badge, UI Icon Pack, Technical CAD, or Blank Artboard from the preset selector.
+
+**Shortcut:** `Alt+5`
+
+<!-- screen: vector-studio-wysiwyg-bezier | Dual-Mode Vector Graphics Studio — WYSIWYG Artboard, 12 Illustrator/CorelDRAW Tools, Direct-Select G¹ Cubic Bézier Handles & Inspector -->
+
+#### Step 2: Draw Parametric Shapes & Paths with the 12-Tool Rail
+
+Use the left vertical rail (Select `V`, Direct Select `A`, Pen `P`, Rect `M`, Ellipse `L`, Polygon `Y`, Star `S`, Line `\`, Text `T`, Knife `K`, Eyedropper `I`, Hand `H`) to sketch shapes directly on the artboard.
+
+- **What:** Complete 12-tool Illustrator & CorelDRAW vertical tool rail with single-key shortcuts and grid snapping.
+- **Why:** Keeps the canvas dominant (Rule 9) while making every drawing, cutting, and sampling tool 1 keystroke away.
+- **How:** Drag on the artboard with M/L/Y/S/\ to draw parametric primitives, or click with P (Pen) to place cubic Bézier curves.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Press `M` for Rectangle, `S` for Star, or `P` for Pen Tool, and toggle Grid/Snap in the bottom bar.
+
+**Shortcut:** `V / A / P / M`
+
+#### Step 3: Edit Cubic Bézier Anchors & G¹ Smooth Tangents (`A` & `Ctrl+Q`)
+
+Select any parametric shape and click Ctrl+Q Curves (Convert to Curves), then press `A` (Direct Selection) to drag square corner anchors, round smooth anchors, and cyan cubic tangent handles.
+
+- **What:** Full CorelDRAW `Ctrl+Q` Convert-to-Curves + Illustrator Direct Selection Bézier node & tangent editing.
+- **Why:** Moving one handle on a Smooth or Symmetric anchor automatically maintains G¹ collinearity so curves stay silky-smooth and pass Lean 4 verification.
+- **How:** moveBezierHandle() enforces collinear opposite handles in real time for `smooth` and `symmetric` point types.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click an anchor node in Direct Selection mode to switch between Corner, Smooth, and Symmetric, or insert/delete anchors.
+
+**Shortcut:** `A / Ctrl+Q`
+
+#### Step 4: Combine Shapes Non-Destructively with Live Boolean Pathfinder
+
+Shift+Click two or more shapes (in canvas or Layers) and click ∪ Union, − Subtract, ∩ Intersect, or ⊕ Exclude. Source operands stay 100% live and editable underneath!
+
+- **What:** Non-destructive Boolean Pathfinder DAG (`boolean_op` nodes) rather than destructive flattened geometry.
+- **Why:** You can tweak operand radii, positions, or swap Subtract → Intersect at any time without losing original shapes.
+- **How:** evaluateBooleanOp() evaluates live 2D contour orientation and polygon clipping on every frame.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Inspect the Emblem Badge’s Live Boolean Ring node to switch between Union, Subtract, Intersect, and Exclude live.
+
+#### Step 5: Edit Side-by-Side in Live Procedural Graph ⇄ Vector Split Mode
+
+Click ◫ Graph ⇄ Vector to open LeanUI’s Visual Node Graph beside the WYSIWYG artboard! Every Layer, Shape, Live Boolean, Modifier, and Lean 4 Invariant appears as live connected nodes and wires.
+
+- **What:** 100% bidirectional lossless synchronization between `VectorDocument` and `SpecGraph`.
+- **Why:** Unlocks procedural architecture inspection, visual graph wiring, and seamless round-tripping with LeanUI’s full IDE.
+- **How:** vectorDocumentToSpecGraph() and specGraphToVectorDocument() project and restore every node, layer, and modifier cleanly.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Drag the vertical splitter between the Node Graph and Vector Artboard, or click ↺ Sync to Graph at any time.
+
+<!-- screen: vector-studio-graph-split | Side-by-Side Procedural Node Graph ⇄ WYSIWYG Vector Split — Lossless Bidirectional DAG Sync with Layers, Booleans & Modifiers -->
+
+#### Step 6: Export Publication-Grade SVG 1.1, Lean 4 Spec, CLI & MCP
+
+Click ⬇ .svg for clean standalone SVG 1.1 with gradients, filters & clip-paths, click ⬇ .lean for your sorry-free Lean 4 geometry spec, or run `leanui vector emblem_badge --svg out.svg --lean out.lean` in CLI.
+
+- **What:** Reusable zero-DOM engine running identically in Browser, CLI, Node.js, and 4 MCP tools.
+- **Why:** Lets designers, CI pipelines, and AI agents generate and formally verify vector graphics with identical deterministic output.
+- **How:** renderVectorDocumentToSvg() compiles evaluated geometry, gradients, clip masks, and SVG filters directly.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Automate via MCP with `leanui_vector_create_or_load`, `leanui_vector_edit_and_modify`, `leanui_vector_verify_lean4`, and `leanui_vector_export_svg`.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open ✒ Vector Graphics Studio to view the Emblem Badge artboard | `#stageVectorBtn, #vectorStage` | 1800ms |
+| 2 | Activate Direct Selection (A) to reveal cubic Bézier anchors & G¹ cyan tangent handles | `[data-vec-tool="direct_select"], #vectorStage` | 2100ms |
+| 3 | Toggle ◫ Graph ⇄ Vector Split to inspect the live procedural Vector DAG beside the artboard | `#vsToggleSplitBtn, #vectorStage` | 2200ms |
+| 4 | Open λ Proofs (10/10) to inspect all 10 formal Lean 4 geometric theorems | `[data-vs-tab="proofs"], #vectorStage` | 2000ms |
+| 5 | Return to full WYSIWYG Vector view cleanly | `#vsToggleSplitBtn, #vectorStage` | 1600ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `V / A / P / M / L / Y / S / T / K / I / H` | Switch between all 12 Vector Studio drawing & editing tools |
+| `Ctrl+Q / Cmd+Q` | Convert selected parametric shape into editable cubic Bézier curves |
+
+- **Pro Tip:** Shift+Click multiple shapes in the Layers tree or on canvas to activate the Live Boolean Pathfinder (∪, −, ∩, ⊕).
+- **Pro Tip:** Use the Eyedropper tool (`I`) to copy Fill gradients, Stroke styling, Opacity, and Blend Modes onto your current selection in 1 click.
 

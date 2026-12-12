@@ -2,7 +2,7 @@
 
 Welcome to the **LeanUI Visual Tutorials Documentation Section** — the complete online companion to LeanUI Studio's built-in **Rule 12 Interactive Guided Tutorial, Contextual Help & Automated Showcase System**.
 
-Every single feature in LeanUI Studio (**130 modules**, **854 guided steps**, **727 animated showcase beats**, **15/15 Stage Modes**, **14/14 Dock Panels**, and **66/66 Sample Projects**) is documented here with **real captured live Studio screenshots**, step-by-step **What / Why / How** architectural breakdowns, keyboard shortcuts, and pro tips.
+Every single feature in LeanUI Studio (**132 modules**, **866 guided steps**, **737 animated showcase beats**, **17/17 Stage Modes**, **14/14 Dock Panels**, and **66/66 Sample Projects**) is documented here with **real captured live Studio screenshots**, step-by-step **What / Why / How** architectural breakdowns, keyboard shortcuts, and pro tips.
 
 <!-- screen: hub-overview | LeanUI Studio Learning Hub (Alt+G) — 110/110 Rule 12 Verified Modules, 9 Tracks, and Sandbox vs Live App Mode Switcher -->
 
@@ -35,9 +35,9 @@ Every single one of LeanUI's **66 verified sample projects** includes a dedicate
 | --- | --- | --- | --- | --- |
 | Track 1 | [1. Basics & First Steps](./tutorials-01-basics-and-onboarding.html) | 5 modules | 33 steps | 28 beats |
 | Track 2 | [2. Workspace, Layouts & States](./tutorials-02-workspace-docking-and-states.html) | 12 modules | 72 steps | 60 beats |
-| Track 3 | [3. Visual Design & Prototyping](./tutorials-03-visual-design-and-templates.html) | 5 modules | 30 steps | 25 beats |
+| Track 3 | [3. Visual Design & Prototyping](./tutorials-03-visual-design-and-templates.html) | 6 modules | 36 steps | 30 beats |
 | Track 4 | [4. .lui Language & 45-Target CodeGen](./tutorials-04-lui-language-and-codegen.html) | 11 modules | 67 steps | 56 beats |
-| Track 5 | [5. Formal Proofs, Math & LLVM IR](./tutorials-05-verification-proofs-and-llvm.html) | 5 modules | 30 steps | 25 beats |
+| Track 5 | [5. Formal Proofs, Math & LLVM IR](./tutorials-05-verification-proofs-and-llvm.html) | 6 modules | 36 steps | 30 beats |
 | Track 6 | [6. Simulation, Debugging & Testing](./tutorials-06-testing-debugging-and-vcs.html) | 12 modules | 72 steps | 60 beats |
 | Track 7 | [7. Spatial 3D, VCS & Agentic AI](./tutorials-07-spatial-3d-ai-and-agents.html) | 8 modules | 48 steps | 40 beats |
 | Track 8 | [8. Build Full Solutions From Scratch](./tutorials-08-build-from-scratch-workshops.html) | 6 modules | 40 steps | 37 beats |

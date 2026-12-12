@@ -79,7 +79,10 @@ const STEP_SCREENS = {
   nc_desk_1_open: { id: 'native-compiler-disasm', cap: 'In-Browser LLVM Native Compiler — Real x86-64 & AArch64 Hardware Disassembly, SSA IR & Machine Bytes' },
   nc_desk_4_headers: { id: 'native-compiler-matrix-headers', cap: '5-Platform Native Release Matrix (Linux ELF64, Windows PE32+, macOS Universal, Android .apk, iOS .ipa) & Binary Headers' },
   nc_desk_5_emulator: { id: 'native-compiler-emulator', cap: 'In-Browser x86-64 & AArch64 CPU Emulator — Live Virtual RAM State Slots, Hardware Registers & Bit-Exact Spec Verification' },
-  nc_mob_1_select_apk: { id: 'native-compiler-matrix-headers', cap: 'Android .apk (Dual-ABI arm64-v8a + x86_64 ELF64 .so + DEX 035) & iOS .ipa Mobile Native Packaging in Browser' }
+  nc_mob_1_select_apk: { id: 'native-compiler-matrix-headers', cap: 'Android .apk (Dual-ABI arm64-v8a + x86_64 ELF64 .so + DEX 035) & iOS .ipa Mobile Native Packaging in Browser' },
+  vec_wg_1_open: { id: 'vector-studio-wysiwyg-bezier', cap: 'Dual-Mode Vector Graphics Studio — WYSIWYG Artboard, 12 Illustrator/CorelDRAW Tools, Direct-Select G¹ Cubic Bézier Handles & Inspector' },
+  vec_wg_5_split_sync: { id: 'vector-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ WYSIWYG Vector Split — Lossless Bidirectional DAG Sync with Layers, Booleans & Modifiers' },
+  vec_ml_5_lean4_theorems: { id: 'vector-studio-lean4-modifiers', cap: 'Formal Lean 4 Vector Verification — All 10 Geometric Theorems QED, Sorry-Free .lean Spec, Auto-Repair & Non-Destructive Modifiers' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

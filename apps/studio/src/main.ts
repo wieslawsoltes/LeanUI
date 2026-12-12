@@ -19,6 +19,7 @@ import './styles/testing-studio.css';
 import './styles/ide-state-manager.css';
 import './styles/math-notation.css';
 import './styles/lui-editor.css';
+import './styles/vector-studio.css';
 import './styles/tutorials.css';
 import './styles/ide-workbench.css';
 
@@ -214,6 +215,10 @@ import {
   renderLuiEditorStage,
   syncLuiEditorFromGraph
 } from './ui/lui-editor-stage.js';
+import {
+  handleVectorStageKeydown,
+  renderVectorStudioStage
+} from './ui/vector-studio-stage.js';
 import { initDebuggerPanel, renderDebuggerPanel } from './ui/debugger.js';
 import { openDiagramExportDialog } from './ui/diagram-export.js';
 import {
@@ -441,6 +446,11 @@ const callbacks: StudioCallbacks = {
       renderLuiEditorStage(state, callbacks, {
         isSplit: state.centerStageMode === 'lui_split',
         onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'lui_split' ? 'lui_code' : 'lui_split')
+      });
+    } else if (state.centerStageMode === 'vector' || state.centerStageMode === 'vector_split') {
+      renderVectorStudioStage(state, callbacks, {
+        isSplit: state.centerStageMode === 'vector_split',
+        onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'vector_split' ? 'vector' : 'vector_split')
       });
     }
   },
@@ -851,7 +861,9 @@ function renderDocumentTabs(): void {
   const isDesignSplit = mode === 'design_split';
   const isLuiSplit = mode === 'lui_split';
   const isLuiMode = isLuiSplit || mode === 'lui_code';
-  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && (mode === 'graph' || mode === 'design' || isDesignSplit || isLuiMode || mode === 'code'));
+  const isVectorSplit = mode === 'vector_split';
+  const isVectorMode = mode === 'vector' || isVectorSplit;
+  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && (mode === 'graph' || mode === 'design' || isDesignSplit || isLuiMode || isVectorMode || mode === 'code'));
 
   const emptyEl = document.getElementById('workspaceEmptyStage');
   if (emptyEl) emptyEl.hidden = !showEmptyStage;
@@ -860,20 +872,25 @@ function renderDocumentTabs(): void {
   if (stageHostEl) {
     stageHostEl.classList.toggle('is-design-split', !showEmptyStage && isDesignSplit);
     stageHostEl.classList.toggle('is-lui-split', !showEmptyStage && isLuiSplit);
+    stageHostEl.classList.toggle('is-vector-split', !showEmptyStage && isVectorSplit);
   }
 
-  getRequiredEl('canvasViewport').hidden = showEmptyStage || (mode !== 'graph' && !isDesignSplit && !isLuiSplit);
+  getRequiredEl('canvasViewport').hidden = showEmptyStage || (mode !== 'graph' && !isDesignSplit && !isLuiSplit && !isVectorSplit);
   const splitResizerEl = document.getElementById('designSplitResizer');
   if (splitResizerEl) {
-    splitResizerEl.hidden = showEmptyStage || (!isDesignSplit && !isLuiSplit);
+    splitResizerEl.hidden = showEmptyStage || (!isDesignSplit && !isLuiSplit && !isVectorSplit);
     splitResizerEl.title = isLuiSplit
       ? 'Drag to resize Graph / .lui Editor split (double-click to reset)'
-      : 'Drag to resize Graph / Design split (double-click for 50/50)';
+      : isVectorSplit
+        ? 'Drag to resize Graph / Vector Studio split (double-click to reset)'
+        : 'Drag to resize Graph / Design split (double-click for 50/50)';
   }
   const designStageEl = document.getElementById('designStage');
   if (designStageEl) designStageEl.hidden = showEmptyStage || (mode !== 'design' && !isDesignSplit);
   const luiStageEl = document.getElementById('luiEditorStage');
   if (luiStageEl) luiStageEl.hidden = showEmptyStage || !isLuiMode;
+  const vectorStageEl = document.getElementById('vectorStage');
+  if (vectorStageEl) vectorStageEl.hidden = showEmptyStage || !isVectorMode;
   const codeDocStageEl = document.getElementById('codeDocumentStage');
   if (codeDocStageEl) codeDocStageEl.hidden = showEmptyStage || mode !== 'code';
 
@@ -902,7 +919,10 @@ function renderDocumentTabs(): void {
   getRequiredEl('workflowStage').hidden = state.solutionClosed || mode !== 'stages';
 
   document.querySelectorAll<HTMLButtonElement>('[data-stage-mode]').forEach((btn) => {
-    const isMatch = btn.dataset.stageMode === mode || (btn.dataset.stageMode === 'lui_split' && mode === 'lui_code');
+    const isMatch =
+      btn.dataset.stageMode === mode ||
+      (btn.dataset.stageMode === 'lui_split' && mode === 'lui_code') ||
+      (btn.dataset.stageMode === 'vector' && mode === 'vector_split');
     btn.classList.toggle('active', !showEmptyStage && isMatch);
   });
 
@@ -931,6 +951,8 @@ function renderDocumentTabs(): void {
       design_split: 'Split',
       lui_split: 'λ .lui',
       lui_code: 'λ .lui',
+      vector: '✒ Vector',
+      vector_split: '✒ Vector',
       code: 'Code',
       spatial_canvas: 'Canvas',
       appflow: 'Flow',
@@ -959,6 +981,14 @@ function renderDocumentTabs(): void {
       onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'lui_split' ? 'lui_code' : 'lui_split')
     });
     if (mode === 'lui_split') {
+      requestAnimationFrame(() => callbacks.renderEdges());
+    }
+  } else if (mode === 'vector' || mode === 'vector_split') {
+    renderVectorStudioStage(state, callbacks, {
+      isSplit: mode === 'vector_split',
+      onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'vector_split' ? 'vector' : 'vector_split')
+    });
+    if (mode === 'vector_split') {
       requestAnimationFrame(() => callbacks.renderEdges());
     }
   } else if (mode === 'spatial_canvas') {
@@ -990,7 +1020,7 @@ function renderDocumentTabs(): void {
 }
 
 function setCenterStageMode(
-  mode: 'graph' | 'design_split' | 'design' | 'lui_split' | 'lui_code' | 'code' | 'spatial_canvas' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'testing' | 'prototype' | 'stages',
+  mode: 'graph' | 'design_split' | 'design' | 'lui_split' | 'lui_code' | 'vector' | 'vector_split' | 'code' | 'spatial_canvas' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'testing' | 'prototype' | 'stages',
   opts?: { moduleId?: string; pinModules?: string[]; codeTarget?: CodeTarget }
 ): void {
   const prevMode = state.centerStageMode;
@@ -3716,6 +3746,7 @@ function bootstrap(): void {
   document.getElementById('stageDesignSplitBtn')?.addEventListener('click', () => setCenterStageMode('design_split'));
   document.getElementById('stageDesignBtn')?.addEventListener('click', () => setCenterStageMode('design'));
   document.getElementById('stageLuiSplitBtn')?.addEventListener('click', () => setCenterStageMode('lui_split'));
+  document.getElementById('stageVectorBtn')?.addEventListener('click', () => setCenterStageMode('vector'));
   document.getElementById('stageCodeBtn')?.addEventListener('click', () => setCenterStageMode('code'));
   loadDocSplitPrefs(state);
   loadCodegenConfig(state);
@@ -3831,6 +3862,15 @@ function bootstrap(): void {
       renderDesignCanvasStage(state, getDesignStageCallbacks());
     }
   });
+  window.addEventListener('keydown', (e) => {
+    if (state.centerStageMode === 'vector' || state.centerStageMode === 'vector_split') {
+      const handled = handleVectorStageKeydown(e, state, callbacks, {
+        isSplit: state.centerStageMode === 'vector_split',
+        onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'vector_split' ? 'vector' : 'vector_split')
+      });
+      if (handled) return;
+    }
+  });
   window.addEventListener('leanui:open-all-outputs-split', () => {
     openAllGeneratedOutputsSplit(state, callbacks);
   });
@@ -3845,7 +3885,8 @@ function bootstrap(): void {
       const rect = stageHostForSplit.getBoundingClientRect();
       const isVertical = window.innerWidth <= 760;
       const isLui = stageHostForSplit.classList.contains('is-lui-split');
-      const varLeft = isLui ? '--lui-split-left' : '--vd-split-left';
+      const isVec = stageHostForSplit.classList.contains('is-vector-split');
+      const varLeft = isLui ? '--lui-split-left' : isVec ? '--vector-split-left' : '--vd-split-left';
       const varTop = isLui ? '--lui-split-top' : '--vd-split-top';
       const onMove = (me: PointerEvent) => {
         if (isVertical) {

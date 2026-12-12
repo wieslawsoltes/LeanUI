@@ -4,13 +4,14 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 
 <!-- screen: track-proofs-math | Track 5 Live Studio Screen · Typeset Math Proof Workbench, Gentzen Trees & Lean 4 WASM -->
 
-## Included Feature Tutorials (5 Modules)
+## Included Feature Tutorials (6 Modules)
 
 1. **Formal Proofs & Math Notation Workbench** (6 steps · 5 showcase beats · `intermediate`)
 2. **Proof Trees, Blueprint, Infoview & Lean 4 Kernel** (6 steps · 5 showcase beats · `intermediate`)
 3. **Verification Console & Diagnostic Fixes** (6 steps · 5 showcase beats · `beginner`)
 4. **SSA GraphIR & Proof-Carrying LLVM IR (IrToLean)** (6 steps · 5 showcase beats · `advanced`)
 5. **Rule 8 Atomic Blocks, Sub-Programs & CoW Cloning** (6 steps · 5 showcase beats · `intermediate`)
+6. **Non-Destructive Modifiers, Layers, Clip Masks & Lean 4 Proofs** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -383,4 +384,103 @@ Open Proofs or Console to confirm every atomic and CoW-cloned block passes `lui_
 
 - **Pro Tip:** Use the Palette "Atom" tab to compose completely custom components bottom-up from pure Tier-0 primitives.
 - **Pro Tip:** Save any CoW-customized block via "★ Save Variant" to reuse it across your entire Solution.
+
+---
+
+## 6. Non-Destructive Modifiers, Layers, Clip Masks & Lean 4 Proofs
+
+> **Stack 9 live procedural modifiers (Offset Path, Round Corners, Zig Zag, Pucker/Bloat, Symmetry, Linear/Radial Arrays, Drop Shadow, Blur), manage layers & clip masks, and prove 10 Lean 4 geometry theorems.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Master non-destructive vector workflows in LeanUI: 9 procedural modifiers, multi-layer organization with Clip Masks, Gradient & Blend Mode styling, all 10 Lean 4 geometric theorems, sorry-free `.lean` export, and 1-click Auto-Repair.
+
+**When to use:** Use whenever building reusable procedural assets, multi-layer diagrams, or formally verified graphics that must uphold mathematical and WCAG invariants.
+
+### Key Concepts
+
+- **Non-Destructive Modifier Stack:** 9 pure geometry/filter modifiers evaluated on the fly without overwriting source parametric or Bézier geometry.
+- **10 Formal Lean 4 Geometry Theorems:** Proves DAG acyclicity, Bézier finiteness, G¹ tangent collinearity, non-zero area, `det(M) ≠ 0`, bounds, Boolean closure, modifier bounds, WCAG contrast, and layer closure.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Organize Artwork with Color-Tagged Layers, Locks & Z-Order
+
+Open the ☰ Layers tab in the right inspector rail to create layers (+ Layer), toggle eye visibility, lock background plates, and reorder shapes with ▲/▼ Z-Order buttons.
+
+- **What:** Full multi-layer document hierarchy with per-layer opacity, blend mode, color tag, lock, and Z-order management.
+- **Why:** Keeps complex emblems, UI icon packs, and technical blueprints clean and safe from accidental edits.
+- **How:** Every VectorNode references a closed `layerId` proven valid by Lean 4 theorem `layer_references_closed`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click any layer header to make it the active drawing target for newly created shapes.
+
+#### Step 2: Apply Non-Destructive Layer Clip Masks
+
+Select any closed shape and click ◐ Clip Mask in the Layers header to mask every other object in the active layer cleanly without trimming or destroying geometry.
+
+- **What:** Live SVG `<clipPath>` non-destructive layer masking.
+- **Why:** Lets you reposition masked artwork or swap mask shapes freely while preserving crisp vector edges.
+- **How:** setLayerClipMask() attaches `clipMaskNodeId` to the layer and compiles a deterministic `<clipPath>` on export.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click Clear Mask at any time to restore full unclipped visibility instantly.
+
+#### Step 3: Stack 9 Live Non-Destructive Procedural Modifiers
+
+Switch to ◈ Inspector, choose a modifier (Round Corners, Offset Path, Zig Zag, Pucker & Bloat, Mirror Symmetry, Linear Array, Radial Array, Drop Shadow, Gaussian Blur), and click + Add.
+
+- **What:** Illustrator/CorelDRAW-class non-destructive live effect stack evaluated purely over cubic Bézier geometry.
+- **Why:** Generate bolt-hole radial arrays, icon tile grids, rounded polygons, or symmetrical ornaments from a single master shape.
+- **How:** applyNonDestructiveModifiers() runs each enabled modifier in order without mutating the underlying source geometry.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Toggle any modifier’s checkbox off/on to preview before/after instantaneously.
+
+#### Step 4: Style with Linear/Radial Gradients, Strokes & Blend Modes
+
+In ◈ Inspector, switch Fill Type between None, Solid, Linear Gradient, and Radial Gradient, adjust Stroke width & color, and apply CSS/SVG Blend Modes (`multiply`, `screen`, `overlay`, `difference`).
+
+- **What:** Rich SVG 1.1 paint server & compositing inspector with live color pickers.
+- **Why:** Delivers publication-grade visual polish while exporting clean `<linearGradient>` / `<radialGradient>` definitions.
+- **How:** paintToSvgAttr() compiles every paint server into deterministic `<defs>` entries with zero external dependencies.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Combine a Linear Gradient fill with a Drop Shadow modifier for crisp glass or badge surfaces.
+
+#### Step 5: Verify All 10 Formal Lean 4 Geometric Theorems
+
+Click λ Proofs (10/10) (or the green proof pill in the top bar) to inspect all 10 live theorems: DAG acyclicity, Bézier finiteness, G¹ tangent collinearity, non-zero contour area, invertible affine transforms (`det ≠ 0`), artboard bounds, Boolean arity, bounded modifiers, WCAG text contrast, and layer closure.
+
+- **What:** Continuous formal mathematical verification of vector geometry and typography accessibility.
+- **Why:** Prevents degenerate zero-area contours, singular matrices, broken smooth tangents, infinite modifier blowup, and unreadable contrast before shipping.
+- **How:** verifyVectorDocument() evaluates all 10 predicates and emits a sorry-free Lean 4 specification with integer matrix determinant proofs.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Scroll down in the λ Proofs tab to read the live generated `.lean` formal geometry specification.
+
+<!-- screen: vector-studio-lean4-modifiers | Formal Lean 4 Vector Verification — All 10 Geometric Theorems QED, Sorry-Free .lean Spec, Auto-Repair & Non-Destructive Modifiers -->
+
+#### Step 6: Use 1-Click ✨ Auto-Repair & Undo/Redo Safety
+
+If any manual edit introduces a singular scale, off-artboard placement, broken G¹ tangent, or low WCAG text contrast, click ✨ Auto-Repair to restore 10/10 QED deterministically—and use ↶ Undo / ↷ Redo (`Ctrl+Z` / `Ctrl+Y`) at any time.
+
+- **What:** Deterministic geometric auto-repair paired with full immutable document history.
+- **Why:** Guarantees designers can iterate fearlessly and return to 100% formally verified state in one click.
+- **How:** autoRepairVectorDocument() repairs transforms, tangents, bounds, contrast, and orphan references without data loss.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Run `leanui vector technical_diagram --repair --lean flange.lean` from the terminal for CI verification.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open ✒ Vector Studio and switch to ☰ Layers to inspect multi-layer organization | `[data-vs-tab="layers"], #vectorStage` | 1900ms |
+| 2 | Switch to ◈ Inspector to configure Gradients, Blend Modes & Non-Destructive Modifiers | `[data-vs-tab="inspector"], #vectorStage` | 2000ms |
+| 3 | Inspect the live Round Corners / Drop Shadow non-destructive modifier stack | `#vsAddModifierBtn, #vectorStage` | 1900ms |
+| 4 | Switch to λ Proofs (10/10) to inspect all 10 formal Lean 4 geometric theorems & .lean spec | `[data-vs-tab="proofs"], #vectorStage` | 2200ms |
+| 5 | Verify 1-click ✨ Auto-Repair keeps every theorem 10/10 QED | `#vsAutoRepairBtn, #vectorStage` | 1800ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Ctrl+Z / Ctrl+Y` | Undo / Redo immutable VectorDocument snapshots |
+
+- **Pro Tip:** Use Radial Array on a single bolt hole (as in the Technical CAD preset) to maintain symmetric mechanical layouts with 1 source shape.
+- **Pro Tip:** Check `leanui_vector_verify_lean4(autoRepair=true)` via MCP to verify and repair agent-authored vector graphics automatically.
 

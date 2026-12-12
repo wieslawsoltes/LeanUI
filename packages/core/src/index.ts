@@ -39,3 +39,4 @@ export * from './ide-workbench/index.js';
 export * from './profiling/index.js';
 export * from './refactoring/index.js';
 export * from './native-compiler/index.js';
+export * from './vector-studio/index.js';

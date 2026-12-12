@@ -1236,5 +1236,251 @@ export const JETBRAINS_TUTORIALS: readonly FeatureTutorialModule[] = [
       { id: 'nc_mob_b4', caption: 'Verify ARM64 execution in the In-Browser CPU Emulator', targetSelector: '[data-nc-tab="emulator"], #panel-profiler', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '[data-nc-tab="emulator"]' }] },
       { id: 'nc_mob_b5', caption: 'Inspect generated λ LLVM SSA IR & Register Allocation', targetSelector: '[data-nc-tab="llvm"], #panel-profiler', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '[data-nc-tab="llvm"]' }] }
     ]
+  },
+
+  /* =========================================================================
+   * 11. DUAL-MODE VECTOR GRAPHICS STUDIO (WYSIWYG <-> PROCEDURAL GRAPH)
+   * ========================================================================= */
+  {
+    id: 'vector_studio_wysiwyg_and_graph',
+    title: 'Dual-Mode Vector Graphics Studio (WYSIWYG ⇄ Procedural Graph)',
+    shortTitle: 'Vector Studio WYSIWYG ⇄ Graph',
+    tagline: 'Draw with 12 Illustrator/CorelDRAW tools, edit cubic Bézier handles with G¹ tangent coupling, run live Boolean Pathfinders, and sync losslessly with LeanUI’s Visual Node Graph.',
+    category: 'design',
+    difficulty: 'beginner',
+    estimatedMinutes: 7,
+    order: 44,
+    stageModes: ['vector', 'vector_split'],
+    learningPresetKey: 'counter',
+    tags: ['vector', 'illustrator', 'coreldraw', 'bezier', 'boolean', 'svg', 'graph', 'wysiwyg'],
+    steps: [
+      {
+        id: 'vec_wg_1_open',
+        title: 'Open the ✒ Vector Graphics Studio Stage',
+        body: 'Click ✒ Vector in the primary Stage Switcher to launch LeanUI’s full-screen Adobe Illustrator & CorelDRAW-class non-destructive vector artboard.',
+        what: 'Dedicated Dual-Mode Vector Graphics Studio backed by a zero-DOM reusable `@leanui/core` computational geometry engine.',
+        why: 'Combines direct tactile Bézier illustration with procedural node-graph composability and Lean 4 formal geometry proofs.',
+        how: 'Renders pure SVG 1.1 from an immutable VectorDocument DAG with interactive selection, resize, rotate, and Bézier handle overlays.',
+        targetSelector: '#stageVectorBtn, #vectorStage',
+        placement: 'bottom',
+        shortcut: 'Alt+5',
+        tryItLabel: 'Open ✒ Vector Studio',
+        tryItActions: [{ kind: 'click', selector: '#stageVectorBtn' }],
+        liveAppHint: 'Switch between Emblem Badge, UI Icon Pack, Technical CAD, or Blank Artboard from the preset selector.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'click', selector: '#stageVectorBtn' }]
+      },
+      {
+        id: 'vec_wg_2_tools',
+        title: 'Draw Parametric Shapes & Paths with the 12-Tool Rail',
+        body: 'Use the left vertical rail (Select `V`, Direct Select `A`, Pen `P`, Rect `M`, Ellipse `L`, Polygon `Y`, Star `S`, Line `\\`, Text `T`, Knife `K`, Eyedropper `I`, Hand `H`) to sketch shapes directly on the artboard.',
+        what: 'Complete 12-tool Illustrator & CorelDRAW vertical tool rail with single-key shortcuts and grid snapping.',
+        why: 'Keeps the canvas dominant (Rule 9) while making every drawing, cutting, and sampling tool 1 keystroke away.',
+        how: 'Drag on the artboard with M/L/Y/S/\\ to draw parametric primitives, or click with P (Pen) to place cubic Bézier curves.',
+        targetSelector: '.vs-tool-rail, #vectorStage',
+        placement: 'right',
+        shortcut: 'V / A / P / M',
+        liveAppHint: 'Press `M` for Rectangle, `S` for Star, or `P` for Pen Tool, and toggle Grid/Snap in the bottom bar.',
+        prepareActions: [{ kind: 'click', selector: '#stageVectorBtn' }]
+      },
+      {
+        id: 'vec_wg_3_bezier',
+        title: 'Edit Cubic Bézier Anchors & G¹ Smooth Tangents (`A` & `Ctrl+Q`)',
+        body: 'Select any parametric shape and click Ctrl+Q Curves (Convert to Curves), then press `A` (Direct Selection) to drag square corner anchors, round smooth anchors, and cyan cubic tangent handles.',
+        what: 'Full CorelDRAW `Ctrl+Q` Convert-to-Curves + Illustrator Direct Selection Bézier node & tangent editing.',
+        why: 'Moving one handle on a Smooth or Symmetric anchor automatically maintains G¹ collinearity so curves stay silky-smooth and pass Lean 4 verification.',
+        how: 'moveBezierHandle() enforces collinear opposite handles in real time for `smooth` and `symmetric` point types.',
+        targetSelector: '[data-vec-tool="direct_select"], #vectorStage',
+        placement: 'right',
+        shortcut: 'A / Ctrl+Q',
+        tryItLabel: 'Activate Direct Selection (A)',
+        tryItActions: [{ kind: 'click', selector: '[data-vec-tool="direct_select"]' }],
+        liveAppHint: 'Click an anchor node in Direct Selection mode to switch between Corner, Smooth, and Symmetric, or insert/delete anchors.',
+        prepareActions: [{ kind: 'click', selector: '#stageVectorBtn' }, { kind: 'click', selector: '[data-vec-tool="direct_select"]' }]
+      },
+      {
+        id: 'vec_wg_4_booleans',
+        title: 'Combine Shapes Non-Destructively with Live Boolean Pathfinder',
+        body: 'Shift+Click two or more shapes (in canvas or Layers) and click ∪ Union, − Subtract, ∩ Intersect, or ⊕ Exclude. Source operands stay 100% live and editable underneath!',
+        what: 'Non-destructive Boolean Pathfinder DAG (`boolean_op` nodes) rather than destructive flattened geometry.',
+        why: 'You can tweak operand radii, positions, or swap Subtract → Intersect at any time without losing original shapes.',
+        how: 'evaluateBooleanOp() evaluates live 2D contour orientation and polygon clipping on every frame.',
+        targetSelector: '[data-bool-op="subtract"], #vectorStage',
+        placement: 'bottom',
+        liveAppHint: 'Inspect the Emblem Badge’s Live Boolean Ring node to switch between Union, Subtract, Intersect, and Exclude live.',
+        prepareActions: [{ kind: 'click', selector: '#stageVectorBtn' }]
+      },
+      {
+        id: 'vec_wg_5_split_sync',
+        title: 'Edit Side-by-Side in Live Procedural Graph ⇄ Vector Split Mode',
+        body: 'Click ◫ Graph ⇄ Vector to open LeanUI’s Visual Node Graph beside the WYSIWYG artboard! Every Layer, Shape, Live Boolean, Modifier, and Lean 4 Invariant appears as live connected nodes and wires.',
+        what: '100% bidirectional lossless synchronization between `VectorDocument` and `SpecGraph`.',
+        why: 'Unlocks procedural architecture inspection, visual graph wiring, and seamless round-tripping with LeanUI’s full IDE.',
+        how: 'vectorDocumentToSpecGraph() and specGraphToVectorDocument() project and restore every node, layer, and modifier cleanly.',
+        targetSelector: '#vsToggleSplitBtn, #vectorStage',
+        placement: 'bottom',
+        tryItLabel: 'Toggle Graph ⇄ Vector Split',
+        tryItActions: [{ kind: 'click', selector: '#vsToggleSplitBtn' }],
+        liveAppHint: 'Drag the vertical splitter between the Node Graph and Vector Artboard, or click ↺ Sync to Graph at any time.',
+        prepareActions: [{ kind: 'click', selector: '#stageVectorBtn' }]
+      },
+      {
+        id: 'vec_wg_6_export',
+        title: 'Export Publication-Grade SVG 1.1, Lean 4 Spec, CLI & MCP',
+        body: 'Click ⬇ .svg for clean standalone SVG 1.1 with gradients, filters & clip-paths, click ⬇ .lean for your sorry-free Lean 4 geometry spec, or run `leanui vector emblem_badge --svg out.svg --lean out.lean` in CLI.',
+        what: 'Reusable zero-DOM engine running identically in Browser, CLI, Node.js, and 4 MCP tools.',
+        why: 'Lets designers, CI pipelines, and AI agents generate and formally verify vector graphics with identical deterministic output.',
+        how: 'renderVectorDocumentToSvg() compiles evaluated geometry, gradients, clip masks, and SVG filters directly.',
+        targetSelector: '#vsExportSvgBtn, #vectorStage',
+        placement: 'bottom',
+        liveAppHint: 'Automate via MCP with `leanui_vector_create_or_load`, `leanui_vector_edit_and_modify`, `leanui_vector_verify_lean4`, and `leanui_vector_export_svg`.',
+        prepareActions: [{ kind: 'click', selector: '#stageVectorBtn' }]
+      }
+    ],
+    help: {
+      summary: 'Full Adobe Illustrator & CorelDRAW-class Dual-Mode Vector Graphics Studio inside LeanUI: 12 drawing tools, cubic Bézier anchor/handle editing, Convert to Curves (Ctrl+Q), live non-destructive Boolean Pathfinder, bidirectional Graph ⇄ Vector split mode, standalone SVG 1.1 export, CLI, and 4 MCP tools.',
+      whenToUse: 'Use whenever designing icons, emblems, diagrams, illustrations, or procedural vector artwork that requires non-destructive editing and mathematical Lean 4 verification.',
+      keyConcepts: [
+        { term: 'Dual-Mode Graph ⇄ WYSIWYG', detail: 'Every artboard, layer, vector shape, live Boolean, and modifier is simultaneously a WYSIWYG object and a connected SpecGraph DAG node.' },
+        { term: 'G¹ Smooth & Symmetric Bézier Handles', detail: 'Cubic Bézier control handles stay strictly collinear during interactive editing, satisfying mathematical continuity theorems.' }
+      ],
+      shortcuts: [
+        { keys: 'V / A / P / M / L / Y / S / T / K / I / H', action: 'Switch between all 12 Vector Studio drawing & editing tools' },
+        { keys: 'Ctrl+Q / Cmd+Q', action: 'Convert selected parametric shape into editable cubic Bézier curves' }
+      ],
+      proTips: [
+        'Shift+Click multiple shapes in the Layers tree or on canvas to activate the Live Boolean Pathfinder (∪, −, ∩, ⊕).',
+        'Use the Eyedropper tool (`I`) to copy Fill gradients, Stroke styling, Opacity, and Blend Modes onto your current selection in 1 click.'
+      ],
+      docsPath: 'guide-vector-graphics-studio.html',
+      relatedFeatureIds: ['vector_studio_modifiers_layers_lean4', 'native_browser_llvm_compiler']
+    },
+    showcase: [
+      { id: 'vec_wg_b1', caption: 'Open ✒ Vector Graphics Studio to view the Emblem Badge artboard', targetSelector: '#stageVectorBtn, #vectorStage', durationMs: 1800, cursorClick: true, actions: [{ kind: 'click', selector: '#stageVectorBtn' }] },
+      { id: 'vec_wg_b2', caption: 'Activate Direct Selection (A) to reveal cubic Bézier anchors & G¹ cyan tangent handles', targetSelector: '[data-vec-tool="direct_select"], #vectorStage', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-vec-tool="direct_select"]' }] },
+      { id: 'vec_wg_b3', caption: 'Toggle ◫ Graph ⇄ Vector Split to inspect the live procedural Vector DAG beside the artboard', targetSelector: '#vsToggleSplitBtn, #vectorStage', durationMs: 2200, cursorClick: true, actions: [{ kind: 'click', selector: '#vsToggleSplitBtn' }] },
+      { id: 'vec_wg_b4', caption: 'Open λ Proofs (10/10) to inspect all 10 formal Lean 4 geometric theorems', targetSelector: '[data-vs-tab="proofs"], #vectorStage', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '[data-vs-tab="proofs"]' }] },
+      { id: 'vec_wg_b5', caption: 'Return to full WYSIWYG Vector view cleanly', targetSelector: '#vsToggleSplitBtn, #vectorStage', durationMs: 1600, cursorClick: true, actions: [{ kind: 'click', selector: '#vsToggleSplitBtn' }] }
+    ]
+  },
+
+  /* =========================================================================
+   * 12. NON-DESTRUCTIVE MODIFIERS, LAYERS, CLIP MASKS & LEAN 4 GEOMETRY PROOFS
+   * ========================================================================= */
+  {
+    id: 'vector_studio_modifiers_layers_lean4',
+    title: 'Non-Destructive Modifiers, Layers, Clip Masks & Lean 4 Proofs',
+    shortTitle: 'Vector Modifiers, Layers & Lean 4',
+    tagline: 'Stack 9 live procedural modifiers (Offset Path, Round Corners, Zig Zag, Pucker/Bloat, Symmetry, Linear/Radial Arrays, Drop Shadow, Blur), manage layers & clip masks, and prove 10 Lean 4 geometry theorems.',
+    category: 'verification',
+    difficulty: 'intermediate',
+    estimatedMinutes: 7,
+    order: 45,
+    stageModes: ['vector', 'vector_split'],
+    learningPresetKey: 'counter',
+    tags: ['vector', 'modifiers', 'layers', 'clip-mask', 'lean4', 'proofs', 'auto-repair', 'wcag'],
+    steps: [
+      {
+        id: 'vec_ml_1_layers',
+        title: 'Organize Artwork with Color-Tagged Layers, Locks & Z-Order',
+        body: 'Open the ☰ Layers tab in the right inspector rail to create layers (+ Layer), toggle eye visibility, lock background plates, and reorder shapes with ▲/▼ Z-Order buttons.',
+        what: 'Full multi-layer document hierarchy with per-layer opacity, blend mode, color tag, lock, and Z-order management.',
+        why: 'Keeps complex emblems, UI icon packs, and technical blueprints clean and safe from accidental edits.',
+        how: 'Every VectorNode references a closed `layerId` proven valid by Lean 4 theorem `layer_references_closed`.',
+        targetSelector: '[data-vs-tab="layers"], #vectorStage',
+        placement: 'left',
+        tryItLabel: 'Open ☰ Layers Tab',
+        tryItActions: [{ kind: 'click', selector: '[data-vs-tab="layers"]' }],
+        liveAppHint: 'Click any layer header to make it the active drawing target for newly created shapes.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'click', selector: '#stageVectorBtn' }, { kind: 'click', selector: '[data-vs-tab="layers"]' }]
+      },
+      {
+        id: 'vec_ml_2_clipmask',
+        title: 'Apply Non-Destructive Layer Clip Masks',
+        body: 'Select any closed shape and click ◐ Clip Mask in the Layers header to mask every other object in the active layer cleanly without trimming or destroying geometry.',
+        what: 'Live SVG `<clipPath>` non-destructive layer masking.',
+        why: 'Lets you reposition masked artwork or swap mask shapes freely while preserving crisp vector edges.',
+        how: 'setLayerClipMask() attaches `clipMaskNodeId` to the layer and compiles a deterministic `<clipPath>` on export.',
+        targetSelector: '#vsToggleClipMaskBtn, [data-vs-tab="layers"], #vectorStage',
+        placement: 'left',
+        liveAppHint: 'Click Clear Mask at any time to restore full unclipped visibility instantly.',
+        prepareActions: [{ kind: 'click', selector: '#stageVectorBtn' }, { kind: 'click', selector: '[data-vs-tab="layers"]' }]
+      },
+      {
+        id: 'vec_ml_3_modifiers',
+        title: 'Stack 9 Live Non-Destructive Procedural Modifiers',
+        body: 'Switch to ◈ Inspector, choose a modifier (Round Corners, Offset Path, Zig Zag, Pucker & Bloat, Mirror Symmetry, Linear Array, Radial Array, Drop Shadow, Gaussian Blur), and click + Add.',
+        what: 'Illustrator/CorelDRAW-class non-destructive live effect stack evaluated purely over cubic Bézier geometry.',
+        why: 'Generate bolt-hole radial arrays, icon tile grids, rounded polygons, or symmetrical ornaments from a single master shape.',
+        how: 'applyNonDestructiveModifiers() runs each enabled modifier in order without mutating the underlying source geometry.',
+        targetSelector: '#vsAddModifierBtn, [data-vs-tab="inspector"], #vectorStage',
+        placement: 'left',
+        tryItLabel: 'Open ◈ Inspector & Modifiers',
+        tryItActions: [{ kind: 'click', selector: '[data-vs-tab="inspector"]' }],
+        liveAppHint: 'Toggle any modifier’s checkbox off/on to preview before/after instantaneously.',
+        prepareActions: [{ kind: 'click', selector: '#stageVectorBtn' }, { kind: 'click', selector: '[data-vs-tab="inspector"]' }]
+      },
+      {
+        id: 'vec_ml_4_appearance',
+        title: 'Style with Linear/Radial Gradients, Strokes & Blend Modes',
+        body: 'In ◈ Inspector, switch Fill Type between None, Solid, Linear Gradient, and Radial Gradient, adjust Stroke width & color, and apply CSS/SVG Blend Modes (`multiply`, `screen`, `overlay`, `difference`).',
+        what: 'Rich SVG 1.1 paint server & compositing inspector with live color pickers.',
+        why: 'Delivers publication-grade visual polish while exporting clean `<linearGradient>` / `<radialGradient>` definitions.',
+        how: 'paintToSvgAttr() compiles every paint server into deterministic `<defs>` entries with zero external dependencies.',
+        targetSelector: '#vsFillKindSelect, [data-vs-tab="inspector"], #vectorStage',
+        placement: 'left',
+        liveAppHint: 'Combine a Linear Gradient fill with a Drop Shadow modifier for crisp glass or badge surfaces.',
+        prepareActions: [{ kind: 'click', selector: '#stageVectorBtn' }, { kind: 'click', selector: '[data-vs-tab="inspector"]' }]
+      },
+      {
+        id: 'vec_ml_5_lean4_theorems',
+        title: 'Verify All 10 Formal Lean 4 Geometric Theorems',
+        body: 'Click λ Proofs (10/10) (or the green proof pill in the top bar) to inspect all 10 live theorems: DAG acyclicity, Bézier finiteness, G¹ tangent collinearity, non-zero contour area, invertible affine transforms (`det ≠ 0`), artboard bounds, Boolean arity, bounded modifiers, WCAG text contrast, and layer closure.',
+        what: 'Continuous formal mathematical verification of vector geometry and typography accessibility.',
+        why: 'Prevents degenerate zero-area contours, singular matrices, broken smooth tangents, infinite modifier blowup, and unreadable contrast before shipping.',
+        how: 'verifyVectorDocument() evaluates all 10 predicates and emits a sorry-free Lean 4 specification with integer matrix determinant proofs.',
+        targetSelector: '[data-vs-tab="proofs"], #vectorStage',
+        placement: 'left',
+        tryItLabel: 'Open λ Lean 4 Proofs Tab',
+        tryItActions: [{ kind: 'click', selector: '[data-vs-tab="proofs"]' }],
+        liveAppHint: 'Scroll down in the λ Proofs tab to read the live generated `.lean` formal geometry specification.',
+        prepareActions: [{ kind: 'click', selector: '#stageVectorBtn' }, { kind: 'click', selector: '[data-vs-tab="proofs"]' }]
+      },
+      {
+        id: 'vec_ml_6_autorepair',
+        title: 'Use 1-Click ✨ Auto-Repair & Undo/Redo Safety',
+        body: 'If any manual edit introduces a singular scale, off-artboard placement, broken G¹ tangent, or low WCAG text contrast, click ✨ Auto-Repair to restore 10/10 QED deterministically—and use ↶ Undo / ↷ Redo (`Ctrl+Z` / `Ctrl+Y`) at any time.',
+        what: 'Deterministic geometric auto-repair paired with full immutable document history.',
+        why: 'Guarantees designers can iterate fearlessly and return to 100% formally verified state in one click.',
+        how: 'autoRepairVectorDocument() repairs transforms, tangents, bounds, contrast, and orphan references without data loss.',
+        targetSelector: '#vsAutoRepairBtn, #vectorStage',
+        placement: 'left',
+        liveAppHint: 'Run `leanui vector technical_diagram --repair --lean flange.lean` from the terminal for CI verification.',
+        prepareActions: [{ kind: 'click', selector: '#stageVectorBtn' }, { kind: 'click', selector: '[data-vs-tab="proofs"]' }]
+      }
+    ],
+    help: {
+      summary: 'Master non-destructive vector workflows in LeanUI: 9 procedural modifiers, multi-layer organization with Clip Masks, Gradient & Blend Mode styling, all 10 Lean 4 geometric theorems, sorry-free `.lean` export, and 1-click Auto-Repair.',
+      whenToUse: 'Use whenever building reusable procedural assets, multi-layer diagrams, or formally verified graphics that must uphold mathematical and WCAG invariants.',
+      keyConcepts: [
+        { term: 'Non-Destructive Modifier Stack', detail: '9 pure geometry/filter modifiers evaluated on the fly without overwriting source parametric or Bézier geometry.' },
+        { term: '10 Formal Lean 4 Geometry Theorems', detail: 'Proves DAG acyclicity, Bézier finiteness, G¹ tangent collinearity, non-zero area, `det(M) ≠ 0`, bounds, Boolean closure, modifier bounds, WCAG contrast, and layer closure.' }
+      ],
+      shortcuts: [
+        { keys: 'Ctrl+Z / Ctrl+Y', action: 'Undo / Redo immutable VectorDocument snapshots' }
+      ],
+      proTips: [
+        'Use Radial Array on a single bolt hole (as in the Technical CAD preset) to maintain symmetric mechanical layouts with 1 source shape.',
+        'Check `leanui_vector_verify_lean4(autoRepair=true)` via MCP to verify and repair agent-authored vector graphics automatically.'
+      ],
+      docsPath: 'guide-vector-graphics-studio.html',
+      relatedFeatureIds: ['vector_studio_wysiwyg_and_graph', 'jb_dottrace_performance_profiler']
+    },
+    showcase: [
+      { id: 'vec_ml_b1', caption: 'Open ✒ Vector Studio and switch to ☰ Layers to inspect multi-layer organization', targetSelector: '[data-vs-tab="layers"], #vectorStage', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '#stageVectorBtn' }, { kind: 'click', selector: '[data-vs-tab="layers"]' }] },
+      { id: 'vec_ml_b2', caption: 'Switch to ◈ Inspector to configure Gradients, Blend Modes & Non-Destructive Modifiers', targetSelector: '[data-vs-tab="inspector"], #vectorStage', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '[data-vs-tab="inspector"]' }] },
+      { id: 'vec_ml_b3', caption: 'Inspect the live Round Corners / Drop Shadow non-destructive modifier stack', targetSelector: '#vsAddModifierBtn, #vectorStage', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '#vsAddModifierBtn' }] },
+      { id: 'vec_ml_b4', caption: 'Switch to λ Proofs (10/10) to inspect all 10 formal Lean 4 geometric theorems & .lean spec', targetSelector: '[data-vs-tab="proofs"], #vectorStage', durationMs: 2200, cursorClick: true, actions: [{ kind: 'click', selector: '[data-vs-tab="proofs"]' }] },
+      { id: 'vec_ml_b5', caption: 'Verify 1-click ✨ Auto-Repair keeps every theorem 10/10 QED', targetSelector: '#vsAutoRepairBtn, #vectorStage', durationMs: 1800, cursorClick: true, actions: [{ kind: 'click', selector: '#vsAutoRepairBtn' }] }
+    ]
   }
 ];

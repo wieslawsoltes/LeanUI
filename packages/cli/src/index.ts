@@ -16,12 +16,14 @@ import {
   SOLUTION_TEMPLATES,
   applyRefactoringPlan,
   auditGraphFeatureCoverage,
+  autoRepairVectorDocument,
   captureDotMemorySnapshot,
   clonePreset,
   compileGraphToAllPlatforms,
   compileGraphToNativeBinary,
   createDefaultSolution,
   createSolutionFromTemplate,
+  createVectorDocumentFromTemplate,
   discoverAvailableRefactorings,
   evaluateAtomicRuntime,
   exportDesignFile,
@@ -29,16 +31,20 @@ import {
   importDesignFile,
   parseAndNormalizeSolution,
   planRefactoring,
+  renderVectorDocumentToSvg,
   resolveModuleGraph,
   runDotTraceProfile,
   sanitizeIdent,
   serializeSolution,
+  vectorDocumentToSpecGraph,
+  verifyVectorDocument,
   type LeanUISolution,
   type NativeOptLevel,
   type NativeTargetId,
   type PresetKey,
   type RefactorKind,
-  type SpecGraph
+  type SpecGraph,
+  type VectorTemplateId
 } from '@leanui/core';
 import {
   defaultCodegenRegistry,
@@ -1338,6 +1344,69 @@ async function main() {
       console.log(`  Emulator: ${art.emulation.summary}`);
       if (outDir) console.log(`  → Wrote ${resolve(outDir, art.fileName)}`);
     }
+    return;
+  }
+  if (rawArgv[0] === 'vector') {
+    const templateArg = (rawArgv[1] && !rawArgv[1].startsWith('--') ? rawArgv[1] : 'emblem_badge') as VectorTemplateId;
+    const svgIdx = rawArgv.indexOf('--svg');
+    const svgOut = svgIdx >= 0 ? rawArgv[svgIdx + 1] : undefined;
+    const leanIdx = rawArgv.indexOf('--lean');
+    const leanOut = leanIdx >= 0 ? rawArgv[leanIdx + 1] : undefined;
+    const doRepair = rawArgv.includes('--repair');
+    const asJson = rawArgv.includes('--json');
+
+    let doc = createVectorDocumentFromTemplate(templateArg);
+    let repairs: string[] = [];
+    if (doRepair) {
+      const res = autoRepairVectorDocument(doc);
+      doc = res.doc;
+      repairs = res.repairsApplied;
+    }
+    const report = verifyVectorDocument(doc);
+    const svg = renderVectorDocumentToSvg(doc, { includeArtboardBg: true });
+    const graph = vectorDocumentToSpecGraph(doc);
+
+    if (svgOut) {
+      mkdirSync(dirname(resolve(svgOut)), { recursive: true });
+      writeFileSync(resolve(svgOut), svg, 'utf8');
+    }
+    if (leanOut) {
+      mkdirSync(dirname(resolve(leanOut)), { recursive: true });
+      writeFileSync(resolve(leanOut), report.lean4Spec, 'utf8');
+    }
+
+    if (asJson) {
+      console.log(
+        JSON.stringify(
+          {
+            template: templateArg,
+            title: doc.title,
+            artboard: doc.artboard,
+            layerCount: doc.layers.length,
+            nodeCount: doc.nodes.length,
+            graphNodeCount: graph.nodes.length,
+            graphEdgeCount: graph.edges.length,
+            svgBytes: svg.length,
+            repairsApplied: repairs,
+            verification: {
+              ok: report.ok,
+              provedCount: report.provedCount,
+              totalTheorems: report.totalTheorems,
+              summary: report.summary
+            }
+          },
+          null,
+          2
+        )
+      );
+    } else {
+      console.log(`\n[LeanUI Vector Graphics Studio] ${doc.title} (${doc.artboard.width}x${doc.artboard.height}px)`);
+      console.log(`  Layers: ${doc.layers.length} | Shapes: ${doc.nodes.length} | SpecGraph DAG: ${graph.nodes.length}n/${graph.edges.length}e`);
+      console.log(`  Verification: ${report.summary}`);
+      if (svgOut) console.log(`  → Wrote SVG (${svg.length} bytes) to ${resolve(svgOut)}`);
+      if (leanOut) console.log(`  → Wrote Lean 4 spec to ${resolve(leanOut)}`);
+    }
+    if (!report.ok) process.exit(1);
     return;
   }
   if (rawArgv.length > 0 && DESKTOP_SUBCOMMANDS.has(rawArgv[0])) {

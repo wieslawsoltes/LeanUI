@@ -412,6 +412,8 @@ export function initSearchDialog(
     { id: 'cmd_ast_refactor_lui', label: '.lui Language AST Refactorings (Normalize, Explicit Types, Block/Shorthand)', extra: '.lui AST', run: () => openAstRefactoringModal({ domain: 'lui' }) },
     { id: 'cmd_undo_redo_preview', label: 'Open Transactional Undo / Redo Timeline & Multi-Representation Diff Preview', extra: 'Ctrl+Alt+Z · History', run: () => openUndoRedoPreviewPopover() },
     { id: 'cmd_native_compiler', label: 'Open In-Browser LLVM Native Binary Compiler (Linux, Windows, macOS, Android & iOS)', extra: 'Alt+⇧+B · Native', run: () => ideWorkbenchController.openNativeCompiler() },
+    { id: 'cmd_vector_studio', label: 'Open Dual-Mode Vector Graphics Studio (Illustrator / CorelDRAW + Lean 4 Verified)', extra: '✒ Vector', run: () => callbacks.setCenterStageMode('vector') },
+    { id: 'cmd_vector_split', label: 'Open Live Procedural Graph ⇄ WYSIWYG Vector Split Mode', extra: '◫ Graph ⇄ Vector', run: () => callbacks.setCenterStageMode('vector_split') },
     { id: 'cmd_wf', label: 'Open Solution Workflow & Dependency Graph', extra: 'Architecture', run: () => callbacks.openWorkflowTab() },
     {
       id: 'cmd_scale',

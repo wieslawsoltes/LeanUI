@@ -28,6 +28,8 @@ export type TutorialStageModeId =
   | 'design'
   | 'lui_split'
   | 'lui_code'
+  | 'vector'
+  | 'vector_split'
   | 'code'
   | 'spatial_canvas'
   | 'appflow'
@@ -61,6 +63,8 @@ export const REQUIRED_TUTORIAL_STAGE_MODES: readonly TutorialStageModeId[] = [
   'design',
   'lui_split',
   'lui_code',
+  'vector',
+  'vector_split',
   'code',
   'spatial_canvas',
   'appflow',
