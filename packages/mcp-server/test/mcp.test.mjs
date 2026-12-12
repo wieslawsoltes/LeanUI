@@ -17,7 +17,7 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 119, 'Should expose all 119 full-IDE, macro, .lui Language/LSP, LLVM IR, Alive2 TV, CT/WCET, IrToLean, GraphIR, vector-design, Figma/Sketch interop, OS/Hardware, Framework UX, coverage, VCS, agentic, Xcode/VS/JetBrains, dotTrace/dotMemory profiling, AST refactoring, in-browser native binary compiler, Vector Studio & Raster Studio MCP tools');
+  assert.equal(toolsRes.result.tools.length, 125, 'Should expose all 125 full-IDE, macro, .lui Language/LSP, LLVM IR, Alive2 TV, CT/WCET, IrToLean, GraphIR, vector-design, Figma/Sketch interop, OS/Hardware, Framework UX, coverage, VCS, agentic, Xcode/VS/JetBrains, dotTrace/dotMemory profiling, AST refactoring, in-browser native binary compiler, Vector Studio, Raster Studio & 2D/3D CAD + OWL Ontology MCP tools');
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'inspect_llvm_ir'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'convert_llvm_ir_to_lean'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'verify_graph_ir'));
@@ -476,7 +476,7 @@ test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, de
     method: 'tools/call',
     params: { name: 'list_ide_capabilities', arguments: {} }
   });
-  assert.equal(caps.result.structuredContent.toolCount, 119);
+  assert.equal(caps.result.structuredContent.toolCount, 125);
   assert.equal(caps.result.structuredContent.nodeKindCount, 246);
 
   // 2. Create fresh MVVM solution, get/set active solution & select module

@@ -416,6 +416,8 @@ export function initSearchDialog(
     { id: 'cmd_vector_split', label: 'Open Live Procedural Graph ⇄ WYSIWYG Vector Split Mode', extra: '◫ Graph ⇄ Vector', run: () => callbacks.setCenterStageMode('vector_split') },
     { id: 'cmd_raster_studio', label: 'Open Dual-Mode Raster Graphics Studio (Photoshop / Corel PHOTO-PAINT + Lean 4 Verified)', extra: '🎨 Raster', run: () => callbacks.setCenterStageMode('raster') },
     { id: 'cmd_raster_split', label: 'Open Live Procedural Graph ⇄ WYSIWYG Raster Split Mode', extra: '◫ Graph ⇄ Raster', run: () => callbacks.setCenterStageMode('raster_split') },
+    { id: 'cmd_cad_studio', label: 'Open 2D/3D AutoCAD & Semantic Ontology Studio (DXF/DWG + OWL 2 + Lean 4)', extra: '📐 CAD', run: () => callbacks.setCenterStageMode('cad') },
+    { id: 'cmd_cad_split', label: 'Open Live Procedural Graph ⇄ 2D/3D CAD Split Mode', extra: '◫ Graph ⇄ CAD', run: () => callbacks.setCenterStageMode('cad_split') },
     { id: 'cmd_wf', label: 'Open Solution Workflow & Dependency Graph', extra: 'Architecture', run: () => callbacks.openWorkflowTab() },
     {
       id: 'cmd_scale',

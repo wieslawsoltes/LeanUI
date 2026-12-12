@@ -125,6 +125,8 @@ const DOC_SECTIONS = [
       { file: 'guide-in-browser-native-compiler.md', slug: 'guide-in-browser-native-compiler', label: 'In-Browser LLVM Native Compiler (Linux/Win/macOS/Android/iOS)', badge: 'New' },
       { file: 'guide-vector-graphics-studio.md', slug: 'guide-vector-graphics-studio', label: 'Dual-Mode Vector Graphics Studio (WYSIWYG ⇄ Graph + Lean 4)', badge: 'New' },
       { file: 'guide-raster-graphics-studio.md', slug: 'guide-raster-graphics-studio', label: 'Dual-Mode Raster Graphics Studio (Photoshop/Corel ⇄ Graph + Lean 4)', badge: 'New' },
+      { file: 'guide-cad-2d-3d-studio.md', slug: 'guide-cad-2d-3d-studio', label: '2D & 3D AutoCAD Studio (DXF/DWG ⇄ Graph + Lean 4)', badge: 'New' },
+      { file: 'guide-semantic-ontology-engine.md', slug: 'guide-semantic-ontology-engine', label: 'Reusable Semantic & Ontology Engine (OWL 2 / RDFS / SHACL)', badge: 'New' },
       { file: 'guide-guided-tutorials-and-showcases.md', slug: 'guide-guided-tutorials-and-showcases', label: 'Guided Visual Tutorials & Showcases (Rule 12)', badge: 'Rule 12' },
       { file: 'guide-ide-state-manager.md', slug: 'guide-ide-state-manager', label: 'IDE State & Snapshot Manager', badge: 'New' },
       { file: 'guide-ui-ux-hierarchy-and-toolbar-system.md', slug: 'guide-ui-ux-hierarchy-and-toolbar-system', label: 'UI/UX Hierarchy & Command Bar (Rule 9)', badge: 'Rules' },

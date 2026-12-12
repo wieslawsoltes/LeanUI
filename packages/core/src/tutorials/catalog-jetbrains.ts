@@ -1727,5 +1727,363 @@ export const JETBRAINS_TUTORIALS: readonly FeatureTutorialModule[] = [
       { id: 'rst_fl_b4', caption: 'Open λ Proofs (10/10) to inspect all 10 formal Lean 4 raster theorems & .lean spec', targetSelector: '[data-rs-tab="proofs"], #rasterStage', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-rs-tab="proofs"]' }] },
       { id: 'rst_fl_b5', caption: 'Run ✨ Auto-Repair to confirm 10/10 QED formal raster verification', targetSelector: '#rsAutoRepairBtn, #rasterStage', durationMs: 1800, cursorClick: true, actions: [{ kind: 'click', selector: '#rsAutoRepairBtn' }] }
     ]
+  },
+
+  /* =========================================================================
+   * 15. DUAL-MODE 2D & 3D AUTOCAD STUDIO (WYSIWYG 2D/3D <-> GRAPH)
+   * ========================================================================= */
+  {
+    id: 'cad_studio_2d_3d_wysiwyg_and_graph',
+    title: 'Dual-Mode 2D & 3D AutoCAD Studio (WYSIWYG ⇄ Procedural Graph)',
+    shortTitle: '2D/3D CAD Studio WYSIWYG ⇄ Graph',
+    tagline: 'Draft 2D sketches & 3D B-Rep solids with 16 AutoCAD tools, live 3D Orbit, OSNAP, authentic AutoCAD Command Line, and 100% lossless Graph ⇄ CAD split sync.',
+    category: 'design',
+    difficulty: 'beginner',
+    estimatedMinutes: 7,
+    order: 48,
+    stageModes: ['cad', 'cad_split'],
+    learningPresetKey: 'counter',
+    tags: ['cad', 'autocad', '2d', '3d', 'dxf', 'dwg', 'osnap', 'brep', 'graph'],
+    steps: [
+      {
+        id: 'cad_wg_1_open',
+        title: 'Open the 📐 2D/3D CAD Studio Stage',
+        body: 'Click 📐 CAD in the Stage Switcher to launch LeanUI’s AutoCAD-class 2D/3D engineering workstation backed by `@leanui/core/cad-studio`.',
+        what: 'Zero-DOM 2D & 3D B-Rep CAD engine supporting Wireframe, Hidden Line, Shaded, Shaded+Edges, and X-Ray rendering.',
+        why: 'Combines tactile 2D/3D AutoCAD drafting with procedural SpecGraph DAG composability and formal Lean 4 + OWL 2 verification.',
+        how: 'Projects 2D entities and triangulated 3D solids through live Orthographic (Top/Front/Right), Isometric, and Perspective 3D cameras.',
+        targetSelector: '#stageCadBtn, #cadStage',
+        placement: 'bottom',
+        tryItLabel: 'Open 📐 CAD Studio',
+        tryItActions: [{ kind: 'click', selector: '#stageCadBtn' }],
+        liveAppHint: 'Explore CNC Bracket 3D.dwg, Floorplan 2D.dwg, Planetary Drive Hub 3D.dwg, or Blank Drawing.dwg.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'click', selector: '#stageCadBtn' }]
+      },
+      {
+        id: 'cad_wg_2_tools',
+        title: 'Draft 2D Sketches & 3D Solids with 16 AutoCAD Tools',
+        body: 'Use the left vertical rail (Select, 3D Orbit, LINE, POLYLINE, CIRCLE, ARC, RECT, DIM, BOX, CYLINDER, EXTRUDE, TRIM, FILLET, OFFSET, EXPLODE, ERASE) alongside OSNAP toggles (`END`, `MID`, `CEN`, `GRID`, `ORTHO`).',
+        what: 'Full 16-tool AutoCAD 2D/3D drafting & destructive modification rail with precision object snapping.',
+        why: 'Keeps the 2D/3D model space dominant while putting every engineering command one click or command away.',
+        how: 'snapWorldPoint() snaps cursor coordinates onto entity endpoints, midpoints, centers, or grid spacing.',
+        targetSelector: '.cs-tool-rail, #cadStage',
+        placement: 'right',
+        shortcut: 'L / C / R / BOX / EXT',
+        liveAppHint: 'Select 3D Orbit (`⟳`) and drag anywhere in the viewport to inspect 3D solids from every angle.',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }]
+      },
+      {
+        id: 'cad_wg_3_cmdline',
+        title: 'Execute Precision Commands in the AutoCAD Command Line',
+        body: 'Click the bottom `Command:` bar and type real AutoCAD commands like `BOX 0,0,0 50 40 25`, `CIRCLE 40,20 18`, `LINE 0,0 100,0`, `EXTRUDE 24`, `FILLET 8`, `OFFSET 10`, or `EXPLODE`.',
+        what: 'Authentic AutoCAD text command-line interpreter with full 40-step Undo/Redo history.',
+        why: 'Enables millimeter-exact coordinate entry and high-speed keyboard drafting.',
+        how: 'executeCadCommand() parses commands, coordinates, and parameters directly onto immutable CadDocument snapshots.',
+        targetSelector: '#csCmdInput, #cadStage',
+        placement: 'top',
+        liveAppHint: 'Try typing `CYL 60,0,18 14 32` and pressing Enter to place a precision cylindrical boss.',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }]
+      },
+      {
+        id: 'cad_wg_4_views',
+        title: 'Switch 2D/3D Projections & Render Styles Live',
+        body: 'Use the top dropdowns to switch between `3D Iso`, `3D Persp`, `Top 2D`, `Front`, and `Right`, and toggle `Shaded+Edges`, `Shaded`, `Wireframe`, `Hidden Line`, and `X-Ray`.',
+        what: 'Real-time 3D painter-sorted directional shading + crisp engineering wireframe & hidden-line views.',
+        why: 'Lets engineers inspect internal geometry in X-Ray/Wireframe and verify surface shading in 3D.',
+        how: 'projectPoint3D() and shadeFaceColor() evaluate exact face normals and depth sorting per frame.',
+        targetSelector: '#csProjSelect, #cadStage',
+        placement: 'bottom',
+        liveAppHint: 'Switch to `Top 2D` when drafting 2D floorplans or sketches, then switch to `3D Iso` after running `EXTRUDE`.',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }]
+      },
+      {
+        id: 'cad_wg_5_split',
+        title: 'Inspect Side-by-Side in Live Procedural Graph ⇄ CAD Split Mode',
+        body: 'Click ◫ Graph ⇄ CAD to open LeanUI’s Visual Node Graph beside the 2D/3D CAD viewport! Every entity, `partOf`/CSG dependency, and Lean 4 + OWL invariant appears as connected nodes with `Verified (0 err)`.',
+        what: '100% lossless bidirectional sync between `CadDocument` and LeanUI `SpecGraph`.',
+        why: 'Turns engineering assemblies into inspectable, verifiable procedural DAGs.',
+        how: 'cadDocumentToSpecGraph() and specGraphToCadDocument() preserve all layers, blocks, entities, and camera states.',
+        targetSelector: '#csToggleSplitBtn, #cadStage',
+        placement: 'bottom',
+        tryItLabel: 'Toggle Graph ⇄ CAD Split',
+        tryItActions: [{ kind: 'click', selector: '#csToggleSplitBtn' }],
+        liveAppHint: 'Drag the splitter between the Node Graph and 3D CAD Viewport to balance your workspace.',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }]
+      },
+      {
+        id: 'cad_wg_6_layers',
+        title: 'Manage AutoCAD Layers (ACI Colors, Freeze, Lock & Linetypes)',
+        body: 'In ☰ Layers, toggle layer visibility (`💡`), Freeze/Thaw (`❄`), Lock (`🔒`), create new layers (`+ Layer`), and inspect AutoCAD Color Index (`ACI 1–255`) assignments and Block counts.',
+        what: 'Full AutoCAD Layer Table with ACI colors, linetypes (`Continuous`, `DASHED`, `CENTER`), and lineweights.',
+        why: 'Keeps 3D solids, fasteners, 2D construction sketches, and engineering dimensions cleanly separated for DXF/DWG export.',
+        how: 'Lean 4 theorem `layer_table_closed` and SHACL shape `sh_cad_entity_on_layer` verify every entity layer link.',
+        targetSelector: '[data-cs-tab="layers"], #cadStage',
+        placement: 'left',
+        liveAppHint: 'Click any entity in the Model Entities list to highlight it in cyan in the 3D viewport.',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }, { kind: 'click', selector: '[data-cs-tab="layers"]' }]
+      }
+    ],
+    help: {
+      summary: 'Full AutoCAD-class Dual-Mode 2D & 3D CAD Studio inside LeanUI: 16 drafting & destructive tools, 3D B-Rep solids, live Orbit & 5 projections, 5 render styles, OSNAP, authentic Command Line, AutoCAD Layer Table, bidirectional Graph ⇄ CAD split, DXF/DWG codecs, and Lean 4 + OWL verification.',
+      whenToUse: 'Use whenever drafting 2D floorplans, designing 3D mechanical assemblies, executing destructive CAD commands, or syncing CAD models with LeanUI’s Visual Graph.',
+      keyConcepts: [
+        { term: 'Dual-Mode Graph ⇄ 2D/3D CAD', detail: 'Every CAD entity, layer table, block table, and semantic relationship syncs losslessly with LeanUI SpecGraph.' },
+        { term: 'AutoCAD Destructive Commands & Command Line', detail: 'Supports real destructive TRIM, FILLET, OFFSET, EXPLODE, EXTRUDE, and ERASE via toolbar or `Command:` bar.' }
+      ],
+      shortcuts: [
+        { keys: 'Ctrl+Z / Ctrl+Y / Delete', action: 'Undo, Redo, or Erase selected CAD entities' }
+      ],
+      proTips: [
+        'Draft a 2D rectangle (`REC 0,0 80 50`), run `FILLET 8`, then run `EXTRUDE 24` to create a filleted 3D solid in 3 commands.',
+        'Hold `Shift` and drag in the viewport to pan the 2D/3D camera smoothly.'
+      ],
+      docsPath: 'guide-cad-2d-3d-studio.html',
+      relatedFeatureIds: ['cad_studio_dxf_dwg_destructive_lean4', 'semantic_ontology_graph_analysis']
+    },
+    showcase: [
+      { id: 'cad_wg_b1', caption: 'Open 📐 2D/3D CAD Studio to inspect the shaded 3D CNC Bearing Bracket', targetSelector: '#stageCadBtn, #cadStage', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '#stageCadBtn' }] },
+      { id: 'cad_wg_b2', caption: 'Toggle ◫ Graph ⇄ CAD Split to inspect the live procedural CAD DAG beside the 3D viewport', targetSelector: '#csToggleSplitBtn, #cadStage', durationMs: 2200, cursorClick: true, actions: [{ kind: 'click', selector: '#csToggleSplitBtn' }] },
+      { id: 'cad_wg_b3', caption: 'Open 🕸 OWL to inspect inferred semantic triples & OWL 2 class hierarchy', targetSelector: '[data-cs-tab="ontology"], #cadStage', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-cs-tab="ontology"]' }] },
+      { id: 'cad_wg_b4', caption: 'Open λ 10/10 to inspect all 10 formal Lean 4 CAD + OWL proofs & 3D volume', targetSelector: '[data-cs-tab="proofs"], #cadStage', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-cs-tab="proofs"]' }] },
+      { id: 'cad_wg_b5', caption: 'Return to full 2D/3D CAD workspace cleanly', targetSelector: '#csToggleSplitBtn, #cadStage', durationMs: 1600, cursorClick: true, actions: [{ kind: 'click', selector: '#csToggleSplitBtn' }] }
+    ]
+  },
+
+  /* =========================================================================
+   * 16. DXF / BINARY DWG INTEROP, DESTRUCTIVE MODIFY & LEAN 4 CAD PROOFS
+   * ========================================================================= */
+  {
+    id: 'cad_studio_dxf_dwg_destructive_lean4',
+    title: 'DXF & Binary DWG Interop, Destructive Modify & Lean 4 CAD Proofs',
+    shortTitle: 'DXF/DWG, Destructive Ops & Lean 4',
+    tagline: 'Export & import ASCII DXF (R12–R2018 / 3DFACE) and Binary AutoCAD DWG (AC1032 + CRC-32), run destructive TRIM/FILLET/OFFSET/EXPLODE/EXTRUDE, and verify 10 Lean 4 CAD theorems.',
+    category: 'verification',
+    difficulty: 'intermediate',
+    estimatedMinutes: 7,
+    order: 49,
+    stageModes: ['cad', 'cad_split'],
+    learningPresetKey: 'counter',
+    tags: ['dxf', 'dwg', 'ac1032', 'cad', 'trim', 'fillet', 'explode', 'extrude', 'lean4', 'proofs'],
+    steps: [
+      {
+        id: 'cad_dl_1_props',
+        title: 'Inspect Entity Properties, OWL Class & Destructive Actions',
+        body: 'Select any 2D/3D entity and open ◈ Props to edit its name, layer, and semantic OWL class (`cad:StructuralMember`, `cad:Fastener`, `cad:Enclosure`) or trigger 1-click destructive tools.',
+        what: 'Direct AutoCAD entity inspector paired with destructive modification actions.',
+        why: 'Combines fast parametric property edits with true destructive geometry surgery.',
+        how: 'Updates immutable snapshots so every destructive command remains 100% undoable (`Ctrl+Z`).',
+        targetSelector: '[data-cs-tab="props"], #cadStage',
+        placement: 'left',
+        tryItLabel: 'Open ◈ Properties Tab',
+        tryItActions: [{ kind: 'click', selector: '[data-cs-tab="props"]' }],
+        liveAppHint: 'Click `⬆ Extrude 3D` on any 2D circle, rectangle, or polyline to convert it directly into a volumetric 3D solid.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'click', selector: '#stageCadBtn' }, { kind: 'click', selector: '[data-cs-tab="props"]' }]
+      },
+      {
+        id: 'cad_dl_2_destructive',
+        title: 'Run Destructive TRIM, FILLET, OFFSET, EXPLODE & EXTRUDE',
+        body: 'Use `💥 Explode` to break rectangles/polylines/blocks into atomic `LINE` segments, `╭ Fillet R8` to bevel sharp corners, `⧉ Offset +10` to create concentric shells, and `✂ Trim` to clip intersecting lines.',
+        what: 'True destructive AutoCAD geometry transformations over 2D & 3D entities.',
+        why: 'Matches real AutoCAD workflows where draftsmen explode blocks, trim construction lines, and extrude finished sketches.',
+        how: 'intersectSegments2D() and explodeCadEntity() mutate entity geometry deterministically.',
+        targetSelector: '#csActExplodeBtn, [data-cs-tab="props"], #cadStage',
+        placement: 'left',
+        liveAppHint: 'Use `leanui_cad_command_and_edit` via MCP to automate destructive AutoCAD scripts programmatically.',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }, { kind: 'click', selector: '[data-cs-tab="props"]' }]
+      },
+      {
+        id: 'cad_dl_3_dxf',
+        title: 'Export & Import Full ASCII DXF (R12–R2018 / AC1032 + 3DFACE)',
+        body: 'Click ⬇ .dxf to export standard ASCII DXF containing `HEADER` (`$ACADVER`, `$INSUNITS`, `$EXTMIN`/`$EXTMAX`), `TABLES` (`LTYPE`, `LAYER` with ACI color/lineweight), `BLOCKS` (`BLOCK`/`ENDBLK`), and `ENTITIES` (including triangulated `3DFACE` meshes for every 3D solid!).',
+        what: 'Zero-dependency full ASCII DXF encoder & parser compatible with AutoCAD, LibreCAD, FreeCAD, QCAD, and Blender.',
+        why: 'Guarantees open engineering interoperability for both 2D blueprints and 3D solid meshes.',
+        how: 'exportCadToDxf() and importDxfToCad() emit and parse standard DXF group-code pairs.',
+        targetSelector: '#csExportDxfBtn, #cadStage',
+        placement: 'bottom',
+        liveAppHint: 'Click `⬆ Import` to load any `.dxf` file directly into LeanUI CAD Studio.',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }]
+      },
+      {
+        id: 'cad_dl_4_dwg',
+        title: 'Export, Inspect & Import Binary AutoCAD DWG (AC1032 + CRC-32)',
+        body: 'Click ⬇ .dwg to emit a real binary AutoCAD `AC1032` DWG file complete with 6-byte version header, 6 standard section locators (`AcDb:Header`..`AcDb:Preview`), binary object stream, and IEEE CRC-32 checksum — or click ⬆ Import to open `.dwg` files!',
+        what: 'Pure-TypeScript Binary DWG encoder, decoder, and header/CRC-32 inspector.',
+        why: 'Supports native `.dwg` workflows directly in the browser, CLI (`leanui cad --dwg out.dwg`), and MCP.',
+        how: 'exportCadToDwg(), inspectDwgHeader(), and importDwgToCad() validate magic bytes (`AC10xx`) and CRC-32 integrity.',
+        targetSelector: '#csExportDwgBtn, #cadStage',
+        placement: 'bottom',
+        liveAppHint: 'Call `leanui_cad_dxf_dwg_interop(action="inspect_dwg")` via MCP to inspect external DWG headers.',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }]
+      },
+      {
+        id: 'cad_dl_5_lean4',
+        title: 'Verify All 10 Formal Lean 4 CAD + OWL Theorems',
+        body: 'Open λ 10/10 to inspect all 10 live theorems: DAG acyclicity, finite 3D coordinates, strictly positive 3D B-Rep volume, closed layer table, resolved BLOCK/INSERT refs, consistent dimensions, DXF/DWG AC1032 compliance, non-degenerate sketches, OWL 2 consistency, and SHACL constraints.',
+        what: 'Machine-checked mathematical verification of 2D/3D engineering geometry & semantics.',
+        why: 'Catches zero-volume solids, dangling layers, broken INSERT references, and ontology contradictions before manufacturing.',
+        how: 'verifyCadDocument() proves every invariant and generates a sorry-free `.lean` specification.',
+        targetSelector: '[data-cs-tab="proofs"], #cadStage',
+        placement: 'left',
+        tryItLabel: 'Open λ Lean 4 CAD Proofs',
+        tryItActions: [{ kind: 'click', selector: '[data-cs-tab="proofs"]' }],
+        liveAppHint: 'Check the live `3D Vol (mm³)` and `Surface Area (mm²)` readout right above the theorem cards.',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }, { kind: 'click', selector: '[data-cs-tab="proofs"]' }]
+      },
+      {
+        id: 'cad_dl_6_repair_cli',
+        title: 'Auto-Repair Drawings & Automate via CLI `leanui cad`',
+        body: 'Click ✨ Auto-Repair to deterministically repair zero-volume solids, orphan layers, or dangling INSERTs back to 10/10 QED, or run `leanui cad mechanical_bracket_3d --dxf out.dxf --dwg out.dwg --lean out.lean` in CI.',
+        what: '1-click formal CAD auto-repair + full CLI/MCP automation.',
+        why: 'Guarantees verified DXF, DWG, RDF Turtle, and Lean 4 outputs across local and CI pipelines.',
+        how: 'autoRepairCadDocument() restores every broken invariant deterministically.',
+        targetSelector: '#csAutoRepairBtn, #cadStage',
+        placement: 'left',
+        liveAppHint: 'Run `leanui cad architectural_floorplan_2d --dxf plan.dxf --dwg plan.dwg --json` to verify 2D blueprints in CI.',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }, { kind: 'click', selector: '[data-cs-tab="proofs"]' }]
+      }
+    ],
+    help: {
+      summary: 'Complete ASCII DXF (R12–R2018) & Binary DWG (AC1032) interop, AutoCAD destructive modification commands (TRIM, FILLET, OFFSET, EXPLODE, EXTRUDE), 10 formal Lean 4 CAD+OWL theorems, sorry-free `.lean` export, and 1-click Auto-Repair.',
+      whenToUse: 'Use whenever exchanging DXF/DWG files with AutoCAD/FreeCAD/LibreCAD, running destructive edits, or formally verifying 3D solid volumes and engineering constraints.',
+      keyConcepts: [
+        { term: 'DXF (3DFACE) & Binary DWG (AC1032)', detail: 'Pure-TS codecs supporting HEADER, LAYER tables, BLOCKS/INSERT, 2D entities, 3DFACE meshes, and CRC-32 verified DWG headers.' },
+        { term: '10 Lean 4 CAD + OWL Theorems', detail: 'Proves positive B-Rep volume, finite 3D coordinates, closed layers/blocks, DXF/DWG compliance, OWL consistency & SHACL rules.' }
+      ],
+      shortcuts: [
+        { keys: 'Enter (in Command Line)', action: 'Execute AutoCAD destructive or drawing command' }
+      ],
+      proTips: [
+        'Use `⬇ .dxf` to open 3D solid meshes directly in AutoCAD, LibreCAD, FreeCAD, or Blender via standard `3DFACE` entities.',
+        'Export `.lean` and verify with `lean <file>.lean` to obtain independent kernel-checked positive-volume proofs.'
+      ],
+      docsPath: 'guide-cad-2d-3d-studio.html',
+      relatedFeatureIds: ['cad_studio_2d_3d_wysiwyg_and_graph', 'semantic_ontology_graph_analysis']
+    },
+    showcase: [
+      { id: 'cad_dl_b1', caption: 'Open 📐 CAD Studio and switch to ◈ Props for destructive AutoCAD actions', targetSelector: '[data-cs-tab="props"], #cadStage', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '#stageCadBtn' }, { kind: 'click', selector: '[data-cs-tab="props"]' }] },
+      { id: 'cad_dl_b2', caption: 'Inspect DXF (AC1032) & Binary DWG export buttons in the top ribbon', targetSelector: '#csExportDwgBtn, #cadStage', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '#csExportDwgBtn' }] },
+      { id: 'cad_dl_b3', caption: 'Switch to λ 10/10 to inspect 3D Solid Volume & all 10 Lean 4 + OWL theorems', targetSelector: '[data-cs-tab="proofs"], #cadStage', durationMs: 2200, cursorClick: true, actions: [{ kind: 'click', selector: '[data-cs-tab="proofs"]' }] },
+      { id: 'cad_dl_b4', caption: 'Inspect the generated sorry-free Lean 4 CAD + Ontology specification', targetSelector: '.cs-lean-preview, #cadStage', durationMs: 2000, cursorClick: false, actions: [{ kind: 'pulse', selector: '.cs-lean-preview' }] },
+      { id: 'cad_dl_b5', caption: 'Verify 1-click ✨ Auto-Repair keeps all 10/10 CAD + OWL theorems QED', targetSelector: '#csAutoRepairBtn, #cadStage', durationMs: 1800, cursorClick: true, actions: [{ kind: 'click', selector: '#csAutoRepairBtn' }] }
+    ]
+  },
+
+  /* =========================================================================
+   * 17. REUSABLE SEMANTIC & ONTOLOGY ANALYSIS ENGINE (OWL 2 / RDFS / SHACL)
+   * ========================================================================= */
+  {
+    id: 'semantic_ontology_graph_analysis',
+    title: 'Reusable Semantic & Ontology Analysis (OWL 2 / RDFS / SHACL)',
+    shortTitle: 'Semantic & Ontology Engine (OWL)',
+    tagline: 'Run forward-chaining OWL 2 RL / RDFS inference, SHACL validation, SPARQL-style triple queries, and RDF Turtle / JSON-LD / Lean 4 export on BOTH 2D/3D CAD models AND any LeanUI Core SpecGraph.',
+    category: 'verification',
+    difficulty: 'intermediate',
+    estimatedMinutes: 7,
+    order: 50,
+    stageModes: ['cad', 'cad_split'],
+    learningPresetKey: 'counter',
+    tags: ['ontology', 'semantic', 'owl', 'rdfs', 'shacl', 'rdf', 'turtle', 'json-ld', 'sparql', 'knowledge-graph'],
+    steps: [
+      {
+        id: 'onto_1_open',
+        title: 'Open the 🕸 OWL Semantic & Ontology Inspector',
+        body: 'Inside 📐 CAD Studio, click the 🕸 OWL tab in the right rail to launch LeanUI’s reusable graph-based OWL 2 RL / RDFS / SHACL semantic analysis engine.',
+        what: 'Reusable semantic knowledge-graph reasoner (`@leanui/core/ontology`) applicable to CAD assemblies AND the entire LeanUI core `SpecGraph`.',
+        why: 'Elevates syntactic node-and-wire graphs into formally reasoned semantic knowledge graphs with subclass, transitive, inverse, and disjointness inference.',
+        how: 'runOntologyReasoning() computes RDFS `subClassOf`, OWL `TransitiveProperty`, `SymmetricProperty`, `inverseOf`, disjointness checks, and SHACL shapes.',
+        targetSelector: '[data-cs-tab="ontology"], #cadStage',
+        placement: 'left',
+        tryItLabel: 'Open 🕸 OWL Ontology Tab',
+        tryItActions: [{ kind: 'click', selector: '#stageCadBtn' }, { kind: 'click', selector: '[data-cs-tab="ontology"]' }],
+        liveAppHint: 'Notice the explicit + inferred triple count summary right at the top of the panel.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'click', selector: '#stageCadBtn' }, { kind: 'click', selector: '[data-cs-tab="ontology"]' }]
+      },
+      {
+        id: 'onto_2_scope',
+        title: 'Switch Scope Between `CAD KG` and `Entire Core SpecGraph`',
+        body: 'Click `Core Graph` right beside `CAD KG` to run the EXACT SAME OWL 2 RL / SHACL reasoner directly over your active LeanUI application `SpecGraph` (`leanui:State`, `leanui:Action`, `leanui:Invariant`, `leanui:ViewEntity`, `leanui:flowsTo`, `leanui:dependsOn`)!',
+        what: '100% reusable core graph ontology adapter (`analyzeSpecGraphOntology`).',
+        why: 'Verifies architectural disjointness (`ViewModelEntity ⊥ ViewEntity`), transitive dependency chains, and invariant coverage across every LeanUI project.',
+        how: 'Maps every GraphNode & GraphEdge into typed semantic individuals and RDF triples automatically.',
+        targetSelector: '[data-onto-scope="core_graph"], #cadStage',
+        placement: 'left',
+        tryItLabel: 'Analyze Core SpecGraph',
+        tryItActions: [{ kind: 'click', selector: '[data-onto-scope="core_graph"]' }],
+        liveAppHint: 'Switch freely between `CAD KG` and `Core Graph` to inspect either domain’s inferred ontology.',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }, { kind: 'click', selector: '[data-cs-tab="ontology"]' }]
+      },
+      {
+        id: 'onto_3_classes',
+        title: 'Inspect Inferred OWL 2 Class Hierarchy & Direct vs Total Counts',
+        body: 'Review the Inferred OWL Class Hierarchy cards to see how direct types (e.g. `cad:StructuralMember` or `leanui:State`) automatically roll up into ancestor classes (`cad:Solid3D` → `cad:GeometricEntity` → `owl:Thing`).',
+        what: 'Full RDFS `subClassOf` transitive classification rollup.',
+        why: 'Allows high-level SHACL constraints and queries over abstract superclasses to validate every concrete subtype automatically.',
+        how: 'computeSuperClassClosure() builds the complete DAG ancestor closure for every class IRI.',
+        targetSelector: '.cs-right-body, #cadStage',
+        placement: 'left',
+        liveAppHint: 'Assign semantic classes (`cad:Fastener`, `cad:VoidCutout`, `cad:Enclosure`) in ◈ Props to watch class metrics update live.',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }, { kind: 'click', selector: '[data-cs-tab="ontology"]' }]
+      },
+      {
+        id: 'onto_4_query',
+        title: 'Run Live SPARQL-Style Triple Pattern Queries',
+        body: 'Type any predicate into the query box (e.g., `matesWith`, `partOf`, `hasPart`, `dependsOn`, `flowsTo`, `onLayer`) to filter explicit and OWL-inferred triples live with inference-rule badges (`inferred:owl:SymmetricProperty`, `inferred:owl:inverseOf`).',
+        what: 'Interactive triple pattern query engine (`queryKnowledgeGraph`) over explicit + inferred triples.',
+        why: 'Lets engineers trace transitive impact (`dependsOn` / `partOf`) and mating contacts (`matesWith`) in milliseconds.',
+        how: 'Matches subject, predicate, object, and class filters with optional `includeInferred` toggle.',
+        targetSelector: '#csOntoPredFilter, #cadStage',
+        placement: 'left',
+        liveAppHint: 'Filter by `hasPart` on the CNC Bracket to see OWL `inverseOf` triples inferred automatically from `partOf`!',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }, { kind: 'click', selector: '[data-cs-tab="ontology"]' }]
+      },
+      {
+        id: 'onto_5_export',
+        title: 'Export W3C RDF Turtle (`.ttl`) & JSON-LD (`.jsonld`)',
+        body: 'Click `⬇ .ttl (RDF)` or `⬇ .jsonld` to export standards-compliant semantic web knowledge graphs ready for Protégé, GraphDB, Neo4j, Apache Jena, or SPARQL endpoints.',
+        what: 'Standards-compliant W3C RDF Turtle & JSON-LD serializers built into `@leanui/core/ontology`.',
+        why: 'Connects LeanUI apps and CAD assemblies directly into enterprise PLM, BIM, and semantic web ecosystems.',
+        how: 'exportKnowledgeGraphToTurtle() and exportKnowledgeGraphToJsonLd() serialize classes, individuals, attributes, and triples.',
+        targetSelector: '#csExportTtlBtn, #cadStage',
+        placement: 'left',
+        liveAppHint: 'Open exported `.ttl` files in Stanford Protégé to visualize the full OWL 2 ontology graph.',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }, { kind: 'click', selector: '[data-cs-tab="ontology"]' }]
+      },
+      {
+        id: 'onto_6_cli_mcp',
+        title: 'Automate Semantic Reasoning via CLI `leanui ontology` & MCP',
+        body: 'Run `leanui ontology counter --ttl out.ttl --jsonld out.jsonld --lean out.lean` in CI, or invoke `leanui_ontology_analyze_graph` & `leanui_ontology_query_and_export` via MCP across any Core SpecGraph or CAD model!',
+        what: 'Full CLI, Node.js, and Rule 11 MCP parity for reusable semantic & ontology analysis.',
+        why: 'Enables CI gates on architectural semantics and AI-agent semantic querying across the entire monorepo.',
+        how: 'Produces machine-checked Lean 4 consistency theorems (`owl_disjoint_consistent`, `shacl_constraints_satisfied`).',
+        targetSelector: '#csExportJsonLdBtn, #cadStage',
+        placement: 'left',
+        liveAppHint: 'Call `leanui_ontology_analyze_graph(scope="core_graph")` from any MCP agent to audit graph architecture semantics.',
+        prepareActions: [{ kind: 'click', selector: '#stageCadBtn' }, { kind: 'click', selector: '[data-cs-tab="ontology"]' }]
+      }
+    ],
+    help: {
+      summary: 'Reusable Graph-Based Semantic & Ontology Engine (`@leanui/core/ontology`) powering BOTH 2D/3D CAD engineering models AND LeanUI’s entire Core SpecGraph: OWL 2 RL / RDFS forward-chaining inference, disjointness contradiction checking, SHACL shape validation, SPARQL-style triple querying, W3C RDF Turtle & JSON-LD export, sorry-free Lean 4 ontology specs, CLI, and 2 MCP tools.',
+      whenToUse: 'Use whenever auditing architectural semantics of any LeanUI SpecGraph, verifying CAD assembly mating/containment relationships, exporting RDF/JSON-LD knowledge graphs, or enforcing SHACL domain rules.',
+      keyConcepts: [
+        { term: 'OWL 2 RL & RDFS Forward-Chaining Reasoner', detail: 'Computes `rdfs:subClassOf` closure, `owl:TransitiveProperty`, `owl:SymmetricProperty`, `owl:inverseOf`, and `owl:disjointWith` contradictions.' },
+        { term: 'SHACL Validation & Reusable Core Adapter', detail: 'Validates cardinality and numeric constraints across both `CadDocument` and any `SpecGraph` (`analyzeSpecGraphOntology`).' }
+      ],
+      shortcuts: [
+        { keys: '🕸 OWL Tab → Core Graph / CAD KG', action: 'Switch live ontology reasoning between CAD models and LeanUI Core SpecGraphs' }
+      ],
+      proTips: [
+        'Run `leanui ontology <preset> --json` in CI to assert zero OWL contradictions and inspect inferred dependency counts.',
+        'Export `.ttl` and inspect inferred `cad:hasPart` / `leanui:dependsOn` chains in any standard RDF tool.'
+      ],
+      docsPath: 'guide-semantic-ontology-engine.html',
+      relatedFeatureIds: ['cad_studio_2d_3d_wysiwyg_and_graph', 'cad_studio_dxf_dwg_destructive_lean4']
+    },
+    showcase: [
+      { id: 'onto_b1', caption: 'Open 📐 CAD Studio and switch to the 🕸 OWL Semantic Ontology tab', targetSelector: '[data-cs-tab="ontology"], #cadStage', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '#stageCadBtn' }, { kind: 'click', selector: '[data-cs-tab="ontology"]' }] },
+      { id: 'onto_b2', caption: 'Inspect the inferred CAD OWL 2 class hierarchy & SHACL status', targetSelector: '.cs-right-body, #cadStage', durationMs: 2000, cursorClick: false, actions: [{ kind: 'pulse', selector: '.cs-right-body' }] },
+      { id: 'onto_b3', caption: 'Switch scope to Core Graph to reason over the entire LeanUI Core SpecGraph!', targetSelector: '[data-onto-scope="core_graph"], #cadStage', durationMs: 2200, cursorClick: true, actions: [{ kind: 'click', selector: '[data-onto-scope="core_graph"]' }] },
+      { id: 'onto_b4', caption: 'Switch back to CAD KG to query semantic mating & containment triples', targetSelector: '[data-onto-scope="cad"], #cadStage', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '[data-onto-scope="cad"]' }] },
+      { id: 'onto_b5', caption: 'Export standards-compliant RDF Turtle (.ttl) or JSON-LD (.jsonld)', targetSelector: '#csExportTtlBtn, #cadStage', durationMs: 1700, cursorClick: false, actions: [{ kind: 'pulse', selector: '#csExportTtlBtn' }] }
+    ]
   }
 ];

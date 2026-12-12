@@ -85,7 +85,10 @@ const STEP_SCREENS = {
   vec_ml_5_lean4_theorems: { id: 'vector-studio-lean4-modifiers', cap: 'Formal Lean 4 Vector Verification — All 10 Geometric Theorems QED, Sorry-Free .lean Spec, Auto-Repair & Non-Destructive Modifiers' },
   rst_wg_1_open: { id: 'raster-studio-wysiwyg-brush', cap: 'Dual-Mode Raster Graphics Studio — WYSIWYG Pixel Canvas, 14 Photoshop/Corel Tools, Live 256-Bin RGB Histogram & 16 Blend Modes' },
   rst_wg_5_split_sync: { id: 'raster-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ WYSIWYG Raster Split — Lossless Bidirectional Compositing DAG Sync (0 Errors)' },
-  rst_fl_5_lean4: { id: 'raster-studio-lean4-filters', cap: 'Formal Lean 4 Raster Verification — All 10 Pixel & Compositing Theorems QED, Sorry-Free .lean Spec & Live Smart Filters' }
+  rst_fl_5_lean4: { id: 'raster-studio-lean4-filters', cap: 'Formal Lean 4 Raster Verification — All 10 Pixel & Compositing Theorems QED, Sorry-Free .lean Spec & Live Smart Filters' },
+  cad_wg_1_open: { id: 'cad-studio-3d-wysiwyg', cap: '2D & 3D AutoCAD Studio — Shaded 3D B-Rep CNC Bearing Bracket, 16 AutoCAD Tools, OSNAP, Command Line & Layer Table' },
+  cad_wg_5_split: { id: 'cad-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ 2D/3D CAD Split — Lossless Bidirectional CAD DAG Sync (Verified 0 err)' },
+  onto_1_open: { id: 'cad-studio-ontology-lean4', cap: 'Reusable OWL 2 RL / RDFS / SHACL Semantic Ontology Engine & Lean 4 CAD Verification (10/10 QED)' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

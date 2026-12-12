@@ -4,7 +4,7 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 
 <!-- screen: track-design-canvas | Track 3 Live Studio Screen · Vector Design Split, Artboards, Tokens & Figma Export -->
 
-## Included Feature Tutorials (7 Modules)
+## Included Feature Tutorials (8 Modules)
 
 1. **WYSIWYG Vector Design Canvas** (6 steps · 5 showcase beats · `beginner`)
 2. **Side-by-Side Graph | Design Split** (6 steps · 5 showcase beats · `beginner`)
@@ -13,6 +13,7 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 5. **Figma (.fig), Sketch (.sketch) & Diagram Export** (6 steps · 5 showcase beats · `intermediate`)
 6. **Dual-Mode Vector Graphics Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `beginner`)
 7. **Dual-Mode Raster Graphics Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `beginner`)
+8. **Dual-Mode 2D & 3D AutoCAD Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `beginner`)
 
 ---
 
@@ -616,4 +617,107 @@ Click ⬇ .png to export a spec-compliant lossless RGBA PNG encoded in pure Type
 
 - **Pro Tip:** Use `◫ Graph ⇄ Raster` to audit complex multi-layer adjustment & smart-filter chains visually as a clean DAG.
 - **Pro Tip:** Watch the live 256-bin RGB + Luminance histogram in the Layers tab while tweaking Curves, Levels, or Brightness/Contrast.
+
+---
+
+## 8. Dual-Mode 2D & 3D AutoCAD Studio (WYSIWYG ⇄ Procedural Graph)
+
+> **Draft 2D sketches & 3D B-Rep solids with 16 AutoCAD tools, live 3D Orbit, OSNAP, authentic AutoCAD Command Line, and 100% lossless Graph ⇄ CAD split sync.**
+> **Difficulty:** `beginner` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Full AutoCAD-class Dual-Mode 2D & 3D CAD Studio inside LeanUI: 16 drafting & destructive tools, 3D B-Rep solids, live Orbit & 5 projections, 5 render styles, OSNAP, authentic Command Line, AutoCAD Layer Table, bidirectional Graph ⇄ CAD split, DXF/DWG codecs, and Lean 4 + OWL verification.
+
+**When to use:** Use whenever drafting 2D floorplans, designing 3D mechanical assemblies, executing destructive CAD commands, or syncing CAD models with LeanUI’s Visual Graph.
+
+### Key Concepts
+
+- **Dual-Mode Graph ⇄ 2D/3D CAD:** Every CAD entity, layer table, block table, and semantic relationship syncs losslessly with LeanUI SpecGraph.
+- **AutoCAD Destructive Commands & Command Line:** Supports real destructive TRIM, FILLET, OFFSET, EXPLODE, EXTRUDE, and ERASE via toolbar or `Command:` bar.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open the 📐 2D/3D CAD Studio Stage
+
+Click 📐 CAD in the Stage Switcher to launch LeanUI’s AutoCAD-class 2D/3D engineering workstation backed by `@leanui/core/cad-studio`.
+
+- **What:** Zero-DOM 2D & 3D B-Rep CAD engine supporting Wireframe, Hidden Line, Shaded, Shaded+Edges, and X-Ray rendering.
+- **Why:** Combines tactile 2D/3D AutoCAD drafting with procedural SpecGraph DAG composability and formal Lean 4 + OWL 2 verification.
+- **How:** Projects 2D entities and triangulated 3D solids through live Orthographic (Top/Front/Right), Isometric, and Perspective 3D cameras.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Explore CNC Bracket 3D.dwg, Floorplan 2D.dwg, Planetary Drive Hub 3D.dwg, or Blank Drawing.dwg.
+
+<!-- screen: cad-studio-3d-wysiwyg | 2D & 3D AutoCAD Studio — Shaded 3D B-Rep CNC Bearing Bracket, 16 AutoCAD Tools, OSNAP, Command Line & Layer Table -->
+
+#### Step 2: Draft 2D Sketches & 3D Solids with 16 AutoCAD Tools
+
+Use the left vertical rail (Select, 3D Orbit, LINE, POLYLINE, CIRCLE, ARC, RECT, DIM, BOX, CYLINDER, EXTRUDE, TRIM, FILLET, OFFSET, EXPLODE, ERASE) alongside OSNAP toggles (`END`, `MID`, `CEN`, `GRID`, `ORTHO`).
+
+- **What:** Full 16-tool AutoCAD 2D/3D drafting & destructive modification rail with precision object snapping.
+- **Why:** Keeps the 2D/3D model space dominant while putting every engineering command one click or command away.
+- **How:** snapWorldPoint() snaps cursor coordinates onto entity endpoints, midpoints, centers, or grid spacing.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Select 3D Orbit (`⟳`) and drag anywhere in the viewport to inspect 3D solids from every angle.
+
+**Shortcut:** `L / C / R / BOX / EXT`
+
+#### Step 3: Execute Precision Commands in the AutoCAD Command Line
+
+Click the bottom `Command:` bar and type real AutoCAD commands like `BOX 0,0,0 50 40 25`, `CIRCLE 40,20 18`, `LINE 0,0 100,0`, `EXTRUDE 24`, `FILLET 8`, `OFFSET 10`, or `EXPLODE`.
+
+- **What:** Authentic AutoCAD text command-line interpreter with full 40-step Undo/Redo history.
+- **Why:** Enables millimeter-exact coordinate entry and high-speed keyboard drafting.
+- **How:** executeCadCommand() parses commands, coordinates, and parameters directly onto immutable CadDocument snapshots.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Try typing `CYL 60,0,18 14 32` and pressing Enter to place a precision cylindrical boss.
+
+#### Step 4: Switch 2D/3D Projections & Render Styles Live
+
+Use the top dropdowns to switch between `3D Iso`, `3D Persp`, `Top 2D`, `Front`, and `Right`, and toggle `Shaded+Edges`, `Shaded`, `Wireframe`, `Hidden Line`, and `X-Ray`.
+
+- **What:** Real-time 3D painter-sorted directional shading + crisp engineering wireframe & hidden-line views.
+- **Why:** Lets engineers inspect internal geometry in X-Ray/Wireframe and verify surface shading in 3D.
+- **How:** projectPoint3D() and shadeFaceColor() evaluate exact face normals and depth sorting per frame.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Switch to `Top 2D` when drafting 2D floorplans or sketches, then switch to `3D Iso` after running `EXTRUDE`.
+
+#### Step 5: Inspect Side-by-Side in Live Procedural Graph ⇄ CAD Split Mode
+
+Click ◫ Graph ⇄ CAD to open LeanUI’s Visual Node Graph beside the 2D/3D CAD viewport! Every entity, `partOf`/CSG dependency, and Lean 4 + OWL invariant appears as connected nodes with `Verified (0 err)`.
+
+- **What:** 100% lossless bidirectional sync between `CadDocument` and LeanUI `SpecGraph`.
+- **Why:** Turns engineering assemblies into inspectable, verifiable procedural DAGs.
+- **How:** cadDocumentToSpecGraph() and specGraphToCadDocument() preserve all layers, blocks, entities, and camera states.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Drag the splitter between the Node Graph and 3D CAD Viewport to balance your workspace.
+
+<!-- screen: cad-studio-graph-split | Side-by-Side Procedural Node Graph ⇄ 2D/3D CAD Split — Lossless Bidirectional CAD DAG Sync (Verified 0 err) -->
+
+#### Step 6: Manage AutoCAD Layers (ACI Colors, Freeze, Lock & Linetypes)
+
+In ☰ Layers, toggle layer visibility (`💡`), Freeze/Thaw (`❄`), Lock (`🔒`), create new layers (`+ Layer`), and inspect AutoCAD Color Index (`ACI 1–255`) assignments and Block counts.
+
+- **What:** Full AutoCAD Layer Table with ACI colors, linetypes (`Continuous`, `DASHED`, `CENTER`), and lineweights.
+- **Why:** Keeps 3D solids, fasteners, 2D construction sketches, and engineering dimensions cleanly separated for DXF/DWG export.
+- **How:** Lean 4 theorem `layer_table_closed` and SHACL shape `sh_cad_entity_on_layer` verify every entity layer link.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click any entity in the Model Entities list to highlight it in cyan in the 3D viewport.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 📐 2D/3D CAD Studio to inspect the shaded 3D CNC Bearing Bracket | `#stageCadBtn, #cadStage` | 1900ms |
+| 2 | Toggle ◫ Graph ⇄ CAD Split to inspect the live procedural CAD DAG beside the 3D viewport | `#csToggleSplitBtn, #cadStage` | 2200ms |
+| 3 | Open 🕸 OWL to inspect inferred semantic triples & OWL 2 class hierarchy | `[data-cs-tab="ontology"], #cadStage` | 2100ms |
+| 4 | Open λ 10/10 to inspect all 10 formal Lean 4 CAD + OWL proofs & 3D volume | `[data-cs-tab="proofs"], #cadStage` | 2100ms |
+| 5 | Return to full 2D/3D CAD workspace cleanly | `#csToggleSplitBtn, #cadStage` | 1600ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Ctrl+Z / Ctrl+Y / Delete` | Undo, Redo, or Erase selected CAD entities |
+
+- **Pro Tip:** Draft a 2D rectangle (`REC 0,0 80 50`), run `FILLET 8`, then run `EXTRUDE 24` to create a filleted 3D solid in 3 commands.
+- **Pro Tip:** Hold `Shift` and drag in the viewport to pan the 2D/3D camera smoothly.
 

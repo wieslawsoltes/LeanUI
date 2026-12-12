@@ -1,0 +1,631 @@
+/* =========================================================================
+ * LeanUI 2D/3D CAD & Semantic Ontology Studio — AutoCAD Class
+ * Dual-Mode (Procedural Graph ⇄ WYSIWYG 2D/3D) · Industrial Grayscale Light + Dark
+ * ========================================================================= */
+
+.cad-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+}
+
+.cad-stage[hidden] {
+  display: none !important;
+}
+
+/* Side-by-side Live Split Mode: Node Graph ⇄ 2D/3D CAD Studio */
+.center-stage-host.is-cad-split {
+  display: grid !important;
+  grid-template-columns: var(--cad-split-left, 38%) 6px minmax(360px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.center-stage-host.is-cad-split > #canvasViewport {
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0;
+  min-height: 0;
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.center-stage-host.is-cad-split > #designSplitResizer {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.center-stage-host.is-cad-split > #cadStage {
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0;
+  min-height: 0;
+  grid-column: 3;
+  grid-row: 1;
+  border-left: 1px solid var(--border);
+}
+
+/* Compact Top Ribbon */
+.cs-topbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  min-height: 36px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cs-topbar::-webkit-scrollbar {
+  display: none;
+}
+
+.cs-topbar-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  flex-shrink: 0;
+  margin: 0 2px;
+}
+
+.cs-topbar-spacer {
+  flex: 1 1 auto;
+  min-width: 6px;
+}
+
+.cs-select {
+  height: 25px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface-2, var(--bg));
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cs-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface-2, var(--bg));
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cs-btn:hover:not(:disabled) {
+  background: var(--hover, rgba(128, 128, 128, 0.14));
+  border-color: var(--accent-focus, #25589c);
+}
+
+.cs-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.cs-btn.active {
+  background: var(--accent-focus, #25589c);
+  border-color: var(--accent-focus, #25589c);
+  color: #ffffff;
+}
+
+.cs-proof-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 25px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.cs-proof-pill.ok {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #047857;
+}
+[data-theme='dark'] .cs-proof-pill.ok {
+  color: #34d399;
+}
+.cs-proof-pill.warn {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #b45309;
+}
+[data-theme='dark'] .cs-proof-pill.warn {
+  color: #fbbf24;
+}
+.cs-proof-pill.err {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #b91c1c;
+}
+[data-theme='dark'] .cs-proof-pill.err {
+  color: #f87171;
+}
+
+/* 3-Column CAD Workspace */
+.cs-workspace {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 292px;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.center-stage-host.is-cad-split .cs-workspace {
+  grid-template-columns: 38px minmax(0, 1fr) 212px;
+}
+
+.center-stage-host.is-cad-split .cs-statusbar {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.center-stage-host.is-cad-split .cs-statusbar::-webkit-scrollbar {
+  display: none;
+}
+.center-stage-host.is-cad-split .cs-status-right {
+  display: none;
+}
+
+/* Left Vertical 16-Tool AutoCAD Rail */
+.cs-tool-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 4px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.cs-tool-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.cs-tool-btn {
+  position: relative;
+  width: 34px;
+  height: 27px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.cs-tool-btn:hover {
+  background: var(--hover, rgba(128, 128, 128, 0.14));
+}
+
+.cs-tool-btn.active {
+  background: var(--accent-focus, #25589c);
+  color: #ffffff;
+  border-color: var(--accent-focus, #25589c);
+}
+
+.cs-tool-key {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-size: 7px;
+  font-family: var(--font-mono, monospace);
+  opacity: 0.65;
+  line-height: 1;
+}
+
+.cs-tool-btn.active .cs-tool-key {
+  opacity: 0.92;
+}
+
+.cs-tool-divider {
+  width: 24px;
+  height: 1px;
+  background: var(--border);
+  margin: 2px 0;
+  flex-shrink: 0;
+}
+
+/* Center CAD Model Space Viewport + Authentic Command Line */
+.cs-viewport-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: #11161f;
+  position: relative;
+  overflow: hidden;
+}
+
+.cs-viewport-host {
+  flex: 1 1 auto;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+
+.cs-viewport-host[data-tool='orbit'] {
+  cursor: grab;
+}
+.cs-viewport-host[data-tool='line'],
+.cs-viewport-host[data-tool='polyline'],
+.cs-viewport-host[data-tool='circle'],
+.cs-viewport-host[data-tool='arc'],
+.cs-viewport-host[data-tool='rect'],
+.cs-viewport-host[data-tool='box_3d'],
+.cs-viewport-host[data-tool='cylinder_3d'] {
+  cursor: crosshair;
+}
+
+.cs-viewport-host svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cs-viewport-hud {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #e2e8f0;
+  font-size: 10.5px;
+  font-family: var(--font-mono, monospace);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* AutoCAD Command Line Bar */
+.cs-cmdline-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  height: 30px;
+  background: #0b0f17;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  color: #e2e8f0;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.cs-cmdline-prompt {
+  color: #38bdf8;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cs-cmdline-input {
+  flex: 1 1 auto;
+  min-width: 60px;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f8fafc;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+}
+
+/* Status & OSNAP Footer */
+.cs-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 10px;
+  height: 27px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.cs-status-left,
+.cs-status-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.cs-status-mono {
+  font-family: var(--font-mono, monospace);
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.cs-mini-btn {
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface-2, var(--bg));
+  color: var(--text);
+  font-size: 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.cs-mini-btn.active {
+  background: var(--accent-focus, #25589c);
+  border-color: var(--accent-focus, #25589c);
+  color: #ffffff;
+}
+
+/* Right Tabbed Inspector Rail (Layers | Props | Ontology | Proofs) */
+.cs-right-rail {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.cs-right-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2, var(--bg));
+  flex-shrink: 0;
+}
+
+.cs-right-tab {
+  height: 31px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 3px;
+}
+
+.cs-right-tab.active {
+  color: var(--text);
+  border-bottom-color: var(--accent-focus, #25589c);
+  background: var(--surface);
+}
+
+.cs-right-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.cs-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cs-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.cs-section-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.cs-row-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface-2, var(--bg));
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.cs-row-card.active {
+  border-color: var(--accent-focus, #25589c);
+  background: rgba(37, 88, 156, 0.12);
+}
+
+.cs-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.cs-row-name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.cs-tag {
+  font-size: 9px;
+  font-family: var(--font-mono, monospace);
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(128, 128, 128, 0.16);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.cs-icon-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px 3px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+.cs-icon-btn:hover {
+  background: var(--hover, rgba(128, 128, 128, 0.16));
+  color: var(--text);
+}
+
+.cs-field-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.cs-input {
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface-2, var(--bg));
+  color: var(--text);
+  font-size: 11px;
+  font-family: var(--font-mono, monospace);
+}
+
+.cs-triple-row {
+  padding: 4px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-family: var(--font-mono, monospace);
+  font-size: 9.5px;
+  line-height: 1.35;
+  word-break: break-all;
+}
+
+.cs-theorem-card {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  background: var(--surface-2, var(--bg));
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cs-theorem-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cs-theorem-id {
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cs-badge {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.cs-badge.proved {
+  background: rgba(16, 185, 129, 0.15);
+  color: #047857;
+}
+[data-theme='dark'] .cs-badge.proved {
+  color: #34d399;
+}
+.cs-badge.warning {
+  background: rgba(245, 158, 11, 0.15);
+  color: #b45309;
+}
+[data-theme='dark'] .cs-badge.warning {
+  color: #fbbf24;
+}
+.cs-badge.failed {
+  background: rgba(239, 68, 68, 0.15);
+  color: #b91c1c;
+}
+[data-theme='dark'] .cs-badge.failed {
+  color: #f87171;
+}
+
+.cs-lean-preview {
+  margin: 0;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono, monospace);
+  font-size: 9.5px;
+  line-height: 1.4;
+  max-height: 175px;
+  overflow: auto;
+  white-space: pre;
+}

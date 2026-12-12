@@ -176,6 +176,10 @@ import {
   RASTER_STUDIO_MCP_TOOLS,
   handleRasterStudioMcpTool
 } from './raster-studio-tools.js';
+import {
+  CAD_ONTOLOGY_MCP_TOOLS,
+  handleCadOntologyMcpTool
+} from './cad-ontology-tools.js';
 
 export interface LeanUIMcpServerOptions {
   leanProjectDir?: string;
@@ -837,7 +841,7 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'list_ide_capabilities',
-    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 119 MCP tools, 246 node kinds, 66 presets, 45 codegen targets, 9 native binary targets (Linux/Windows/macOS/Android/iOS), Dual-Mode Vector & Raster Graphics Studios (WYSIWYG <-> Graph + 20 Lean 4 Geometry/Compositing Proofs), Solution/Project/Item templates, data providers, layout modes, Xcode/VS/JetBrains IDE workbench, dotTrace/dotMemory profiling, AST Refactoring & Undo/Redo Preview tools, and GenUI cards.',
+    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 125 MCP tools, 246 node kinds, 66 presets, 45 codegen targets, 9 native binary targets (Linux/Windows/macOS/Android/iOS), Dual-Mode Vector, Raster & 2D/3D CAD Studios (DXF/DWG + Reusable OWL 2/SHACL Semantic Ontology + Lean 4 Proofs), Solution/Project/Item templates, data providers, layout modes, Xcode/VS/JetBrains IDE workbench, dotTrace/dotMemory profiling, AST Refactoring & Undo/Redo Preview tools, and GenUI cards.',
     inputSchema: { type: 'object', properties: {} }
   },
   ...EXTRA_MCP_TOOLS,
@@ -848,7 +852,8 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   ...REFACTORING_MCP_TOOLS,
   ...NATIVE_COMPILER_MCP_TOOLS,
   ...VECTOR_STUDIO_MCP_TOOLS,
-  ...RASTER_STUDIO_MCP_TOOLS
+  ...RASTER_STUDIO_MCP_TOOLS,
+  ...CAD_ONTOLOGY_MCP_TOOLS
 ];
 
 export const LEANUI_MCP_RESOURCES: McpResourceDefinition[] = [
@@ -2958,6 +2963,14 @@ export class LeanUIMcpServer {
           }
         });
         if (rasterRes) return rasterRes;
+        const cadOntoRes = await handleCadOntologyMcpTool(name, args, {
+          getActiveGraph: () => this.graph,
+          setActiveGraph: (g) => {
+            this.graph = g;
+            this.syncActiveGraphToSolution();
+          }
+        });
+        if (cadOntoRes) return cadOntoRes;
         return toolJsonResult({ error: `Unknown tool '${name}'` }, true);
       }
     }

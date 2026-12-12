@@ -41,3 +41,5 @@ export * from './refactoring/index.js';
 export * from './native-compiler/index.js';
 export * from './vector-studio/index.js';
 export * from './raster-studio/index.js';
+export * from './ontology/index.js';
+export * from './cad-studio/index.js';

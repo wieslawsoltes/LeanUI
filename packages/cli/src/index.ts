@@ -15,14 +15,18 @@ import {
   PRESET_LIST,
   SOLUTION_TEMPLATES,
   applyRefactoringPlan,
+  analyzeSpecGraphOntology,
   auditGraphFeatureCoverage,
+  autoRepairCadDocument,
   autoRepairRasterDocument,
   autoRepairVectorDocument,
+  cadDocumentToSpecGraph,
   captureDotMemorySnapshot,
   clonePreset,
   compileGraphToAllPlatforms,
   compileGraphToNativeBinary,
   compositeRasterDocument,
+  createCadDocumentFromTemplate,
   createDefaultSolution,
   createRasterDocumentFromTemplate,
   createSolutionFromTemplate,
@@ -30,6 +34,8 @@ import {
   discoverAvailableRefactorings,
   encodeRgbaToPng,
   evaluateAtomicRuntime,
+  exportCadToDwg,
+  exportCadToDxf,
   exportDesignFile,
   getAllModules,
   importDesignFile,
@@ -42,8 +48,10 @@ import {
   sanitizeIdent,
   serializeSolution,
   vectorDocumentToSpecGraph,
+  verifyCadDocument,
   verifyRasterDocument,
   verifyVectorDocument,
+  type CadTemplateId,
   type LeanUISolution,
   type NativeOptLevel,
   type NativeTargetId,
@@ -1481,6 +1489,101 @@ async function main() {
       if (leanOut) console.log(`  → Wrote Lean 4 spec to ${resolve(leanOut)}`);
     }
     if (!report.ok) process.exit(1);
+    return;
+  }
+  if (rawArgv[0] === 'cad') {
+    const templateArg = (rawArgv[1] && !rawArgv[1].startsWith('--') ? rawArgv[1] : 'mechanical_bracket_3d') as CadTemplateId;
+    const dxfIdx = rawArgv.indexOf('--dxf');
+    const dxfOut = dxfIdx >= 0 ? rawArgv[dxfIdx + 1] : undefined;
+    const dwgIdx = rawArgv.indexOf('--dwg');
+    const dwgOut = dwgIdx >= 0 ? rawArgv[dwgIdx + 1] : undefined;
+    const ttlIdx = rawArgv.indexOf('--ttl');
+    const ttlOut = ttlIdx >= 0 ? rawArgv[ttlIdx + 1] : undefined;
+    const leanIdx = rawArgv.indexOf('--lean');
+    const leanOut = leanIdx >= 0 ? rawArgv[leanIdx + 1] : undefined;
+    const doRepair = rawArgv.includes('--repair');
+    const asJson = rawArgv.includes('--json');
+
+    let doc = createCadDocumentFromTemplate(templateArg);
+    let repairs: string[] = [];
+    if (doRepair) {
+      const res = autoRepairCadDocument(doc);
+      doc = res.doc;
+      repairs = res.repairsApplied;
+    }
+    const report = verifyCadDocument(doc);
+    const dxf = exportCadToDxf(doc);
+    const dwg = exportCadToDwg(doc);
+    const graph = cadDocumentToSpecGraph(doc);
+
+    if (dxfOut) { mkdirSync(dirname(resolve(dxfOut)), { recursive: true }); writeFileSync(resolve(dxfOut), dxf, 'utf8'); }
+    if (dwgOut) { mkdirSync(dirname(resolve(dwgOut)), { recursive: true }); writeFileSync(resolve(dwgOut), dwg); }
+    if (ttlOut) { mkdirSync(dirname(resolve(ttlOut)), { recursive: true }); writeFileSync(resolve(ttlOut), report.ontology.rdfTurtle, 'utf8'); }
+    if (leanOut) { mkdirSync(dirname(resolve(leanOut)), { recursive: true }); writeFileSync(resolve(leanOut), report.lean4Spec, 'utf8'); }
+
+    if (asJson) {
+      console.log(JSON.stringify({
+        template: templateArg,
+        title: doc.title,
+        dxfVersion: doc.dxfVersion,
+        units: doc.units,
+        layerCount: doc.layers.length,
+        entityCount: doc.entities.length,
+        graphNodeCount: graph.nodes.length,
+        totalVolumeMm3: report.totalVolumeMm3,
+        dxfChars: dxf.length,
+        dwgBytes: dwg.length,
+        owlTriples: report.ontology.totalTripleCount,
+        repairsApplied: repairs,
+        verification: { ok: report.ok, provedCount: report.provedCount, totalTheorems: report.totalTheorems, summary: report.summary }
+      }, null, 2));
+    } else {
+      console.log(`\n[LeanUI 2D/3D CAD Studio] ${doc.title} (${doc.dxfVersion} · ${doc.units})`);
+      console.log(`  Layers: ${doc.layers.length} | Entities: ${doc.entities.length} | 3D Vol: ${report.totalVolumeMm3} ${doc.units}³ | OWL Triples: ${report.ontology.totalTripleCount}`);
+      console.log(`  Verification: ${report.summary}`);
+      if (dxfOut) console.log(`  → Wrote DXF (${dxf.length} chars) to ${resolve(dxfOut)}`);
+      if (dwgOut) console.log(`  → Wrote Binary DWG (${dwg.length} bytes) to ${resolve(dwgOut)}`);
+      if (ttlOut) console.log(`  → Wrote RDF Turtle to ${resolve(ttlOut)}`);
+      if (leanOut) console.log(`  → Wrote Lean 4 spec to ${resolve(leanOut)}`);
+    }
+    if (!report.ok) process.exit(1);
+    return;
+  }
+  if (rawArgv[0] === 'ontology') {
+    const presetArg = (rawArgv[1] && !rawArgv[1].startsWith('--') ? rawArgv[1] : 'counter') as PresetKey;
+    const ttlIdx = rawArgv.indexOf('--ttl');
+    const ttlOut = ttlIdx >= 0 ? rawArgv[ttlIdx + 1] : undefined;
+    const jldIdx = rawArgv.indexOf('--jsonld');
+    const jldOut = jldIdx >= 0 ? rawArgv[jldIdx + 1] : undefined;
+    const leanIdx = rawArgv.indexOf('--lean');
+    const leanOut = leanIdx >= 0 ? rawArgv[leanIdx + 1] : undefined;
+    const asJson = rawArgv.includes('--json');
+
+    const graph = clonePreset(presetArg);
+    const report = analyzeSpecGraphOntology(graph);
+    if (ttlOut) { mkdirSync(dirname(resolve(ttlOut)), { recursive: true }); writeFileSync(resolve(ttlOut), report.rdfTurtle, 'utf8'); }
+    if (jldOut) { mkdirSync(dirname(resolve(jldOut)), { recursive: true }); writeFileSync(resolve(jldOut), report.jsonLd, 'utf8'); }
+    if (leanOut) { mkdirSync(dirname(resolve(leanOut)), { recursive: true }); writeFileSync(resolve(leanOut), report.lean4OntologySpec, 'utf8'); }
+
+    if (asJson) {
+      console.log(JSON.stringify({
+        preset: presetArg,
+        consistencyOk: report.consistencyOk,
+        individualCount: report.individualCount,
+        explicitTripleCount: report.explicitTripleCount,
+        inferredTripleCount: report.inferredTripleCount,
+        totalTripleCount: report.totalTripleCount,
+        contradictions: report.contradictions,
+        summary: report.summary
+      }, null, 2));
+    } else {
+      console.log(`\n[LeanUI Semantic Ontology Analyzer] Preset: ${presetArg}`);
+      console.log(`  ${report.summary}`);
+      if (ttlOut) console.log(`  → Wrote RDF Turtle to ${resolve(ttlOut)}`);
+      if (jldOut) console.log(`  → Wrote JSON-LD to ${resolve(jldOut)}`);
+      if (leanOut) console.log(`  → Wrote Lean 4 Ontology spec to ${resolve(leanOut)}`);
+    }
+    if (!report.consistencyOk) process.exit(1);
     return;
   }
   if (rawArgv.length > 0 && DESKTOP_SUBCOMMANDS.has(rawArgv[0])) {

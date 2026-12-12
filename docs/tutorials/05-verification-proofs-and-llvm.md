@@ -4,7 +4,7 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 
 <!-- screen: track-proofs-math | Track 5 Live Studio Screen · Typeset Math Proof Workbench, Gentzen Trees & Lean 4 WASM -->
 
-## Included Feature Tutorials (7 Modules)
+## Included Feature Tutorials (9 Modules)
 
 1. **Formal Proofs & Math Notation Workbench** (6 steps · 5 showcase beats · `intermediate`)
 2. **Proof Trees, Blueprint, Infoview & Lean 4 Kernel** (6 steps · 5 showcase beats · `intermediate`)
@@ -13,6 +13,8 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 5. **Rule 8 Atomic Blocks, Sub-Programs & CoW Cloning** (6 steps · 5 showcase beats · `intermediate`)
 6. **Non-Destructive Modifiers, Layers, Clip Masks & Lean 4 Proofs** (6 steps · 5 showcase beats · `intermediate`)
 7. **Raster Smart Filters, 16 Blend Modes, Masks & Lean 4 Proofs** (6 steps · 5 showcase beats · `intermediate`)
+8. **DXF & Binary DWG Interop, Destructive Modify & Lean 4 CAD Proofs** (6 steps · 5 showcase beats · `intermediate`)
+9. **Reusable Semantic & Ontology Analysis (OWL 2 / RDFS / SHACL)** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -583,4 +585,200 @@ Click ✨ Auto-Repair in λ Proofs to deterministically fix orphan clipping mask
 
 - **Pro Tip:** Use Adjustment Layers (`+ Adj`) to grade all layers beneath non-destructively while toggling before/after with the eye button.
 - **Pro Tip:** Export binary PNGs straight from CLI via `leanui raster cyber_poster_fx --png poster.png --lean poster.lean`.
+
+---
+
+## 8. DXF & Binary DWG Interop, Destructive Modify & Lean 4 CAD Proofs
+
+> **Export & import ASCII DXF (R12–R2018 / 3DFACE) and Binary AutoCAD DWG (AC1032 + CRC-32), run destructive TRIM/FILLET/OFFSET/EXPLODE/EXTRUDE, and verify 10 Lean 4 CAD theorems.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Complete ASCII DXF (R12–R2018) & Binary DWG (AC1032) interop, AutoCAD destructive modification commands (TRIM, FILLET, OFFSET, EXPLODE, EXTRUDE), 10 formal Lean 4 CAD+OWL theorems, sorry-free `.lean` export, and 1-click Auto-Repair.
+
+**When to use:** Use whenever exchanging DXF/DWG files with AutoCAD/FreeCAD/LibreCAD, running destructive edits, or formally verifying 3D solid volumes and engineering constraints.
+
+### Key Concepts
+
+- **DXF (3DFACE) & Binary DWG (AC1032):** Pure-TS codecs supporting HEADER, LAYER tables, BLOCKS/INSERT, 2D entities, 3DFACE meshes, and CRC-32 verified DWG headers.
+- **10 Lean 4 CAD + OWL Theorems:** Proves positive B-Rep volume, finite 3D coordinates, closed layers/blocks, DXF/DWG compliance, OWL consistency & SHACL rules.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Inspect Entity Properties, OWL Class & Destructive Actions
+
+Select any 2D/3D entity and open ◈ Props to edit its name, layer, and semantic OWL class (`cad:StructuralMember`, `cad:Fastener`, `cad:Enclosure`) or trigger 1-click destructive tools.
+
+- **What:** Direct AutoCAD entity inspector paired with destructive modification actions.
+- **Why:** Combines fast parametric property edits with true destructive geometry surgery.
+- **How:** Updates immutable snapshots so every destructive command remains 100% undoable (`Ctrl+Z`).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click `⬆ Extrude 3D` on any 2D circle, rectangle, or polyline to convert it directly into a volumetric 3D solid.
+
+#### Step 2: Run Destructive TRIM, FILLET, OFFSET, EXPLODE & EXTRUDE
+
+Use `💥 Explode` to break rectangles/polylines/blocks into atomic `LINE` segments, `╭ Fillet R8` to bevel sharp corners, `⧉ Offset +10` to create concentric shells, and `✂ Trim` to clip intersecting lines.
+
+- **What:** True destructive AutoCAD geometry transformations over 2D & 3D entities.
+- **Why:** Matches real AutoCAD workflows where draftsmen explode blocks, trim construction lines, and extrude finished sketches.
+- **How:** intersectSegments2D() and explodeCadEntity() mutate entity geometry deterministically.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Use `leanui_cad_command_and_edit` via MCP to automate destructive AutoCAD scripts programmatically.
+
+#### Step 3: Export & Import Full ASCII DXF (R12–R2018 / AC1032 + 3DFACE)
+
+Click ⬇ .dxf to export standard ASCII DXF containing `HEADER` (`$ACADVER`, `$INSUNITS`, `$EXTMIN`/`$EXTMAX`), `TABLES` (`LTYPE`, `LAYER` with ACI color/lineweight), `BLOCKS` (`BLOCK`/`ENDBLK`), and `ENTITIES` (including triangulated `3DFACE` meshes for every 3D solid!).
+
+- **What:** Zero-dependency full ASCII DXF encoder & parser compatible with AutoCAD, LibreCAD, FreeCAD, QCAD, and Blender.
+- **Why:** Guarantees open engineering interoperability for both 2D blueprints and 3D solid meshes.
+- **How:** exportCadToDxf() and importDxfToCad() emit and parse standard DXF group-code pairs.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click `⬆ Import` to load any `.dxf` file directly into LeanUI CAD Studio.
+
+#### Step 4: Export, Inspect & Import Binary AutoCAD DWG (AC1032 + CRC-32)
+
+Click ⬇ .dwg to emit a real binary AutoCAD `AC1032` DWG file complete with 6-byte version header, 6 standard section locators (`AcDb:Header`..`AcDb:Preview`), binary object stream, and IEEE CRC-32 checksum — or click ⬆ Import to open `.dwg` files!
+
+- **What:** Pure-TypeScript Binary DWG encoder, decoder, and header/CRC-32 inspector.
+- **Why:** Supports native `.dwg` workflows directly in the browser, CLI (`leanui cad --dwg out.dwg`), and MCP.
+- **How:** exportCadToDwg(), inspectDwgHeader(), and importDwgToCad() validate magic bytes (`AC10xx`) and CRC-32 integrity.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Call `leanui_cad_dxf_dwg_interop(action="inspect_dwg")` via MCP to inspect external DWG headers.
+
+#### Step 5: Verify All 10 Formal Lean 4 CAD + OWL Theorems
+
+Open λ 10/10 to inspect all 10 live theorems: DAG acyclicity, finite 3D coordinates, strictly positive 3D B-Rep volume, closed layer table, resolved BLOCK/INSERT refs, consistent dimensions, DXF/DWG AC1032 compliance, non-degenerate sketches, OWL 2 consistency, and SHACL constraints.
+
+- **What:** Machine-checked mathematical verification of 2D/3D engineering geometry & semantics.
+- **Why:** Catches zero-volume solids, dangling layers, broken INSERT references, and ontology contradictions before manufacturing.
+- **How:** verifyCadDocument() proves every invariant and generates a sorry-free `.lean` specification.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Check the live `3D Vol (mm³)` and `Surface Area (mm²)` readout right above the theorem cards.
+
+#### Step 6: Auto-Repair Drawings & Automate via CLI `leanui cad`
+
+Click ✨ Auto-Repair to deterministically repair zero-volume solids, orphan layers, or dangling INSERTs back to 10/10 QED, or run `leanui cad mechanical_bracket_3d --dxf out.dxf --dwg out.dwg --lean out.lean` in CI.
+
+- **What:** 1-click formal CAD auto-repair + full CLI/MCP automation.
+- **Why:** Guarantees verified DXF, DWG, RDF Turtle, and Lean 4 outputs across local and CI pipelines.
+- **How:** autoRepairCadDocument() restores every broken invariant deterministically.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Run `leanui cad architectural_floorplan_2d --dxf plan.dxf --dwg plan.dwg --json` to verify 2D blueprints in CI.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 📐 CAD Studio and switch to ◈ Props for destructive AutoCAD actions | `[data-cs-tab="props"], #cadStage` | 1900ms |
+| 2 | Inspect DXF (AC1032) & Binary DWG export buttons in the top ribbon | `#csExportDwgBtn, #cadStage` | 1900ms |
+| 3 | Switch to λ 10/10 to inspect 3D Solid Volume & all 10 Lean 4 + OWL theorems | `[data-cs-tab="proofs"], #cadStage` | 2200ms |
+| 4 | Inspect the generated sorry-free Lean 4 CAD + Ontology specification | `.cs-lean-preview, #cadStage` | 2000ms |
+| 5 | Verify 1-click ✨ Auto-Repair keeps all 10/10 CAD + OWL theorems QED | `#csAutoRepairBtn, #cadStage` | 1800ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Enter (in Command Line)` | Execute AutoCAD destructive or drawing command |
+
+- **Pro Tip:** Use `⬇ .dxf` to open 3D solid meshes directly in AutoCAD, LibreCAD, FreeCAD, or Blender via standard `3DFACE` entities.
+- **Pro Tip:** Export `.lean` and verify with `lean <file>.lean` to obtain independent kernel-checked positive-volume proofs.
+
+---
+
+## 9. Reusable Semantic & Ontology Analysis (OWL 2 / RDFS / SHACL)
+
+> **Run forward-chaining OWL 2 RL / RDFS inference, SHACL validation, SPARQL-style triple queries, and RDF Turtle / JSON-LD / Lean 4 export on BOTH 2D/3D CAD models AND any LeanUI Core SpecGraph.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Reusable Graph-Based Semantic & Ontology Engine (`@leanui/core/ontology`) powering BOTH 2D/3D CAD engineering models AND LeanUI’s entire Core SpecGraph: OWL 2 RL / RDFS forward-chaining inference, disjointness contradiction checking, SHACL shape validation, SPARQL-style triple querying, W3C RDF Turtle & JSON-LD export, sorry-free Lean 4 ontology specs, CLI, and 2 MCP tools.
+
+**When to use:** Use whenever auditing architectural semantics of any LeanUI SpecGraph, verifying CAD assembly mating/containment relationships, exporting RDF/JSON-LD knowledge graphs, or enforcing SHACL domain rules.
+
+### Key Concepts
+
+- **OWL 2 RL & RDFS Forward-Chaining Reasoner:** Computes `rdfs:subClassOf` closure, `owl:TransitiveProperty`, `owl:SymmetricProperty`, `owl:inverseOf`, and `owl:disjointWith` contradictions.
+- **SHACL Validation & Reusable Core Adapter:** Validates cardinality and numeric constraints across both `CadDocument` and any `SpecGraph` (`analyzeSpecGraphOntology`).
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open the 🕸 OWL Semantic & Ontology Inspector
+
+Inside 📐 CAD Studio, click the 🕸 OWL tab in the right rail to launch LeanUI’s reusable graph-based OWL 2 RL / RDFS / SHACL semantic analysis engine.
+
+- **What:** Reusable semantic knowledge-graph reasoner (`@leanui/core/ontology`) applicable to CAD assemblies AND the entire LeanUI core `SpecGraph`.
+- **Why:** Elevates syntactic node-and-wire graphs into formally reasoned semantic knowledge graphs with subclass, transitive, inverse, and disjointness inference.
+- **How:** runOntologyReasoning() computes RDFS `subClassOf`, OWL `TransitiveProperty`, `SymmetricProperty`, `inverseOf`, disjointness checks, and SHACL shapes.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Notice the explicit + inferred triple count summary right at the top of the panel.
+
+<!-- screen: cad-studio-ontology-lean4 | Reusable OWL 2 RL / RDFS / SHACL Semantic Ontology Engine & Lean 4 CAD Verification (10/10 QED) -->
+
+#### Step 2: Switch Scope Between `CAD KG` and `Entire Core SpecGraph`
+
+Click `Core Graph` right beside `CAD KG` to run the EXACT SAME OWL 2 RL / SHACL reasoner directly over your active LeanUI application `SpecGraph` (`leanui:State`, `leanui:Action`, `leanui:Invariant`, `leanui:ViewEntity`, `leanui:flowsTo`, `leanui:dependsOn`)!
+
+- **What:** 100% reusable core graph ontology adapter (`analyzeSpecGraphOntology`).
+- **Why:** Verifies architectural disjointness (`ViewModelEntity ⊥ ViewEntity`), transitive dependency chains, and invariant coverage across every LeanUI project.
+- **How:** Maps every GraphNode & GraphEdge into typed semantic individuals and RDF triples automatically.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Switch freely between `CAD KG` and `Core Graph` to inspect either domain’s inferred ontology.
+
+#### Step 3: Inspect Inferred OWL 2 Class Hierarchy & Direct vs Total Counts
+
+Review the Inferred OWL Class Hierarchy cards to see how direct types (e.g. `cad:StructuralMember` or `leanui:State`) automatically roll up into ancestor classes (`cad:Solid3D` → `cad:GeometricEntity` → `owl:Thing`).
+
+- **What:** Full RDFS `subClassOf` transitive classification rollup.
+- **Why:** Allows high-level SHACL constraints and queries over abstract superclasses to validate every concrete subtype automatically.
+- **How:** computeSuperClassClosure() builds the complete DAG ancestor closure for every class IRI.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Assign semantic classes (`cad:Fastener`, `cad:VoidCutout`, `cad:Enclosure`) in ◈ Props to watch class metrics update live.
+
+#### Step 4: Run Live SPARQL-Style Triple Pattern Queries
+
+Type any predicate into the query box (e.g., `matesWith`, `partOf`, `hasPart`, `dependsOn`, `flowsTo`, `onLayer`) to filter explicit and OWL-inferred triples live with inference-rule badges (`inferred:owl:SymmetricProperty`, `inferred:owl:inverseOf`).
+
+- **What:** Interactive triple pattern query engine (`queryKnowledgeGraph`) over explicit + inferred triples.
+- **Why:** Lets engineers trace transitive impact (`dependsOn` / `partOf`) and mating contacts (`matesWith`) in milliseconds.
+- **How:** Matches subject, predicate, object, and class filters with optional `includeInferred` toggle.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Filter by `hasPart` on the CNC Bracket to see OWL `inverseOf` triples inferred automatically from `partOf`!
+
+#### Step 5: Export W3C RDF Turtle (`.ttl`) & JSON-LD (`.jsonld`)
+
+Click `⬇ .ttl (RDF)` or `⬇ .jsonld` to export standards-compliant semantic web knowledge graphs ready for Protégé, GraphDB, Neo4j, Apache Jena, or SPARQL endpoints.
+
+- **What:** Standards-compliant W3C RDF Turtle & JSON-LD serializers built into `@leanui/core/ontology`.
+- **Why:** Connects LeanUI apps and CAD assemblies directly into enterprise PLM, BIM, and semantic web ecosystems.
+- **How:** exportKnowledgeGraphToTurtle() and exportKnowledgeGraphToJsonLd() serialize classes, individuals, attributes, and triples.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Open exported `.ttl` files in Stanford Protégé to visualize the full OWL 2 ontology graph.
+
+#### Step 6: Automate Semantic Reasoning via CLI `leanui ontology` & MCP
+
+Run `leanui ontology counter --ttl out.ttl --jsonld out.jsonld --lean out.lean` in CI, or invoke `leanui_ontology_analyze_graph` & `leanui_ontology_query_and_export` via MCP across any Core SpecGraph or CAD model!
+
+- **What:** Full CLI, Node.js, and Rule 11 MCP parity for reusable semantic & ontology analysis.
+- **Why:** Enables CI gates on architectural semantics and AI-agent semantic querying across the entire monorepo.
+- **How:** Produces machine-checked Lean 4 consistency theorems (`owl_disjoint_consistent`, `shacl_constraints_satisfied`).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Call `leanui_ontology_analyze_graph(scope="core_graph")` from any MCP agent to audit graph architecture semantics.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 📐 CAD Studio and switch to the 🕸 OWL Semantic Ontology tab | `[data-cs-tab="ontology"], #cadStage` | 1900ms |
+| 2 | Inspect the inferred CAD OWL 2 class hierarchy & SHACL status | `.cs-right-body, #cadStage` | 2000ms |
+| 3 | Switch scope to Core Graph to reason over the entire LeanUI Core SpecGraph! | `[data-onto-scope="core_graph"], #cadStage` | 2200ms |
+| 4 | Switch back to CAD KG to query semantic mating & containment triples | `[data-onto-scope="cad"], #cadStage` | 2000ms |
+| 5 | Export standards-compliant RDF Turtle (.ttl) or JSON-LD (.jsonld) | `#csExportTtlBtn, #cadStage` | 1700ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `🕸 OWL Tab → Core Graph / CAD KG` | Switch live ontology reasoning between CAD models and LeanUI Core SpecGraphs |
+
+- **Pro Tip:** Run `leanui ontology <preset> --json` in CI to assert zero OWL contradictions and inspect inferred dependency counts.
+- **Pro Tip:** Export `.ttl` and inspect inferred `cad:hasPart` / `leanui:dependsOn` chains in any standard RDF tool.
 

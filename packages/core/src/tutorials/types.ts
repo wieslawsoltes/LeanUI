@@ -32,6 +32,8 @@ export type TutorialStageModeId =
   | 'vector_split'
   | 'raster'
   | 'raster_split'
+  | 'cad'
+  | 'cad_split'
   | 'code'
   | 'spatial_canvas'
   | 'appflow'
@@ -69,6 +71,8 @@ export const REQUIRED_TUTORIAL_STAGE_MODES: readonly TutorialStageModeId[] = [
   'vector_split',
   'raster',
   'raster_split',
+  'cad',
+  'cad_split',
   'code',
   'spatial_canvas',
   'appflow',
