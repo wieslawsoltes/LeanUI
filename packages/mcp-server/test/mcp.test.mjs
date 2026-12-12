@@ -17,7 +17,7 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 108, 'Should expose all 108 full-IDE, macro, .lui Language/LSP, LLVM IR, Alive2 TV, CT/WCET, IrToLean, GraphIR, vector-design, Figma/Sketch interop, OS/Hardware, Framework UX, coverage, VCS, agentic, Xcode/VS/JetBrains, dotTrace/dotMemory profiling & AST refactoring MCP tools');
+  assert.equal(toolsRes.result.tools.length, 111, 'Should expose all 111 full-IDE, macro, .lui Language/LSP, LLVM IR, Alive2 TV, CT/WCET, IrToLean, GraphIR, vector-design, Figma/Sketch interop, OS/Hardware, Framework UX, coverage, VCS, agentic, Xcode/VS/JetBrains, dotTrace/dotMemory profiling, AST refactoring & in-browser native binary compiler MCP tools');
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'inspect_llvm_ir'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'convert_llvm_ir_to_lean'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'verify_graph_ir'));

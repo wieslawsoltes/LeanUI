@@ -106,11 +106,12 @@ import {
   type CanvasHeatOverlayMode,
   type ProfilingUiContext
 } from './profiling-workbench-ui.js';
+import { renderNativeCompilerTab } from './native-compiler-ui.js';
 
 const STORAGE_KEY = 'leanui_ide_workbench_v1';
 
 export type NavigateSubTab = 'search' | 'symbols' | 'snippets' | 'tests' | 'changes' | 'jetbrains' | 'bookmarks';
-export type ProfilerSubTab = 'instruments' | 'memory' | 'schemes' | 'analyzer' | 'architecture' | 'organizer' | 'http_cleanup' | 'packages' | 'metrics';
+export type ProfilerSubTab = 'instruments' | 'memory' | 'native' | 'schemes' | 'analyzer' | 'architecture' | 'organizer' | 'http_cleanup' | 'packages' | 'metrics';
 
 class IdeWorkbenchController {
   private state: StudioState | null = null;
@@ -720,6 +721,12 @@ class IdeWorkbenchController {
 
   public openDotMemory(): void {
     this.profTab = 'memory';
+    this.focusPanelFn?.('profiler');
+    this.renderProfilerPanel();
+  }
+
+  public openNativeCompiler(): void {
+    this.profTab = 'native';
     this.focusPanelFn?.('profiler');
     this.renderProfilerPanel();
   }
@@ -1995,6 +2002,7 @@ class IdeWorkbenchController {
         <div class="idew-tabs" role="tablist" aria-label="dotTrace, dotMemory, Schemes, Analyzer, Architecture, Organizer, HTTP, Packages and Metrics">
           <button type="button" class="idew-tab${this.profTab === 'instruments' ? ' active' : ''}" data-prof-tab="instruments">📊 dotTrace</button>
           <button type="button" class="idew-tab${this.profTab === 'memory' ? ' active' : ''}" data-prof-tab="memory">🧠 dotMemory</button>
+          <button type="button" class="idew-tab${this.profTab === 'native' ? ' active' : ''}" data-prof-tab="native">⚡ Native</button>
           <button type="button" class="idew-tab${this.profTab === 'schemes' ? ' active' : ''}" data-prof-tab="schemes">⚙ Schemes</button>
           <button type="button" class="idew-tab${this.profTab === 'analyzer' ? ' active' : ''}" data-prof-tab="analyzer">🔬 Analyzer</button>
           <button type="button" class="idew-tab${this.profTab === 'architecture' ? ' active' : ''}" data-prof-tab="architecture">🏛 Architecture</button>
@@ -2021,6 +2029,11 @@ class IdeWorkbenchController {
       renderDotTraceTab(body, this.createProfilingUiContext());
     } else if (this.profTab === 'memory') {
       renderDotMemoryTab(body, this.createProfilingUiContext());
+    } else if (this.profTab === 'native') {
+      renderNativeCompilerTab(body, {
+        state: this.state,
+        rerenderProf: () => this.renderProfilerPanel()
+      });
     } else if (this.profTab === 'schemes') {
       const scheme = this.getActiveScheme();
       const dest = getRunDestination(this.activeDestinationId);

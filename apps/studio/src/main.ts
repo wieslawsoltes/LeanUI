@@ -5640,6 +5640,11 @@ function bootstrap(): void {
       ideWorkbenchController.cycleCanvasHeatMode();
       return;
     }
+    if (e.altKey && e.shiftKey && !mod && key === 'b') {
+      e.preventDefault();
+      ideWorkbenchController.openNativeCompiler();
+      return;
+    }
 
     // Alt+Shift+S = Open IDE State & Snapshot Manager, Alt+Shift+K = Instant Quick Snapshot, Alt+G = Guided Tutorials Hub
     if (e.altKey && !e.shiftKey && !mod && key === 'g') {

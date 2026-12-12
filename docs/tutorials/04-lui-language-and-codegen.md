@@ -4,7 +4,7 @@ Round-trip effortlessly between visual graphs and textual `.lui` source code wit
 
 <!-- screen: track-codegen-lui | Track 4 Live Studio Screen · Bidirectional Graph ⇄ .lui Split Editor & Lean 4 Compiler Proofs -->
 
-## Included Feature Tutorials (9 Modules)
+## Included Feature Tutorials (11 Modules)
 
 1. **Bidirectional Graph ⇄ .lui Split Editor & LSP** (7 steps · 6 showcase beats · `intermediate`)
 2. **Full-Screen .lui Studio & Compiler Proofs** (6 steps · 5 showcase beats · `intermediate`)
@@ -15,6 +15,8 @@ Round-trip effortlessly between visual graphs and textual `.lui` source code wit
 7. **JetBrains Local History & Parameterized Live Templates** (6 steps · 5 showcase beats · `beginner`)
 8. **JetBrains .http Client & Typed DataSource Generator** (6 steps · 5 showcase beats · `intermediate`)
 9. **AST Refactoring Engine (Visual Graph, .lui & Lean 4)** (6 steps · 5 showcase beats · `intermediate`)
+10. **In-Browser LLVM Native Binary Compiler (Linux, Windows & macOS)** (6 steps · 5 showcase beats · `advanced`)
+11. **In-Browser Mobile Native Packaging (Android .apk & iOS .ipa)** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -821,4 +823,207 @@ Run `leanui refactor <preset> --list` in CI or invoke `leanui_refactor_discover`
 
 - **Pro Tip:** Use `leanui_refactor_preview` and `leanui_refactor_apply` via MCP so AI agents always audit formal proof impact before applying structural edits.
 - **Pro Tip:** Check individual edit checkboxes in the preview dialog to cherry-pick exact AST changes.
+
+---
+
+## 10. In-Browser LLVM Native Binary Compiler (Linux, Windows & macOS)
+
+> **Compile LeanUI graphs 100% client-side in the browser into real x86-64 & AArch64 machine code linked into ELF64, PE32+ (.exe), Mach-O 64 & Universal Fat binaries with live CPU emulator verification.**
+> **Difficulty:** `advanced` · **Estimated Time:** `8 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Complete pure-TypeScript in-browser LLVM-like native binary compiler lowering LeanUI SpecGraphs to LLVM SSA IR, optimized x86-64 & AArch64 machine code, ELF64 (Linux), PE32+ (Windows), Mach-O 64 & Universal Fat (macOS), Android `.apk`, and iOS `.ipa` with live in-browser CPU emulator verification.
+
+**When to use:** Use whenever compiling a verified LeanUI application to standalone native executables or auditing hardware disassembly, binary headers, and CPU execution equivalence directly in the browser.
+
+### Key Concepts
+
+- **SSA IR → Linear-Scan RegAlloc → Hardware ISA:** Lowers State, Actions, and Invariants into optimized SSA IR, allocates physical registers, and encodes genuine x86-64 & AArch64 opcodes.
+- **Spec-Compliant Linkers & Ad-Hoc Signing:** Emits ELF64, PE32+ with KERNEL32 IAT, Mach-O 64 with SHA-256 CodeDirectory, and Universal Fat (`0xCAFEBABE`) binaries verified by real OS tools.
+- **In-Browser CPU Emulator:** Decodes and executes the actual emitted `.text` bytes in virtual 64-bit RAM to prove bit-exact equivalence with SpecGraph.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open the In-Browser LLVM Native Compiler (Alt+Shift+B)
+
+Press Alt+Shift+B (or click ⚡ Native inside the bottom Instruments/Build dock) to open LeanUI’s zero-server native cross-compiler targeting Linux, Windows, macOS, Android, and iOS.
+
+- **What:** End-to-end LLVM-like compiler pipeline (SSA IR → Optimizer → Linear-Scan RegAlloc → Hardware Assembler → Linker → CPU Emulator) running 100% in your browser.
+- **Why:** Zero cloud builders, zero local toolchains required — generate verifiable native machine code and download real executables instantly.
+- **How:** Powered by `@leanui/core` pure-TypeScript x86-64 & AArch64 encoders and spec-compliant binary linkers.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Switch between any of the 9 native target triples (`linux-x64`, `windows-x64`, `macos-universal`, etc.) in milliseconds.
+
+<!-- screen: native-compiler-disasm | In-Browser LLVM Native Compiler — Real x86-64 & AArch64 Hardware Disassembly, SSA IR & Machine Bytes -->
+
+#### Step 2: Choose Target Triple & LLVM Optimization Level (-O0 .. -O3)
+
+Select a target triple (e.g. `universal-apple-darwin`, `x86_64-unknown-linux-gnu`, or `x86_64-pc-windows-msvc`) and optimization level `-O0`..`-O3` to trigger Constant Folding, Algebraic Simplification, and Dead Code Elimination.
+
+- **What:** Real middle-end SSA optimization pipeline with before/after instruction count metrics.
+- **Why:** Lets you inspect how `-O2`/`-O3` folds constants and eliminates redundant SSA operations before hardware assembly.
+- **How:** lowerSpecGraphToSsaModule() lowers ViewModel state, actions, and invariants into typed `@leanui_init`, `@leanui_action_*`, and `@leanui_check_invariant` functions.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Compare `-O0` vs `-O3` in the λ LLVM SSA IR tab to see exact constant folding savings.
+
+#### Step 3: Inspect Real x86-64 & AArch64 Disassembly & Machine Bytes
+
+In the ⚙ Disassembly tab, inspect every emitted virtual address, raw machine-code byte sequence, hardware opcode (`movz`, `csel`, `ldr`, `str`, `cmovg`, `syscall`), and function symbol.
+
+- **What:** Two-pass hardware assemblers with exact PC-relative `call`/`bl` branch resolution.
+- **Why:** Guarantees transparency from high-level LeanUI nodes all the way down to individual CPU opcodes.
+- **How:** assembleSsaModuleToX86_64() and assembleSsaModuleToAArch64() emit genuine Intel/ARMv8-A instruction encodings.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Notice how `Math.min` compiles into branchless hardware `cmovg` (x86-64) or `csel` (AArch64)!
+
+#### Step 4: Audit Binary Headers, Sections, Imports & Code Signatures
+
+Switch to 📦 Headers & Sections to verify ELF64 program/section headers, Windows PE32+ `KERNEL32.dll` IAT imports, or macOS Mach-O 64 `LC_MAIN` + ad-hoc SHA-256 `LC_CODE_SIGNATURE` SuperBlobs.
+
+- **What:** OS-verified executable containers recognized directly by `file`, `otool -hvL`, and `lipo -info`.
+- **Why:** Ensures generated binaries conform to real ABI and loader specifications on every desktop & server OS.
+- **How:** Every macOS/iOS Mach-O binary is ad-hoc signed in-browser with 4 KB page SHA-256 CodeDirectory slots.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Check the SHA-256 digest and Hex Dump tab (`🔢 Hex Dump`) to verify magic bytes (`7f 45 4c 46`, `4d 5a`, `cf fa ed fe`, `ca fe ba be`).
+
+<!-- screen: native-compiler-matrix-headers | 5-Platform Native Release Matrix (Linux ELF64, Windows PE32+, macOS Universal, Android .apk, iOS .ipa) & Binary Headers -->
+
+#### Step 5: Verify Bit-Exact Execution in the In-Browser CPU Emulator
+
+Open ▶ CPU Emulator to watch LeanUI fetch and execute the ACTUAL emitted x86-64 or AArch64 machine-code bytes in sandboxed 64-bit virtual RAM, inspecting ViewModel memory slots before/after `step` and final hardware registers.
+
+- **What:** Live x86-64 & AArch64 machine-code decoder verifying `matchesSpecEvaluator: true` and `invariantHeld: true`.
+- **Why:** Proves that the compiled binary bytes behave bit-for-bit identically to your formally verified LeanUI SpecGraph.
+- **How:** emulateNativeBinary() runs `leanui_init` → first action → `leanui_check_invariant` directly from `.text` bytes.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Check the green `✓ BIT-EXACT SPEC MATCH` pill confirming native RAM matches the SpecGraph evaluator.
+
+<!-- screen: native-compiler-emulator | In-Browser x86-64 & AArch64 CPU Emulator — Live Virtual RAM State Slots, Hardware Registers & Bit-Exact Spec Verification -->
+
+#### Step 6: Run 1-Click All-5-Platform Matrix Build & Download Release ZIP
+
+Click 🚀 Build All 5 Platforms to compile Linux x64/ARM64, Windows x64, macOS Universal Fat, Android `.apk`, and iOS `.ipa` simultaneously and download either individual binaries or a single SHA256-manifested release `.zip`.
+
+- **What:** Multi-platform release matrix builder + CLI (`leanui native-build`) & MCP (`leanui_native_build_matrix`).
+- **Why:** Produces a complete cross-platform binary release straight from the browser in under 150ms.
+- **How:** compileGraphToAllPlatforms() packages every binary alongside `SHA256SUMS.txt` using pure-TS PKZIP.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Use `leanui native-build counter --target all --out dist/native` to generate the exact same matrix from CI.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open ⚡ Native LLVM Binary Compiler (Alt+Shift+B) | `[data-prof-tab="native"], #panel-profiler` | 1900ms |
+| 2 | Inspect real x86-64 / AArch64 hardware disassembly & machine bytes | `[data-nc-tab="disasm"], #panel-profiler` | 2100ms |
+| 3 | Inspect Binary Headers, Segments & Ad-Hoc SHA-256 Code Signature | `[data-nc-tab="headers"], #panel-profiler` | 2000ms |
+| 4 | Verify bit-exact execution in the In-Browser CPU Emulator | `[data-nc-tab="emulator"], #panel-profiler` | 2200ms |
+| 5 | Run 🚀 Build All 5 Platforms for Linux, Windows, macOS, Android & iOS | `#ncBuildAllBtn, #panel-profiler` | 2200ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Alt+Shift+B` | Open In-Browser LLVM Native Binary Compiler |
+
+- **Pro Tip:** Use `leanui_native_compile` and `leanui_native_build_matrix` via MCP (111 total tools) to compile and CPU-verify binaries from AI workflows.
+- **Pro Tip:** Run `otool -hvL` or `lipo -info` on downloaded macOS Universal binaries to inspect both signed ARM64 and x86_64 slices.
+
+---
+
+## 11. In-Browser Mobile Native Packaging (Android .apk & iOS .ipa)
+
+> **Compile multi-ABI Android .apk bundles (arm64-v8a + x86_64 ELF64 .so + DEX 035) and signed iOS .ipa app bundles (ARM64 Mach-O + Info.plist) 100% client-side.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `6 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Pure-TypeScript in-browser mobile packager emitting multi-ABI Android `.apk` archives (`arm64-v8a` + `x86_64` ELF64 `.so`, valid `classes.dex` 035, `AndroidManifest.xml`, `META-INF/MANIFEST.MF`) and signed iOS `.ipa` bundles (`Payload/<App>.app/<App>` ARM64 Mach-O 64, `Info.plist`, `PkgInfo`, `AppIcon.png`).
+
+**When to use:** Use whenever packaging verified LeanUI apps for Android or iOS mobile targets directly in the browser or verifying ARM64 mobile native binaries.
+
+### Key Concepts
+
+- **Multi-ABI Android APK:** Bundles both `arm64-v8a` and `x86_64` ELF64 `ET_DYN` shared libraries with a valid SHA-1 + Adler-32 Dalvik `classes.dex`.
+- **iOS ARM64 Mach-O & IPA:** Links `PLATFORM_IOS` Mach-O 64 with `UIKit`/`Foundation` and embedded SHA-256 `LC_CODE_SIGNATURE` inside `Payload/<App>.app/`.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Target Android Mobile (`aarch64-linux-android` .apk)
+
+Inside ⚡ Native, select `🤖 Android .apk — aarch64-linux-android` to compile BOTH `lib/arm64-v8a/lib<app>.so` (AArch64 ELF64 `ET_DYN`) AND `lib/x86_64/lib<app>.so` (x86-64 ELF64 `ET_DYN`) right in the browser.
+
+- **What:** Multi-ABI Android NDK native library compilation + APK packaging with zero Android Studio or Gradle required.
+- **Why:** Gives instant downloadable `.apk` archives containing genuine dual-ABI shared libraries and verified JNI entrypoints.
+- **How:** packageAndroidApk() links both ABIs and packs them with RFC 1951 DEFLATE PKZIP.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Inspect `📦 Headers & Sections` after selecting Android `.apk` to view every entry inside the archive.
+
+<!-- screen: native-compiler-matrix-headers | Android .apk (Dual-ABI arm64-v8a + x86_64 ELF64 .so + DEX 035) & iOS .ipa Mobile Native Packaging in Browser -->
+
+#### Step 2: Verify Real Dalvik `classes.dex` (DEX 035) & SHA-256 Manifest
+
+Every generated `.apk` includes a spec-valid `classes.dex` (`dex\n035\0` magic with real SHA-1 signature and Adler-32 checksum), `AndroidManifest.xml` (`NativeActivity`), app icon PNG, and `META-INF/MANIFEST.MF` SHA-256 digests.
+
+- **What:** Spec-valid Dalvik DEX header + Android Manifest + SHA-256 per-file integrity manifest.
+- **Why:** Ensures standard APK analyzers, unzip tools, and Android inspection pipelines parse every entry cleanly.
+- **How:** Uses LeanUI’s pure-TS synchronous SHA-1, SHA-256, and Adler-32 implementations.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Run `unzip -l` on any downloaded `.apk` to verify every packed native `.so` and `classes.dex`.
+
+#### Step 3: Target iOS Mobile (`arm64-apple-ios` .ipa)
+
+Select `📱 iOS .ipa — arm64-apple-ios` to emit an Apple Silicon ARM64 iOS Mach-O 64 binary linked with `UIKit`, `Foundation`, and `libSystem.B.dylib`, packed into `Payload/<App>.app/`.
+
+- **What:** Complete iOS `.ipa` bundle containing Mach-O 64 executable, `Info.plist`, `PkgInfo`, and `AppIcon.png`.
+- **Why:** Enables end-to-end iOS binary inspection, header verification, and packaging straight from any browser OS.
+- **How:** Sets `LC_BUILD_VERSION` to `PLATFORM_IOS (2)` with iOS 17.0 SDK metadata and 16 KB segment alignment.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Inspect `LC_LOAD_DYLIB` in Headers & Sections to verify `UIKit` and `Foundation` linkage.
+
+#### Step 4: Inspect Embedded iOS Ad-Hoc SHA-256 `LC_CODE_SIGNATURE`
+
+Every iOS and macOS Mach-O 64 binary automatically includes a genuine `CSMAGIC_EMBEDDED_SIGNATURE` (`0xFADE0CC0`) SuperBlob with 4 KB page SHA-256 `CSMAGIC_CODEDIRECTORY` hashes.
+
+- **What:** Zero-dependency Apple CodeDirectory hashing implemented synchronously in pure TypeScript.
+- **Why:** Satisfies Apple binary format invariants across both macOS Apple Silicon and iOS ARM64 targets.
+- **How:** buildMachOAdHocCodeSignature() hashes every 4096-byte page of `__TEXT` before finalizing `__LINKEDIT`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Check the `__LINKEDIT` segment size and `LC_CODE_SIGNATURE` header row.
+
+#### Step 5: CPU-Verify Mobile ARM64 Machine Code Before Downloading
+
+Switch to ▶ CPU Emulator to verify that the exact AArch64 machine code packed inside your `.apk` and `.ipa` executes `leanui_init`, dispatches your first Action, and satisfies every Lean 4 Invariant.
+
+- **What:** Hardware-level AArch64 verification before mobile packaging.
+- **Why:** Catches any lowering or arithmetic regression before artifacts ever leave the browser.
+- **How:** emulateNativeBinary() runs the exact `.text` bytes packed into `lib/arm64-v8a/*.so` and `Payload/<App>.app/<App>`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Inspect `x0..x30` and `sp` registers in the live ARM64 register dump.
+
+#### Step 6: Download `.apk` / `.ipa` or Automate via CLI & MCP
+
+Click ⬇ Download to save the `.apk` or `.ipa` directly from your browser, or run `leanui native-build counter --target android-apk --out dist/` in automated CI pipelines.
+
+- **What:** Consistent browser, CLI, and MCP artifact generation with identical SHA-256 digests.
+- **Why:** Guarantees reproducible native mobile builds everywhere.
+- **How:** Uses deterministic timestamps and pure-TS packaging so outputs are reproducible.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Use `leanui_native_compile(target="ios-ipa", includeBase64=true)` via MCP for agentic delivery.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open ⚡ Native Compiler & Mobile Packager (Alt+Shift+B) | `[data-prof-tab="native"], #panel-profiler` | 1800ms |
+| 2 | Run 🚀 Build All 5 Platforms including Android .apk & iOS .ipa | `#ncBuildAllBtn, #panel-profiler` | 2100ms |
+| 3 | Inspect 📦 Headers & Sections and mobile archive entries | `[data-nc-tab="headers"], #panel-profiler` | 2000ms |
+| 4 | Verify ARM64 execution in the In-Browser CPU Emulator | `[data-nc-tab="emulator"], #panel-profiler` | 2000ms |
+| 5 | Inspect generated λ LLVM SSA IR & Register Allocation | `[data-nc-tab="llvm"], #panel-profiler` | 1900ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Alt+Shift+B` | Open Native Compiler & Mobile Packager |
+
+- **Pro Tip:** Use 🚀 Build All 5 Platforms to generate Linux, Windows, macOS Universal, Android `.apk`, and iOS `.ipa` together in one SHA256-verified `.zip`.
+- **Pro Tip:** Switch to 🔢 Hex Dump to inspect the `PK\x03\x04` ZIP archive header or embedded ELF/Mach-O slices.
 

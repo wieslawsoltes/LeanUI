@@ -18,6 +18,8 @@ import {
   auditGraphFeatureCoverage,
   captureDotMemorySnapshot,
   clonePreset,
+  compileGraphToAllPlatforms,
+  compileGraphToNativeBinary,
   createDefaultSolution,
   createSolutionFromTemplate,
   discoverAvailableRefactorings,
@@ -32,6 +34,8 @@ import {
   sanitizeIdent,
   serializeSolution,
   type LeanUISolution,
+  type NativeOptLevel,
+  type NativeTargetId,
   type PresetKey,
   type RefactorKind,
   type SpecGraph
@@ -260,6 +264,7 @@ Interactive & Desktop Subcommands:
   leanui test run|gen|prove|examples|targets               Automated Testing Studio & Universal E2E
   leanui profile [preset] [--mode cpu|memory|all] [--speedscope out.json] [--heapsnapshot out.json] [--json]
   leanui refactor [preset] [--list] [--kind <kind>] [--node <idOrName>] [--new-name <name>] [--apply] [--json]
+  leanui native-build [preset] [--target linux-x64|linux-arm64|windows-x64|windows-arm64|macos-arm64|macos-x64|macos-universal|android-apk|ios-ipa|all] [--opt O0|O1|O2|O3] [--out <dir>] [--json]
   leanui doctor | build | codegen | verify | prove | git | tui | preview | vfs
 `);
       process.exit(0);
@@ -1244,6 +1249,94 @@ async function main() {
       console.log(`  Summary: ${plan.summary}`);
       console.log(`  Diffs: .lui (+${plan.luiDiff.additions}/-${plan.luiDiff.deletions}) | Lean 4 (+${plan.leanDiff.additions}/-${plan.leanDiff.deletions})`);
       if (applied) console.log(`  ✓ Applied transaction: ${applied.transaction.meta.id}`);
+    }
+    return;
+  }
+  if (rawArgv[0] === 'native-build') {
+    const rest = rawArgv.slice(1);
+    const presetArg = (rest.find((a) => !a.startsWith('-')) || 'counter') as PresetKey;
+    const asJson = rest.includes('--json');
+    const getFlag = (flag: string): string | undefined => {
+      const idx = rest.indexOf(flag);
+      return idx >= 0 && rest[idx + 1] ? rest[idx + 1] : undefined;
+    };
+    const targetArg = getFlag('--target') || 'all';
+    const optArg = (getFlag('--opt') || 'O2') as NativeOptLevel;
+    const outDir = getFlag('--out');
+
+    if (!(presetArg in PRESETS)) {
+      console.error(`[LeanUI] Unknown preset '${presetArg}'.`);
+      process.exit(1);
+    }
+    const graph = clonePreset(presetArg);
+    if (outDir) mkdirSync(resolve(outDir), { recursive: true });
+
+    if (targetArg === 'all') {
+      const matrix = compileGraphToAllPlatforms(graph, { optLevel: optArg });
+      if (outDir) {
+        for (const a of matrix.artifacts) {
+          writeFileSync(resolve(outDir, a.fileName), a.bytes);
+        }
+        writeFileSync(resolve(outDir, matrix.releaseBundleFileName), matrix.releaseBundleZip);
+      }
+      if (asJson) {
+        console.log(
+          JSON.stringify(
+            {
+              preset: presetArg,
+              optLevel: optArg,
+              allVerified: matrix.allVerified,
+              totalBytes: matrix.totalBytes,
+              totalDurationMs: matrix.totalDurationMs,
+              artifacts: matrix.artifacts.map((a) => ({
+                target: a.target.id,
+                triple: a.target.triple,
+                fileName: a.fileName,
+                sizeBytes: a.sizeBytes,
+                sha256: a.sha256,
+                emulationOk: a.emulation.ok
+              }))
+            },
+            null,
+            2
+          )
+        );
+      } else {
+        console.log(`\n[LeanUI In-Browser LLVM Native Compiler] Preset: ${presetArg} (-${optArg}) — All 5 Platforms`);
+        for (const a of matrix.artifacts) {
+          console.log(
+            `  ✓ ${a.target.badge.padEnd(18)} ${a.fileName.padEnd(36)} ${(a.sizeBytes / 1024).toFixed(1).padStart(6)} KB  ${a.emulation.ok ? 'CPU OK' : 'CHECK'}  ${a.sha256.slice(0, 12)}`
+          );
+        }
+        console.log(`  Total: ${(matrix.totalBytes / 1024).toFixed(1)} KB in ${matrix.totalDurationMs}ms`);
+        if (outDir) console.log(`  → Wrote binaries + ${matrix.releaseBundleFileName} to ${resolve(outDir)}`);
+      }
+      return;
+    }
+
+    const art = compileGraphToNativeBinary(graph, targetArg as NativeTargetId, { optLevel: optArg });
+    if (outDir) writeFileSync(resolve(outDir, art.fileName), art.bytes);
+    if (asJson) {
+      console.log(
+        JSON.stringify(
+          {
+            preset: presetArg,
+            target: art.target,
+            fileName: art.fileName,
+            sizeBytes: art.sizeBytes,
+            sha256: art.sha256,
+            emulation: art.emulation,
+            headers: art.headers
+          },
+          null,
+          2
+        )
+      );
+    } else {
+      console.log(`\n[LeanUI Native Compiler] ${art.summary}`);
+      console.log(`  Triple: ${art.target.triple} | Magic: ${art.magicHex} | SHA-256: ${art.sha256.slice(0, 24)}...`);
+      console.log(`  Emulator: ${art.emulation.summary}`);
+      if (outDir) console.log(`  → Wrote ${resolve(outDir, art.fileName)}`);
     }
     return;
   }

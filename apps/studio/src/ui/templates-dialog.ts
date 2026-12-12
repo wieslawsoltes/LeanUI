@@ -411,6 +411,7 @@ export function initSearchDialog(
     { id: 'cmd_ast_refactor_lean4', label: 'Lean 4 AST Refactorings (Extract Lemma, Promote Invariant, Generalize, Harden)', extra: 'Lean 4 AST', run: () => openAstRefactoringModal({ domain: 'lean4' }) },
     { id: 'cmd_ast_refactor_lui', label: '.lui Language AST Refactorings (Normalize, Explicit Types, Block/Shorthand)', extra: '.lui AST', run: () => openAstRefactoringModal({ domain: 'lui' }) },
     { id: 'cmd_undo_redo_preview', label: 'Open Transactional Undo / Redo Timeline & Multi-Representation Diff Preview', extra: 'Ctrl+Alt+Z · History', run: () => openUndoRedoPreviewPopover() },
+    { id: 'cmd_native_compiler', label: 'Open In-Browser LLVM Native Binary Compiler (Linux, Windows, macOS, Android & iOS)', extra: 'Alt+⇧+B · Native', run: () => ideWorkbenchController.openNativeCompiler() },
     { id: 'cmd_wf', label: 'Open Solution Workflow & Dependency Graph', extra: 'Architecture', run: () => callbacks.openWorkflowTab() },
     {
       id: 'cmd_scale',

@@ -995,5 +995,246 @@ export const JETBRAINS_TUTORIALS: readonly FeatureTutorialModule[] = [
       { id: 'ur_prev_b4', caption: 'Inspect Graph delta cards and Canvas Ghost highlights', targetSelector: '[data-ur-tab="graph"], #undoRedoPreviewPopover', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '[data-ur-tab="graph"]' }] },
       { id: 'ur_prev_b5', caption: 'Close popover cleanly', targetSelector: '#urCloseBtn', durationMs: 1400, cursorClick: true, actions: [{ kind: 'click', selector: '#urCloseBtn' }] }
     ]
+  },
+
+  /* =========================================================================
+   * 9. IN-BROWSER LLVM-LIKE NATIVE BINARY COMPILER (LINUX, WINDOWS, MACOS)
+   * ========================================================================= */
+  {
+    id: 'native_browser_llvm_compiler',
+    title: 'In-Browser LLVM Native Binary Compiler (Linux, Windows & macOS)',
+    shortTitle: 'Native LLVM Compiler',
+    tagline: 'Compile LeanUI graphs 100% client-side in the browser into real x86-64 & AArch64 machine code linked into ELF64, PE32+ (.exe), Mach-O 64 & Universal Fat binaries with live CPU emulator verification.',
+    category: 'language_codegen',
+    difficulty: 'advanced',
+    estimatedMinutes: 8,
+    order: 42,
+    dockPanels: ['profiler'],
+    learningPresetKey: 'counter',
+    tags: ['llvm', 'native', 'compiler', 'elf64', 'pe32', 'mach-o', 'x86_64', 'aarch64', 'arm64', 'emulator'],
+    steps: [
+      {
+        id: 'nc_desk_1_open',
+        title: 'Open the In-Browser LLVM Native Compiler (Alt+Shift+B)',
+        body: 'Press Alt+Shift+B (or click ⚡ Native inside the bottom Instruments/Build dock) to open LeanUI’s zero-server native cross-compiler targeting Linux, Windows, macOS, Android, and iOS.',
+        what: 'End-to-end LLVM-like compiler pipeline (SSA IR → Optimizer → Linear-Scan RegAlloc → Hardware Assembler → Linker → CPU Emulator) running 100% in your browser.',
+        why: 'Zero cloud builders, zero local toolchains required — generate verifiable native machine code and download real executables instantly.',
+        how: 'Powered by `@leanui/core` pure-TypeScript x86-64 & AArch64 encoders and spec-compliant binary linkers.',
+        targetSelector: '[data-prof-tab="native"], #panel-profiler',
+        placement: 'top',
+        tryItLabel: 'Open Native Compiler',
+        tryItActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }],
+        liveAppHint: 'Switch between any of the 9 native target triples (`linux-x64`, `windows-x64`, `macos-universal`, etc.) in milliseconds.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }]
+      },
+      {
+        id: 'nc_desk_2_target_opt',
+        title: 'Choose Target Triple & LLVM Optimization Level (-O0 .. -O3)',
+        body: 'Select a target triple (e.g. `universal-apple-darwin`, `x86_64-unknown-linux-gnu`, or `x86_64-pc-windows-msvc`) and optimization level `-O0`..`-O3` to trigger Constant Folding, Algebraic Simplification, and Dead Code Elimination.',
+        what: 'Real middle-end SSA optimization pipeline with before/after instruction count metrics.',
+        why: 'Lets you inspect how `-O2`/`-O3` folds constants and eliminates redundant SSA operations before hardware assembly.',
+        how: 'lowerSpecGraphToSsaModule() lowers ViewModel state, actions, and invariants into typed `@leanui_init`, `@leanui_action_*`, and `@leanui_check_invariant` functions.',
+        targetSelector: '#ncTargetSelect, #ncOptSelect',
+        placement: 'top',
+        liveAppHint: 'Compare `-O0` vs `-O3` in the λ LLVM SSA IR tab to see exact constant folding savings.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }]
+      },
+      {
+        id: 'nc_desk_3_disasm',
+        title: 'Inspect Real x86-64 & AArch64 Disassembly & Machine Bytes',
+        body: 'In the ⚙ Disassembly tab, inspect every emitted virtual address, raw machine-code byte sequence, hardware opcode (`movz`, `csel`, `ldr`, `str`, `cmovg`, `syscall`), and function symbol.',
+        what: 'Two-pass hardware assemblers with exact PC-relative `call`/`bl` branch resolution.',
+        why: 'Guarantees transparency from high-level LeanUI nodes all the way down to individual CPU opcodes.',
+        how: 'assembleSsaModuleToX86_64() and assembleSsaModuleToAArch64() emit genuine Intel/ARMv8-A instruction encodings.',
+        targetSelector: '[data-nc-tab="disasm"], #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Notice how `Math.min` compiles into branchless hardware `cmovg` (x86-64) or `csel` (AArch64)!',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }, { kind: 'click', selector: '[data-nc-tab="disasm"]' }]
+      },
+      {
+        id: 'nc_desk_4_headers',
+        title: 'Audit Binary Headers, Sections, Imports & Code Signatures',
+        body: 'Switch to 📦 Headers & Sections to verify ELF64 program/section headers, Windows PE32+ `KERNEL32.dll` IAT imports, or macOS Mach-O 64 `LC_MAIN` + ad-hoc SHA-256 `LC_CODE_SIGNATURE` SuperBlobs.',
+        what: 'OS-verified executable containers recognized directly by `file`, `otool -hvL`, and `lipo -info`.',
+        why: 'Ensures generated binaries conform to real ABI and loader specifications on every desktop & server OS.',
+        how: 'Every macOS/iOS Mach-O binary is ad-hoc signed in-browser with 4 KB page SHA-256 CodeDirectory slots.',
+        targetSelector: '[data-nc-tab="headers"], #panel-profiler',
+        placement: 'top',
+        tryItLabel: 'Inspect Binary Headers',
+        tryItActions: [{ kind: 'click', selector: '[data-nc-tab="headers"]' }],
+        liveAppHint: 'Check the SHA-256 digest and Hex Dump tab (`🔢 Hex Dump`) to verify magic bytes (`7f 45 4c 46`, `4d 5a`, `cf fa ed fe`, `ca fe ba be`).',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }, { kind: 'click', selector: '[data-nc-tab="headers"]' }]
+      },
+      {
+        id: 'nc_desk_5_emulator',
+        title: 'Verify Bit-Exact Execution in the In-Browser CPU Emulator',
+        body: 'Open ▶ CPU Emulator to watch LeanUI fetch and execute the ACTUAL emitted x86-64 or AArch64 machine-code bytes in sandboxed 64-bit virtual RAM, inspecting ViewModel memory slots before/after `step` and final hardware registers.',
+        what: 'Live x86-64 & AArch64 machine-code decoder verifying `matchesSpecEvaluator: true` and `invariantHeld: true`.',
+        why: 'Proves that the compiled binary bytes behave bit-for-bit identically to your formally verified LeanUI SpecGraph.',
+        how: 'emulateNativeBinary() runs `leanui_init` → first action → `leanui_check_invariant` directly from `.text` bytes.',
+        targetSelector: '[data-nc-tab="emulator"], #panel-profiler',
+        placement: 'top',
+        tryItLabel: 'View CPU Emulator Verification',
+        tryItActions: [{ kind: 'click', selector: '[data-nc-tab="emulator"]' }],
+        liveAppHint: 'Check the green `✓ BIT-EXACT SPEC MATCH` pill confirming native RAM matches the SpecGraph evaluator.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }, { kind: 'click', selector: '[data-nc-tab="emulator"]' }]
+      },
+      {
+        id: 'nc_desk_6_matrix',
+        title: 'Run 1-Click All-5-Platform Matrix Build & Download Release ZIP',
+        body: 'Click 🚀 Build All 5 Platforms to compile Linux x64/ARM64, Windows x64, macOS Universal Fat, Android `.apk`, and iOS `.ipa` simultaneously and download either individual binaries or a single SHA256-manifested release `.zip`.',
+        what: 'Multi-platform release matrix builder + CLI (`leanui native-build`) & MCP (`leanui_native_build_matrix`).',
+        why: 'Produces a complete cross-platform binary release straight from the browser in under 150ms.',
+        how: 'compileGraphToAllPlatforms() packages every binary alongside `SHA256SUMS.txt` using pure-TS PKZIP.',
+        targetSelector: '#ncBuildAllBtn, #panel-profiler',
+        placement: 'top',
+        tryItLabel: 'Build All 5 Platforms',
+        tryItActions: [{ kind: 'click', selector: '#ncBuildAllBtn' }],
+        liveAppHint: 'Use `leanui native-build counter --target all --out dist/native` to generate the exact same matrix from CI.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }]
+      }
+    ],
+    help: {
+      summary: 'Complete pure-TypeScript in-browser LLVM-like native binary compiler lowering LeanUI SpecGraphs to LLVM SSA IR, optimized x86-64 & AArch64 machine code, ELF64 (Linux), PE32+ (Windows), Mach-O 64 & Universal Fat (macOS), Android `.apk`, and iOS `.ipa` with live in-browser CPU emulator verification.',
+      whenToUse: 'Use whenever compiling a verified LeanUI application to standalone native executables or auditing hardware disassembly, binary headers, and CPU execution equivalence directly in the browser.',
+      keyConcepts: [
+        { term: 'SSA IR → Linear-Scan RegAlloc → Hardware ISA', detail: 'Lowers State, Actions, and Invariants into optimized SSA IR, allocates physical registers, and encodes genuine x86-64 & AArch64 opcodes.' },
+        { term: 'Spec-Compliant Linkers & Ad-Hoc Signing', detail: 'Emits ELF64, PE32+ with KERNEL32 IAT, Mach-O 64 with SHA-256 CodeDirectory, and Universal Fat (`0xCAFEBABE`) binaries verified by real OS tools.' },
+        { term: 'In-Browser CPU Emulator', detail: 'Decodes and executes the actual emitted `.text` bytes in virtual 64-bit RAM to prove bit-exact equivalence with SpecGraph.' }
+      ],
+      shortcuts: [
+        { keys: 'Alt+Shift+B', action: 'Open In-Browser LLVM Native Binary Compiler' }
+      ],
+      proTips: [
+        'Use `leanui_native_compile` and `leanui_native_build_matrix` via MCP (111 total tools) to compile and CPU-verify binaries from AI workflows.',
+        'Run `otool -hvL` or `lipo -info` on downloaded macOS Universal binaries to inspect both signed ARM64 and x86_64 slices.'
+      ],
+      docsPath: 'guide-in-browser-native-compiler.html',
+      relatedFeatureIds: ['native_mobile_apk_ipa_packaging', 'ast_refactoring_workbench']
+    },
+    showcase: [
+      { id: 'nc_desk_b1', caption: 'Open ⚡ Native LLVM Binary Compiler (Alt+Shift+B)', targetSelector: '[data-prof-tab="native"], #panel-profiler', durationMs: 1900, cursorClick: true, actions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }] },
+      { id: 'nc_desk_b2', caption: 'Inspect real x86-64 / AArch64 hardware disassembly & machine bytes', targetSelector: '[data-nc-tab="disasm"], #panel-profiler', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-nc-tab="disasm"]' }] },
+      { id: 'nc_desk_b3', caption: 'Inspect Binary Headers, Segments & Ad-Hoc SHA-256 Code Signature', targetSelector: '[data-nc-tab="headers"], #panel-profiler', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '[data-nc-tab="headers"]' }] },
+      { id: 'nc_desk_b4', caption: 'Verify bit-exact execution in the In-Browser CPU Emulator', targetSelector: '[data-nc-tab="emulator"], #panel-profiler', durationMs: 2200, cursorClick: true, actions: [{ kind: 'click', selector: '[data-nc-tab="emulator"]' }] },
+      { id: 'nc_desk_b5', caption: 'Run 🚀 Build All 5 Platforms for Linux, Windows, macOS, Android & iOS', targetSelector: '#ncBuildAllBtn, #panel-profiler', durationMs: 2200, cursorClick: true, actions: [{ kind: 'click', selector: '#ncBuildAllBtn' }] }
+    ]
+  },
+
+  /* =========================================================================
+   * 10. MOBILE NATIVE PACKAGING IN THE BROWSER (ANDROID .APK & IOS .IPA)
+   * ========================================================================= */
+  {
+    id: 'native_mobile_apk_ipa_packaging',
+    title: 'In-Browser Mobile Native Packaging (Android .apk & iOS .ipa)',
+    shortTitle: 'Android .apk & iOS .ipa',
+    tagline: 'Compile multi-ABI Android .apk bundles (arm64-v8a + x86_64 ELF64 .so + DEX 035) and signed iOS .ipa app bundles (ARM64 Mach-O + Info.plist) 100% client-side.',
+    category: 'language_codegen',
+    difficulty: 'intermediate',
+    estimatedMinutes: 6,
+    order: 43,
+    dockPanels: ['profiler'],
+    learningPresetKey: 'counter',
+    tags: ['android', 'apk', 'ios', 'ipa', 'mobile', 'arm64', 'dex', 'mach-o', 'native'],
+    steps: [
+      {
+        id: 'nc_mob_1_select_apk',
+        title: 'Target Android Mobile (`aarch64-linux-android` .apk)',
+        body: 'Inside ⚡ Native, select `🤖 Android .apk — aarch64-linux-android` to compile BOTH `lib/arm64-v8a/lib<app>.so` (AArch64 ELF64 `ET_DYN`) AND `lib/x86_64/lib<app>.so` (x86-64 ELF64 `ET_DYN`) right in the browser.',
+        what: 'Multi-ABI Android NDK native library compilation + APK packaging with zero Android Studio or Gradle required.',
+        why: 'Gives instant downloadable `.apk` archives containing genuine dual-ABI shared libraries and verified JNI entrypoints.',
+        how: 'packageAndroidApk() links both ABIs and packs them with RFC 1951 DEFLATE PKZIP.',
+        targetSelector: '#ncTargetSelect, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Inspect `📦 Headers & Sections` after selecting Android `.apk` to view every entry inside the archive.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }]
+      },
+      {
+        id: 'nc_mob_2_dex_manifest',
+        title: 'Verify Real Dalvik `classes.dex` (DEX 035) & SHA-256 Manifest',
+        body: 'Every generated `.apk` includes a spec-valid `classes.dex` (`dex\\n035\\0` magic with real SHA-1 signature and Adler-32 checksum), `AndroidManifest.xml` (`NativeActivity`), app icon PNG, and `META-INF/MANIFEST.MF` SHA-256 digests.',
+        what: 'Spec-valid Dalvik DEX header + Android Manifest + SHA-256 per-file integrity manifest.',
+        why: 'Ensures standard APK analyzers, unzip tools, and Android inspection pipelines parse every entry cleanly.',
+        how: 'Uses LeanUI’s pure-TS synchronous SHA-1, SHA-256, and Adler-32 implementations.',
+        targetSelector: '[data-nc-tab="headers"], #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Run `unzip -l` on any downloaded `.apk` to verify every packed native `.so` and `classes.dex`.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }, { kind: 'click', selector: '[data-nc-tab="headers"]' }]
+      },
+      {
+        id: 'nc_mob_3_select_ipa',
+        title: 'Target iOS Mobile (`arm64-apple-ios` .ipa)',
+        body: 'Select `📱 iOS .ipa — arm64-apple-ios` to emit an Apple Silicon ARM64 iOS Mach-O 64 binary linked with `UIKit`, `Foundation`, and `libSystem.B.dylib`, packed into `Payload/<App>.app/`.',
+        what: 'Complete iOS `.ipa` bundle containing Mach-O 64 executable, `Info.plist`, `PkgInfo`, and `AppIcon.png`.',
+        why: 'Enables end-to-end iOS binary inspection, header verification, and packaging straight from any browser OS.',
+        how: 'Sets `LC_BUILD_VERSION` to `PLATFORM_IOS (2)` with iOS 17.0 SDK metadata and 16 KB segment alignment.',
+        targetSelector: '#ncTargetSelect, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Inspect `LC_LOAD_DYLIB` in Headers & Sections to verify `UIKit` and `Foundation` linkage.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }]
+      },
+      {
+        id: 'nc_mob_4_ios_codesig',
+        title: 'Inspect Embedded iOS Ad-Hoc SHA-256 `LC_CODE_SIGNATURE`',
+        body: 'Every iOS and macOS Mach-O 64 binary automatically includes a genuine `CSMAGIC_EMBEDDED_SIGNATURE` (`0xFADE0CC0`) SuperBlob with 4 KB page SHA-256 `CSMAGIC_CODEDIRECTORY` hashes.',
+        what: 'Zero-dependency Apple CodeDirectory hashing implemented synchronously in pure TypeScript.',
+        why: 'Satisfies Apple binary format invariants across both macOS Apple Silicon and iOS ARM64 targets.',
+        how: 'buildMachOAdHocCodeSignature() hashes every 4096-byte page of `__TEXT` before finalizing `__LINKEDIT`.',
+        targetSelector: '[data-nc-tab="headers"], #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Check the `__LINKEDIT` segment size and `LC_CODE_SIGNATURE` header row.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }, { kind: 'click', selector: '[data-nc-tab="headers"]' }]
+      },
+      {
+        id: 'nc_mob_5_emu_verify',
+        title: 'CPU-Verify Mobile ARM64 Machine Code Before Downloading',
+        body: 'Switch to ▶ CPU Emulator to verify that the exact AArch64 machine code packed inside your `.apk` and `.ipa` executes `leanui_init`, dispatches your first Action, and satisfies every Lean 4 Invariant.',
+        what: 'Hardware-level AArch64 verification before mobile packaging.',
+        why: 'Catches any lowering or arithmetic regression before artifacts ever leave the browser.',
+        how: 'emulateNativeBinary() runs the exact `.text` bytes packed into `lib/arm64-v8a/*.so` and `Payload/<App>.app/<App>`.',
+        targetSelector: '[data-nc-tab="emulator"], #panel-profiler',
+        placement: 'top',
+        tryItLabel: 'Verify ARM64 Execution',
+        tryItActions: [{ kind: 'click', selector: '[data-nc-tab="emulator"]' }],
+        liveAppHint: 'Inspect `x0..x30` and `sp` registers in the live ARM64 register dump.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }, { kind: 'click', selector: '[data-nc-tab="emulator"]' }]
+      },
+      {
+        id: 'nc_mob_6_download_ci',
+        title: 'Download `.apk` / `.ipa` or Automate via CLI & MCP',
+        body: 'Click ⬇ Download to save the `.apk` or `.ipa` directly from your browser, or run `leanui native-build counter --target android-apk --out dist/` in automated CI pipelines.',
+        what: 'Consistent browser, CLI, and MCP artifact generation with identical SHA-256 digests.',
+        why: 'Guarantees reproducible native mobile builds everywhere.',
+        how: 'Uses deterministic timestamps and pure-TS packaging so outputs are reproducible.',
+        targetSelector: '#ncDownloadBtn, #panel-profiler',
+        placement: 'top',
+        liveAppHint: 'Use `leanui_native_compile(target="ios-ipa", includeBase64=true)` via MCP for agentic delivery.',
+        prepareActions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }]
+      }
+    ],
+    help: {
+      summary: 'Pure-TypeScript in-browser mobile packager emitting multi-ABI Android `.apk` archives (`arm64-v8a` + `x86_64` ELF64 `.so`, valid `classes.dex` 035, `AndroidManifest.xml`, `META-INF/MANIFEST.MF`) and signed iOS `.ipa` bundles (`Payload/<App>.app/<App>` ARM64 Mach-O 64, `Info.plist`, `PkgInfo`, `AppIcon.png`).',
+      whenToUse: 'Use whenever packaging verified LeanUI apps for Android or iOS mobile targets directly in the browser or verifying ARM64 mobile native binaries.',
+      keyConcepts: [
+        { term: 'Multi-ABI Android APK', detail: 'Bundles both `arm64-v8a` and `x86_64` ELF64 `ET_DYN` shared libraries with a valid SHA-1 + Adler-32 Dalvik `classes.dex`.' },
+        { term: 'iOS ARM64 Mach-O & IPA', detail: 'Links `PLATFORM_IOS` Mach-O 64 with `UIKit`/`Foundation` and embedded SHA-256 `LC_CODE_SIGNATURE` inside `Payload/<App>.app/`.' }
+      ],
+      shortcuts: [
+        { keys: 'Alt+Shift+B', action: 'Open Native Compiler & Mobile Packager' }
+      ],
+      proTips: [
+        'Use 🚀 Build All 5 Platforms to generate Linux, Windows, macOS Universal, Android `.apk`, and iOS `.ipa` together in one SHA256-verified `.zip`.',
+        'Switch to 🔢 Hex Dump to inspect the `PK\\x03\\x04` ZIP archive header or embedded ELF/Mach-O slices.'
+      ],
+      docsPath: 'guide-in-browser-native-compiler.html',
+      relatedFeatureIds: ['native_browser_llvm_compiler', 'jb_dottrace_performance_profiler']
+    },
+    showcase: [
+      { id: 'nc_mob_b1', caption: 'Open ⚡ Native Compiler & Mobile Packager (Alt+Shift+B)', targetSelector: '[data-prof-tab="native"], #panel-profiler', durationMs: 1800, cursorClick: true, actions: [{ kind: 'focus_dock', panel: 'profiler' }, { kind: 'click', selector: '[data-prof-tab="native"]' }] },
+      { id: 'nc_mob_b2', caption: 'Run 🚀 Build All 5 Platforms including Android .apk & iOS .ipa', targetSelector: '#ncBuildAllBtn, #panel-profiler', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '#ncBuildAllBtn' }] },
+      { id: 'nc_mob_b3', caption: 'Inspect 📦 Headers & Sections and mobile archive entries', targetSelector: '[data-nc-tab="headers"], #panel-profiler', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '[data-nc-tab="headers"]' }] },
+      { id: 'nc_mob_b4', caption: 'Verify ARM64 execution in the In-Browser CPU Emulator', targetSelector: '[data-nc-tab="emulator"], #panel-profiler', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '[data-nc-tab="emulator"]' }] },
+      { id: 'nc_mob_b5', caption: 'Inspect generated λ LLVM SSA IR & Register Allocation', targetSelector: '[data-nc-tab="llvm"], #panel-profiler', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '[data-nc-tab="llvm"]' }] }
+    ]
   }
 ];

@@ -75,7 +75,11 @@ const STEP_SCREENS = {
   prof_dm_1_open: { id: 'prof-dotmemory-dominators', cap: 'JetBrains dotMemory — GC Generations, Snapshot Diff, Dominator Tree, Retention Path to GC Root & Leak Inspections' },
   ref_ast_1_open: { id: 'refactor-preview-diff', cap: 'Unified AST Refactoring Workbench — Capture-Avoiding Rename with Live Graph, .lui & Lean 4 Unified Diff Preview' },
   ref_ast_4_lean4: { id: 'refactor-lean4-lui-workbench', cap: 'Lean 4 & .lui AST Refactorings — Promote Invariant to Lean 4 Theorem, Extract Lemma & Live Lean 4 AST Diff' },
-  ur_prev_1_open: { id: 'refactor-undo-redo-preview', cap: 'Transactional Undo / Redo Timeline Preview — Multi-Step History with Live Graph, .lui & Lean 4 Diffs' }
+  ur_prev_1_open: { id: 'refactor-undo-redo-preview', cap: 'Transactional Undo / Redo Timeline Preview — Multi-Step History with Live Graph, .lui & Lean 4 Diffs' },
+  nc_desk_1_open: { id: 'native-compiler-disasm', cap: 'In-Browser LLVM Native Compiler — Real x86-64 & AArch64 Hardware Disassembly, SSA IR & Machine Bytes' },
+  nc_desk_4_headers: { id: 'native-compiler-matrix-headers', cap: '5-Platform Native Release Matrix (Linux ELF64, Windows PE32+, macOS Universal, Android .apk, iOS .ipa) & Binary Headers' },
+  nc_desk_5_emulator: { id: 'native-compiler-emulator', cap: 'In-Browser x86-64 & AArch64 CPU Emulator — Live Virtual RAM State Slots, Hardware Registers & Bit-Exact Spec Verification' },
+  nc_mob_1_select_apk: { id: 'native-compiler-matrix-headers', cap: 'Android .apk (Dual-ABI arm64-v8a + x86_64 ELF64 .so + DEX 035) & iOS .ipa Mobile Native Packaging in Browser' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

@@ -1342,3 +1342,12 @@
   padding: 10px 12px;
   overflow-y: auto;
 }
+
+/* Native Compiler Disassembly Symbol Header Row */
+.nc-sym-row td {
+  background: color-mix(in oklab, var(--signal-focus, #2563eb) 8%, var(--bg-surface, var(--bg-card)));
+  color: var(--text-primary);
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  padding: 4px 6px;
+}
