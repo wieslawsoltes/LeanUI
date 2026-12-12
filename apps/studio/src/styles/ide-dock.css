@@ -3480,8 +3480,10 @@ body.dock-dragging {
 .doc-tabs-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
+  gap: 4px;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Compact 4-Mode Stage Segmented Switcher */

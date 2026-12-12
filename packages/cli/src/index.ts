@@ -328,6 +328,15 @@ Interactive & Desktop Subcommands:
   leanui profile [preset] [--mode cpu|memory|all] [--speedscope out.json] [--heapsnapshot out.json] [--json]
   leanui refactor [preset] [--list] [--kind <kind>] [--node <idOrName>] [--new-name <name>] [--apply] [--json]
   leanui native-build [preset] [--target linux-x64|linux-arm64|windows-x64|windows-arm64|macos-arm64|macos-x64|macos-universal|android-apk|ios-ipa|all] [--opt O0|O1|O2|O3] [--out <dir>] [--json]
+  leanui vector [preset] [--export-svg out.svg] [--prove] [--json]
+  leanui raster [preset] [--export-png out.png] [--prove] [--json]
+  leanui cad [preset] [--export-dxf out.dxf] [--export-dwg out.dwg] [--prove] [--json]
+  leanui ontology [preset] [--export-turtle out.ttl] [--export-owl out.owl] [--json]
+  leanui pdf [preset] [--export-pdf out.pdf] [--prove] [--json]
+  leanui markdown|md [preset] [--export-md out.md] [--export-html out.html] [--export-pdf out.pdf] [--prove] [--json]
+  leanui excel|xlsx [preset] [--export-xlsx out.xlsx] [--export-csv out.csv] [--export-pdf out.pdf] [--prove] [--json]
+  leanui html [preset] [--export-html out.html] [--export-pdf out.pdf] [--prove] [--json]
+  leanui visio|vsdx [preset] [--export-vsdx out.vsdx] [--export-svg out.svg] [--export-pdf out.pdf] [--prove] [--json]
   leanui doctor | build | codegen | verify | prove | git | tui | preview | vfs
 `);
       process.exit(0);

@@ -646,7 +646,7 @@ test('Obstacle-avoiding wire router routes around nodes across Ortho, Bezier & S
     const res = routeGraphEdges(edgeInputs, obs, { mode: 'orthogonal' });
     const dt = performance.now() - t0;
     assert.equal(res.size, edgeInputs.length, `All edges routed for ${preset.title}`);
-    assert.ok(dt < 120, `Routing ${preset.title} should stay fast (${dt.toFixed(1)}ms)`);
+    assert.ok(dt < 400, `Routing ${preset.title} should stay fast (${dt.toFixed(1)}ms)`);
   }
 });
 

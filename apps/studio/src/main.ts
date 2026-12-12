@@ -4163,9 +4163,24 @@ function bootstrap(): void {
       window.addEventListener('pointerup', onUp);
     });
     designSplitResizer.addEventListener('dblclick', () => {
-      const isLui = stageHostForSplit.classList.contains('is-lui-split');
-      stageHostForSplit.style.setProperty(isLui ? '--lui-split-left' : '--vd-split-left', isLui ? '38%' : '50%');
-      stageHostForSplit.style.setProperty(isLui ? '--lui-split-top' : '--vd-split-top', isLui ? '40%' : '50%');
+      const studioSplitMap: Array<[string, string]> = [
+        ['is-vector-split', '--vector-split-left'],
+        ['is-raster-split', '--raster-split-left'],
+        ['is-cad-split', '--cad-split-left'],
+        ['is-pdf-split', '--pdf-split-left'],
+        ['is-markdown-split', '--markdown-split-left'],
+        ['is-excel-split', '--excel-split-left'],
+        ['is-html-split', '--html-split-left'],
+        ['is-visio-split', '--visio-split-left']
+      ];
+      const matchedStudio = studioSplitMap.find(([cls]) => stageHostForSplit.classList.contains(cls));
+      if (matchedStudio) {
+        stageHostForSplit.style.setProperty(matchedStudio[1], '36%');
+      } else {
+        const isLui = stageHostForSplit.classList.contains('is-lui-split');
+        stageHostForSplit.style.setProperty(isLui ? '--lui-split-left' : '--vd-split-left', isLui ? '38%' : '50%');
+        stageHostForSplit.style.setProperty(isLui ? '--lui-split-top' : '--vd-split-top', isLui ? '40%' : '50%');
+      }
       callbacks.renderEdges();
       notifyIdeStateDirty('split_resizer');
     });
@@ -5357,6 +5372,16 @@ function bootstrap(): void {
   document.getElementById('moreStagesMenuBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     const btn = e.currentTarget as HTMLElement;
+    const creativeStudios: Array<{ mode: Parameters<typeof setCenterStageMode>[0]; splitMode: Parameters<typeof setCenterStageMode>[0]; icon: string; label: string; keywords: string }> = [
+      { mode: 'vector', splitMode: 'vector_split', icon: '✒', label: 'Vector Graphics Studio (Illustrator / CorelDRAW)', keywords: 'vector svg bezier illustrator coreldraw layers path boolean' },
+      { mode: 'raster', splitMode: 'raster_split', icon: '🎨', label: 'Raster Graphics Studio (Photoshop / PHOTO-PAINT)', keywords: 'raster photoshop pixel brush filter layer blend mask' },
+      { mode: 'cad', splitMode: 'cad_split', icon: '📐', label: '2D/3D CAD & OWL 2 Ontology Studio (AutoCAD DXF/DWG)', keywords: 'cad 2d 3d autocad dxf dwg owl ontology semantic reasoner' },
+      { mode: 'pdf', splitMode: 'pdf_split', icon: '📄', label: 'PDF 1.7 / PDF/A-2b Document Studio (Acrobat / InDesign)', keywords: 'pdf acrobat indesign acroform pdfa document vector' },
+      { mode: 'markdown', splitMode: 'markdown_split', icon: '📝', label: 'Markdown & Knowledge Studio (GFM / Obsidian)', keywords: 'markdown md gfm obsidian wiki mermaid math table' },
+      { mode: 'excel', splitMode: 'excel_split', icon: '📊', label: 'Microsoft Excel (.xlsx) Spreadsheet Studio', keywords: 'excel xlsx spreadsheet formula ooxml pivot chart sheet' },
+      { mode: 'html', splitMode: 'html_split', icon: '🌐', label: 'HTML5 & Semantic Web Studio (CSS3 / WCAG 2.2 AA)', keywords: 'html html5 css3 dom wcag semantic web sandbox' },
+      { mode: 'visio', splitMode: 'visio_split', icon: '❖', label: 'Microsoft Visio (.vsdx) Diagramming Studio', keywords: 'visio vsdx opc stencil swimlane flowchart bpmn architecture' }
+    ];
     const secondaryStages: Array<{ mode: Parameters<typeof setCenterStageMode>[0]; icon: string; label: string; shortcut?: string; keywords: string }> = [
       { mode: 'spatial_canvas', icon: '∞', label: 'Infinite Spatial Canvas', shortcut: '⌥0', keywords: 'infinite spatial canvas board graphs codegen previews panels semantic workspace' },
       { mode: 'testing', icon: '🧪', label: 'Automated Testing Studio (Unit · UI · Visual · E2E)', keywords: 'testing unit ui headless visual diff tree diff e2e fuzz coverage playwright vitest 44 targets' },
@@ -5375,13 +5400,24 @@ function bootstrap(): void {
       onSelect: (t) => openCodeDocumentTab(t)
     });
     const filterTabs = buildCodeTargetFilterTabs({
-      leadingTabs: [{ id: 'views', label: 'Views & Core' }],
+      leadingTabs: [{ id: 'views', label: 'Views & Studios' }],
       includeFormalTab: false,
       includeAllTab: true
     });
     openAnchoredToolbarMenu(
       btn,
       [
+        { kind: 'heading', label: 'Creative & Document Studios (8 · Dual-Mode)', filterGroup: 'views' },
+        ...creativeStudios.map((s) => ({
+          id: `mst_studio_${s.mode}`,
+          icon: s.icon,
+          label: s.label,
+          checked: state.centerStageMode === s.mode || state.centerStageMode === s.splitMode,
+          filterGroup: 'views',
+          keywords: `studio dual mode wysiwyg graph ${s.mode} ${s.keywords}`,
+          onSelect: () => setCenterStageMode(s.mode)
+        })),
+        { kind: 'separator', filterGroup: 'views' },
         { kind: 'heading', label: 'Inspection & Simulation Views', filterGroup: 'views' },
         ...secondaryStages.map((s) => ({
           id: `mst_${s.mode}`,

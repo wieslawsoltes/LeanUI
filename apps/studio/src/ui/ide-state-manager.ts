@@ -129,6 +129,22 @@ const VALID_STAGE_MODES: CenterStageMode[] = [
   'design',
   'lui_split',
   'lui_code',
+  'vector',
+  'vector_split',
+  'raster',
+  'raster_split',
+  'cad',
+  'cad_split',
+  'pdf',
+  'pdf_split',
+  'markdown',
+  'markdown_split',
+  'excel',
+  'excel_split',
+  'html',
+  'html_split',
+  'visio',
+  'visio_split',
   'code',
   'spatial_canvas',
   'appflow',
@@ -769,6 +785,14 @@ function registerBuiltInStudioSlices(): void {
         luiSplitTop: stageHost?.style.getPropertyValue('--lui-split-top') || '',
         vdSplitLeft: stageHost?.style.getPropertyValue('--vd-split-left') || '',
         vdSplitTop: stageHost?.style.getPropertyValue('--vd-split-top') || '',
+        vectorSplitLeft: stageHost?.style.getPropertyValue('--vector-split-left') || '',
+        rasterSplitLeft: stageHost?.style.getPropertyValue('--raster-split-left') || '',
+        cadSplitLeft: stageHost?.style.getPropertyValue('--cad-split-left') || '',
+        pdfSplitLeft: stageHost?.style.getPropertyValue('--pdf-split-left') || '',
+        markdownSplitLeft: stageHost?.style.getPropertyValue('--markdown-split-left') || '',
+        excelSplitLeft: stageHost?.style.getPropertyValue('--excel-split-left') || '',
+        htmlSplitLeft: stageHost?.style.getPropertyValue('--html-split-left') || '',
+        visioSplitLeft: stageHost?.style.getPropertyValue('--visio-split-left') || '',
         stageSwapped: Boolean(stageHost?.classList.contains('is-swapped'))
       } as DocSplitState & Record<string, unknown>;
     },
@@ -778,6 +802,14 @@ function registerBuiltInStudioSlices(): void {
         luiSplitTop?: string;
         vdSplitLeft?: string;
         vdSplitTop?: string;
+        vectorSplitLeft?: string;
+        rasterSplitLeft?: string;
+        cadSplitLeft?: string;
+        pdfSplitLeft?: string;
+        markdownSplitLeft?: string;
+        excelSplitLeft?: string;
+        htmlSplitLeft?: string;
+        visioSplitLeft?: string;
         stageSwapped?: boolean;
       };
       state.docSplit = {
@@ -806,14 +838,24 @@ function registerBuiltInStudioSlices(): void {
       const swapped = Boolean(d.stageSwapped);
       setDesignSplitSwapped(swapped);
       if (stageHost) {
-        if (d.luiSplitLeft) stageHost.style.setProperty('--lui-split-left', d.luiSplitLeft);
-        else stageHost.style.removeProperty('--lui-split-left');
-        if (d.luiSplitTop) stageHost.style.setProperty('--lui-split-top', d.luiSplitTop);
-        else stageHost.style.removeProperty('--lui-split-top');
-        if (d.vdSplitLeft) stageHost.style.setProperty('--vd-split-left', d.vdSplitLeft);
-        else stageHost.style.removeProperty('--vd-split-left');
-        if (d.vdSplitTop) stageHost.style.setProperty('--vd-split-top', d.vdSplitTop);
-        else stageHost.style.removeProperty('--vd-split-top');
+        const splitVars: Array<[string, string | undefined]> = [
+          ['--lui-split-left', d.luiSplitLeft],
+          ['--lui-split-top', d.luiSplitTop],
+          ['--vd-split-left', d.vdSplitLeft],
+          ['--vd-split-top', d.vdSplitTop],
+          ['--vector-split-left', d.vectorSplitLeft],
+          ['--raster-split-left', d.rasterSplitLeft],
+          ['--cad-split-left', d.cadSplitLeft],
+          ['--pdf-split-left', d.pdfSplitLeft],
+          ['--markdown-split-left', d.markdownSplitLeft],
+          ['--excel-split-left', d.excelSplitLeft],
+          ['--html-split-left', d.htmlSplitLeft],
+          ['--visio-split-left', d.visioSplitLeft]
+        ];
+        for (const [cssVar, val] of splitVars) {
+          if (val) stageHost.style.setProperty(cssVar, val);
+          else stageHost.style.removeProperty(cssVar);
+        }
         stageHost.classList.toggle('is-swapped', swapped);
       }
     }

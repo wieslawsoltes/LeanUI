@@ -40,7 +40,7 @@ export const PROCEDURAL_3D_ASSEMBLY_PRESET: PresetDefinition = {
       category: 'viewmodel',
       kind: 'invariant',
       name: 'SatelliteCountSafe',
-      expr: 'satCount >= 2 && satCount <= 16',
+      expr: 'satCount >= 2 && satCount <= 16 && camFov >= 24 && camFov <= 85',
       x: 40,
       y: 415
     },

@@ -40,7 +40,7 @@ export const VIDEO_FRAME_DSP_STUDIO_PRESET: PresetDefinition = {
       category: 'viewmodel',
       kind: 'invariant',
       name: 'GradeMixBounded',
-      expr: 'gradeMixPct <= 100',
+      expr: 'gradeMixPct <= 100 && contrastPct <= 80',
       x: 40,
       y: 415
     },
@@ -49,7 +49,7 @@ export const VIDEO_FRAME_DSP_STUDIO_PRESET: PresetDefinition = {
       category: 'viewmodel',
       kind: 'action',
       name: 'BoostContrast',
-      expr: 'contrastPct = contrastPct + 10',
+      expr: 'contrastPct = contrastPct + 10 <= 80 ? contrastPct + 10 : 80',
       x: 300,
       y: 40
     },

@@ -40,7 +40,7 @@ export const AUDIO_DSP_STUDIO_PRESET: PresetDefinition = {
       category: 'viewmodel',
       kind: 'invariant',
       name: 'CutoffNyquistSafe',
-      expr: 'cutoffHz >= 100 && cutoffHz <= 10000',
+      expr: 'cutoffHz >= 100 && cutoffHz <= 10000 && delayMs >= 20 && delayMs <= 500',
       x: 40,
       y: 415
     },

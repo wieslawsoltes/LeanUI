@@ -137,7 +137,7 @@ export async function verifyLeanCode(
     env.PATH = `${binDir}:${env.PATH || ''}`;
   }
 
-  const timeoutMs = options.timeoutMs ?? 30000;
+  const timeoutMs = options.timeoutMs ?? 60000;
 
   try {
     const { code, stdout, stderr, timedOut } = await new Promise<{

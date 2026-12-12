@@ -51,7 +51,7 @@ export const LLVM_IR_COMPILER_WORKBENCH_PRESET: PresetDefinition = {
       category: 'viewmodel',
       kind: 'action',
       name: 'ResetPipeline',
-      expr: 'registersAllocated = 4; instructionsEmitted = 24; constFoldedCount = 0; optLevel = 2; ssaVerified = true',
+      expr: 'registersAllocated = 4; maxRegisters = 16; instructionsEmitted = 24; constFoldedCount = 0; optLevel = 2; ssaVerified = true',
       x: 330,
       y: 785
     },

@@ -40,7 +40,7 @@ export const DRAW_CTX_PROGRAM_STUDIO_PRESET: PresetDefinition = {
       category: 'viewmodel',
       kind: 'invariant',
       name: 'PetalsInRange',
-      expr: 'petals >= 3 && petals <= 24',
+      expr: 'petals >= 3 && petals <= 24 && radius >= 28 && radius <= 96',
       x: 40,
       y: 415
     },

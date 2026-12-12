@@ -415,25 +415,27 @@ export function getLiveProviderCatalog(forceRefresh = false): ProviderModelCatal
   const geminiIds = geminiLocal.map((m) => m.id);
   const geminiNonAutoIds = geminiIds.filter((id) => id !== 'auto');
 
+  const mergeUnique = (primary: string[], fallback: string[]) => Array.from(new Set([...primary, ...fallback]));
+
   return PROVIDER_CATALOG.map((entry) => {
     if (entry.provider === 'codex_sub' && codexIds.length > 0) {
-      return { ...entry, defaultModel: codexLocal.defaultModel || codexIds[0], models: codexIds };
+      return { ...entry, defaultModel: codexLocal.defaultModel || codexIds[0], models: mergeUnique(codexIds, entry.models) };
     }
     if (entry.provider === 'openai_codex' && codexIds.length > 0) {
-      return { ...entry, defaultModel: codexLocal.defaultModel || codexIds[0], models: codexIds };
+      return { ...entry, defaultModel: codexLocal.defaultModel || codexIds[0], models: mergeUnique(codexIds, entry.models) };
     }
     if (entry.provider === 'claude_code_sub' && claudeIds.length > 0) {
-      const merged = [...claudeIds, ...['sonnet', 'opus', 'haiku'].filter((a) => !claudeIds.includes(a))];
+      const merged = mergeUnique(claudeIds, [...entry.models, 'sonnet', 'opus', 'haiku']);
       return { ...entry, defaultModel: claudeIds[0], models: merged };
     }
     if (entry.provider === 'claude' && claudeIds.length > 0) {
-      return { ...entry, defaultModel: claudeIds[0], models: claudeIds };
+      return { ...entry, defaultModel: claudeIds[0], models: mergeUnique(claudeIds, entry.models) };
     }
     if (entry.provider === 'gemini_cli_sub' && geminiIds.length > 0) {
-      return { ...entry, defaultModel: geminiIds[0], models: geminiIds };
+      return { ...entry, defaultModel: geminiIds[0], models: mergeUnique(geminiIds, entry.models) };
     }
     if (entry.provider === 'gemini' && geminiNonAutoIds.length > 0) {
-      return { ...entry, defaultModel: geminiNonAutoIds[0], models: geminiNonAutoIds };
+      return { ...entry, defaultModel: geminiNonAutoIds[0], models: mergeUnique(geminiNonAutoIds, entry.models) };
     }
     if (entry.provider === 'acp_local' || entry.provider === 'acp_remote') {
       const acpModels = [

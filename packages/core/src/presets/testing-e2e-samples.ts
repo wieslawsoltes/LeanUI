@@ -359,7 +359,7 @@ export const APPIUM_MOBILE_BANKING_TESTING_PRESET: PresetDefinition = {
       category: 'viewmodel',
       kind: 'action',
       name: 'ResetLedger',
-      expr: 'checkingBalance = 1000; savingsBalance = 500; dailyUsed = 0; biometricOk = true',
+      expr: 'checkingBalance = 1000; savingsBalance = 500; totalReserve = 1500; dailyUsed = 0; biometricOk = true',
       x: 330,
       y: 525
     },
@@ -653,7 +653,7 @@ export const LEAN_PROOF_DRIVEN_TESTING_LAB_PRESET: PresetDefinition = {
       category: 'viewmodel',
       kind: 'action',
       name: 'ResetSafetyController',
-      expr: 'pressureBar = 40; valveOpen = false; alarmTripped = false; cycleCount = 0',
+      expr: 'pressureBar = 40; maxSafeBar = 100; valveOpen = false; alarmTripped = false; cycleCount = 0',
       x: 330,
       y: 675
     },

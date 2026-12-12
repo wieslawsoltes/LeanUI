@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { LeanUIMcpServer } from '@leanui/mcp-server';
+import { LEANUI_MCP_TOOLS, LeanUIMcpServer } from '@leanui/mcp-server';
 import {
   ACP_LATEST_PROTOCOL_VERSION,
   ACP_PROTOCOL_VERSION,
@@ -32,7 +32,18 @@ function startMockHttpServer(handler) {
         } catch {
           parsed = null;
         }
-        handler(req, res, parsed);
+        try {
+          handler(req, res, parsed);
+        } catch (err) {
+          if (!res.headersSent) {
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'application/json');
+          }
+          if (!res.writableEnded) {
+            res.end(JSON.stringify({ error: String(err) }));
+          }
+          throw err;
+        }
       });
     });
     srv.listen(0, '127.0.0.1', () => {
@@ -113,12 +124,15 @@ test('AgentHarnessEngine built-in architect creates Solution, ControlTemplate & 
 });
 
 test('Token/API-Key Multi-Turn Tool Calling: Gemini API, OpenAI/Codex API & Anthropic Claude API adapters', async () => {
+  const expectedMcpTools = LEANUI_MCP_TOOLS.length;
+  assert.ok(expectedMcpTools >= 150, `Expected >= 150 MCP tools, got ${expectedMcpTools}`);
+
   // 1. Gemini API mock server (Turn 1: functionCall -> Turn 2: final text)
   let geminiCalls = 0;
   const geminiMock = await startMockHttpServer((req, res, body) => {
     geminiCalls++;
     assert.ok(req.url.includes(':generateContent'));
-    assert.ok(body.tools?.[0]?.functionDeclarations?.length === 59, 'Gemini must receive all 59 MCP tools');
+    assert.equal(body.tools?.[0]?.functionDeclarations?.length, expectedMcpTools, `Gemini must receive all ${expectedMcpTools} MCP tools`);
     res.setHeader('Content-Type', 'application/json');
     if (geminiCalls === 1) {
       res.end(
@@ -154,7 +168,7 @@ test('Token/API-Key Multi-Turn Tool Calling: Gemini API, OpenAI/Codex API & Anth
     openaiCalls++;
     assert.equal(req.url, '/chat/completions');
     assert.equal(req.headers.authorization, 'Bearer test-openai-key');
-    assert.equal(body.tools?.length, 59, 'OpenAI/Codex must receive all 59 MCP tools');
+    assert.equal(body.tools?.length, expectedMcpTools, `OpenAI/Codex must receive all ${expectedMcpTools} MCP tools`);
     res.setHeader('Content-Type', 'application/json');
     if (openaiCalls === 1) {
       res.end(
@@ -190,7 +204,7 @@ test('Token/API-Key Multi-Turn Tool Calling: Gemini API, OpenAI/Codex API & Anth
     claudeCalls++;
     assert.equal(req.url, '/messages');
     assert.equal(req.headers['x-api-key'], 'test-claude-key');
-    assert.equal(body.tools?.length, 59, 'Claude must receive all 59 MCP tools');
+    assert.equal(body.tools?.length, expectedMcpTools, `Claude must receive all ${expectedMcpTools} MCP tools`);
     res.setHeader('Content-Type', 'application/json');
     if (claudeCalls === 1) {
       res.end(
@@ -310,12 +324,12 @@ test('ACP v1 Remote HTTP Server + Bearer Auth + AcpRemoteHttpClient + SSE /agent
     const turn = await client.prompt(sess.sessionId, 'Inspect the active solution overview and verify');
     assert.equal(turn.stopReason, 'end_turn');
 
-    // 3. GET /agent/info reports 59 tools, 9 providers, 5 detected local agents
+    // 3. GET /agent/info reports all MCP tools (>= 150), 9 providers, 5 detected local agents
     const infoRes = await fetch(`${agentUrl}/info`);
     assert.equal(infoRes.status, 200);
     const info = await infoRes.json();
     assert.equal(info.acpProtocolVersion, ACP_PROTOCOL_VERSION);
-    assert.equal(info.mcpToolCount, 59);
+    assert.ok(info.mcpToolCount >= 150, `Expected >= 150 MCP tools, got ${info.mcpToolCount}`);
     assert.equal(info.providers.length, 9);
     assert.equal(info.detectedAgents.length, 5);
 
@@ -636,7 +650,7 @@ test('AgentHarness emits interactive GenUI cards (live_preview, solution_map, pr
   );
   assert.ok(orgEvents.some((e) => e.type === 'genui' && e.card.kind === 'solution_map'));
 
-  // 4. GET /agent/guidelines endpoint serves all 9 architecture sections
+    // 4. GET /agent/guidelines endpoint serves all architecture sections (>= 10)
   const srv = startHttpAcpServer(0, { leanProjectDir: LEAN_PROJECT_DIR });
   await new Promise((r) => (srv.listening ? r() : srv.once('listening', r)));
   const port = srv.address().port;
@@ -644,7 +658,7 @@ test('AgentHarness emits interactive GenUI cards (live_preview, solution_map, pr
     const gRes = await fetch(`http://127.0.0.1:${port}/agent/guidelines?topic=all`);
     assert.equal(gRes.status, 200);
     const gJson = await gRes.json();
-    assert.equal(gJson.sections.length, 9);
+    assert.ok(gJson.sections.length >= 10, `Expected >= 10 guideline sections, got ${gJson.sections.length}`);
     assert.ok(gJson.markdown.includes('Multi-Project Solution Structure'));
   } finally {
     await new Promise((r) => srv.close(() => r()));

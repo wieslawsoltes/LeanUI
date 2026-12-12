@@ -775,7 +775,8 @@ function emitModuleBody(
       tactics.push(`(simp [${minMaxLemmas.join(', ')}] at h ⊢; (repeat' split) <;> omega)`);
     }
     tactics.push(`((repeat' split) <;> omega)`);
-    tactics.push(`(split <;> (try (rename_i h_if; repeat' split at h_if)) <;> (repeat' split) <;> omega)`);
+    tactics.push(`((repeat' split) <;> (first | omega | (simp_all; done)))`);
+    tactics.push(`(split <;> (try (rename_i h_if; repeat' split at h_if)) <;> (repeat' split) <;> (first | omega | (simp_all; done)))`);
     lines.push(`  all_goals first | ${tactics.join(' | ')}`);
   }
   lines.push(``);
