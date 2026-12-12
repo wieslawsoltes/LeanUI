@@ -16,32 +16,39 @@ import {
   SOLUTION_TEMPLATES,
   applyRefactoringPlan,
   auditGraphFeatureCoverage,
+  autoRepairRasterDocument,
   autoRepairVectorDocument,
   captureDotMemorySnapshot,
   clonePreset,
   compileGraphToAllPlatforms,
   compileGraphToNativeBinary,
+  compositeRasterDocument,
   createDefaultSolution,
+  createRasterDocumentFromTemplate,
   createSolutionFromTemplate,
   createVectorDocumentFromTemplate,
   discoverAvailableRefactorings,
+  encodeRgbaToPng,
   evaluateAtomicRuntime,
   exportDesignFile,
   getAllModules,
   importDesignFile,
   parseAndNormalizeSolution,
   planRefactoring,
+  rasterDocumentToSpecGraph,
   renderVectorDocumentToSvg,
   resolveModuleGraph,
   runDotTraceProfile,
   sanitizeIdent,
   serializeSolution,
   vectorDocumentToSpecGraph,
+  verifyRasterDocument,
   verifyVectorDocument,
   type LeanUISolution,
   type NativeOptLevel,
   type NativeTargetId,
   type PresetKey,
+  type RasterTemplateId,
   type RefactorKind,
   type SpecGraph,
   type VectorTemplateId
@@ -1404,6 +1411,73 @@ async function main() {
       console.log(`  Layers: ${doc.layers.length} | Shapes: ${doc.nodes.length} | SpecGraph DAG: ${graph.nodes.length}n/${graph.edges.length}e`);
       console.log(`  Verification: ${report.summary}`);
       if (svgOut) console.log(`  → Wrote SVG (${svg.length} bytes) to ${resolve(svgOut)}`);
+      if (leanOut) console.log(`  → Wrote Lean 4 spec to ${resolve(leanOut)}`);
+    }
+    if (!report.ok) process.exit(1);
+    return;
+  }
+  if (rawArgv[0] === 'raster') {
+    const templateArg = (rawArgv[1] && !rawArgv[1].startsWith('--') ? rawArgv[1] : 'studio_portrait_comp') as RasterTemplateId;
+    const pngIdx = rawArgv.indexOf('--png');
+    const pngOut = pngIdx >= 0 ? rawArgv[pngIdx + 1] : undefined;
+    const leanIdx = rawArgv.indexOf('--lean');
+    const leanOut = leanIdx >= 0 ? rawArgv[leanIdx + 1] : undefined;
+    const doRepair = rawArgv.includes('--repair');
+    const asJson = rawArgv.includes('--json');
+
+    let doc = createRasterDocumentFromTemplate(templateArg);
+    let repairs: string[] = [];
+    if (doRepair) {
+      const res = autoRepairRasterDocument(doc);
+      doc = res.doc;
+      repairs = res.repairsApplied;
+    }
+    const buf = compositeRasterDocument(doc);
+    const report = verifyRasterDocument(doc, buf);
+    const pngBytes = encodeRgbaToPng(buf);
+    const graph = rasterDocumentToSpecGraph(doc);
+
+    if (pngOut) {
+      mkdirSync(dirname(resolve(pngOut)), { recursive: true });
+      writeFileSync(resolve(pngOut), pngBytes);
+    }
+    if (leanOut) {
+      mkdirSync(dirname(resolve(leanOut)), { recursive: true });
+      writeFileSync(resolve(leanOut), report.lean4Spec, 'utf8');
+    }
+
+    if (asJson) {
+      console.log(
+        JSON.stringify(
+          {
+            template: templateArg,
+            title: doc.title,
+            canvas: doc.canvas,
+            layerCount: doc.layers.length,
+            graphNodeCount: graph.nodes.length,
+            graphEdgeCount: graph.edges.length,
+            pngBytes: pngBytes.length,
+            repairsApplied: repairs,
+            histogram: {
+              meanLuminance: report.histogram.meanLuminance,
+              dynamicRangePct: report.histogram.dynamicRangePct
+            },
+            verification: {
+              ok: report.ok,
+              provedCount: report.provedCount,
+              totalTheorems: report.totalTheorems,
+              summary: report.summary
+            }
+          },
+          null,
+          2
+        )
+      );
+    } else {
+      console.log(`\n[LeanUI Raster Graphics Studio] ${doc.title} (${doc.canvas.width}x${doc.canvas.height}px @ ${doc.canvas.dpi} DPI)`);
+      console.log(`  Layers: ${doc.layers.length} | SpecGraph DAG: ${graph.nodes.length}n/${graph.edges.length}e | Mean Luma: ${report.histogram.meanLuminance}`);
+      console.log(`  Verification: ${report.summary}`);
+      if (pngOut) console.log(`  → Wrote PNG (${pngBytes.length} bytes) to ${resolve(pngOut)}`);
       if (leanOut) console.log(`  → Wrote Lean 4 spec to ${resolve(leanOut)}`);
     }
     if (!report.ok) process.exit(1);

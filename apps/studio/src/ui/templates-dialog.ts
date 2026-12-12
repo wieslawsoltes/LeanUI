@@ -414,6 +414,8 @@ export function initSearchDialog(
     { id: 'cmd_native_compiler', label: 'Open In-Browser LLVM Native Binary Compiler (Linux, Windows, macOS, Android & iOS)', extra: 'Alt+⇧+B · Native', run: () => ideWorkbenchController.openNativeCompiler() },
     { id: 'cmd_vector_studio', label: 'Open Dual-Mode Vector Graphics Studio (Illustrator / CorelDRAW + Lean 4 Verified)', extra: '✒ Vector', run: () => callbacks.setCenterStageMode('vector') },
     { id: 'cmd_vector_split', label: 'Open Live Procedural Graph ⇄ WYSIWYG Vector Split Mode', extra: '◫ Graph ⇄ Vector', run: () => callbacks.setCenterStageMode('vector_split') },
+    { id: 'cmd_raster_studio', label: 'Open Dual-Mode Raster Graphics Studio (Photoshop / Corel PHOTO-PAINT + Lean 4 Verified)', extra: '🎨 Raster', run: () => callbacks.setCenterStageMode('raster') },
+    { id: 'cmd_raster_split', label: 'Open Live Procedural Graph ⇄ WYSIWYG Raster Split Mode', extra: '◫ Graph ⇄ Raster', run: () => callbacks.setCenterStageMode('raster_split') },
     { id: 'cmd_wf', label: 'Open Solution Workflow & Dependency Graph', extra: 'Architecture', run: () => callbacks.openWorkflowTab() },
     {
       id: 'cmd_scale',

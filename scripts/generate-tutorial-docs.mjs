@@ -82,7 +82,10 @@ const STEP_SCREENS = {
   nc_mob_1_select_apk: { id: 'native-compiler-matrix-headers', cap: 'Android .apk (Dual-ABI arm64-v8a + x86_64 ELF64 .so + DEX 035) & iOS .ipa Mobile Native Packaging in Browser' },
   vec_wg_1_open: { id: 'vector-studio-wysiwyg-bezier', cap: 'Dual-Mode Vector Graphics Studio — WYSIWYG Artboard, 12 Illustrator/CorelDRAW Tools, Direct-Select G¹ Cubic Bézier Handles & Inspector' },
   vec_wg_5_split_sync: { id: 'vector-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ WYSIWYG Vector Split — Lossless Bidirectional DAG Sync with Layers, Booleans & Modifiers' },
-  vec_ml_5_lean4_theorems: { id: 'vector-studio-lean4-modifiers', cap: 'Formal Lean 4 Vector Verification — All 10 Geometric Theorems QED, Sorry-Free .lean Spec, Auto-Repair & Non-Destructive Modifiers' }
+  vec_ml_5_lean4_theorems: { id: 'vector-studio-lean4-modifiers', cap: 'Formal Lean 4 Vector Verification — All 10 Geometric Theorems QED, Sorry-Free .lean Spec, Auto-Repair & Non-Destructive Modifiers' },
+  rst_wg_1_open: { id: 'raster-studio-wysiwyg-brush', cap: 'Dual-Mode Raster Graphics Studio — WYSIWYG Pixel Canvas, 14 Photoshop/Corel Tools, Live 256-Bin RGB Histogram & 16 Blend Modes' },
+  rst_wg_5_split_sync: { id: 'raster-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ WYSIWYG Raster Split — Lossless Bidirectional Compositing DAG Sync (0 Errors)' },
+  rst_fl_5_lean4: { id: 'raster-studio-lean4-filters', cap: 'Formal Lean 4 Raster Verification — All 10 Pixel & Compositing Theorems QED, Sorry-Free .lean Spec & Live Smart Filters' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

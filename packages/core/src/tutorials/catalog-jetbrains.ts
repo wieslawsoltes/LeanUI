@@ -1482,5 +1482,250 @@ export const JETBRAINS_TUTORIALS: readonly FeatureTutorialModule[] = [
       { id: 'vec_ml_b4', caption: 'Switch to λ Proofs (10/10) to inspect all 10 formal Lean 4 geometric theorems & .lean spec', targetSelector: '[data-vs-tab="proofs"], #vectorStage', durationMs: 2200, cursorClick: true, actions: [{ kind: 'click', selector: '[data-vs-tab="proofs"]' }] },
       { id: 'vec_ml_b5', caption: 'Verify 1-click ✨ Auto-Repair keeps every theorem 10/10 QED', targetSelector: '#vsAutoRepairBtn, #vectorStage', durationMs: 1800, cursorClick: true, actions: [{ kind: 'click', selector: '#vsAutoRepairBtn' }] }
     ]
+  },
+
+  /* =========================================================================
+   * 13. DUAL-MODE RASTER GRAPHICS STUDIO (PHOTOSHOP / COREL WYSIWYG <-> GRAPH)
+   * ========================================================================= */
+  {
+    id: 'raster_studio_wysiwyg_and_graph',
+    title: 'Dual-Mode Raster Graphics Studio (WYSIWYG ⇄ Procedural Graph)',
+    shortTitle: 'Raster Studio WYSIWYG ⇄ Graph',
+    tagline: 'Paint non-destructively with 14 Photoshop/Corel tools, 10 pressure-sensitive brush tips, marching-ants selections, live RGB histograms, and 100% lossless Graph ⇄ Raster split sync.',
+    category: 'design',
+    difficulty: 'beginner',
+    estimatedMinutes: 7,
+    order: 46,
+    stageModes: ['raster', 'raster_split'],
+    learningPresetKey: 'counter',
+    tags: ['raster', 'photoshop', 'corel', 'brush', 'layers', 'blend-modes', 'png', 'graph', 'wysiwyg'],
+    steps: [
+      {
+        id: 'rst_wg_1_open',
+        title: 'Open the 🎨 Raster Graphics Studio Stage',
+        body: 'Click 🎨 Raster in the primary Stage Switcher to launch LeanUI’s full-screen Adobe Photoshop & Corel PHOTO-PAINT-class non-destructive raster workstation.',
+        what: 'Dual-Mode Raster Graphics Studio backed by a zero-DOM pure-TypeScript RGBA software compositor (`@leanui/core/raster-studio`).',
+        why: 'Unifies tactile pixel painting, selections, and compositing with procedural node-graph composability and Lean 4 formal verification.',
+        how: 'Composites multi-layer RGBA buffers live with 16 blend modes, soft alpha masks, and real-time 256-bin RGB histograms.',
+        targetSelector: '#stageRasterBtn, #rasterStage',
+        placement: 'bottom',
+        tryItLabel: 'Open 🎨 Raster Studio',
+        tryItActions: [{ kind: 'click', selector: '#stageRasterBtn' }],
+        liveAppHint: 'Explore Studio Lighting Comp, Alpine Sunset Grade, Synthwave Prism FX, or Blank Canvas from the template switcher.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'click', selector: '#stageRasterBtn' }]
+      },
+      {
+        id: 'rst_wg_2_tools',
+        title: 'Paint, Retouch & Select with the 14-Tool Photoshop / Corel Rail',
+        body: 'Use the left vertical rail (Move `V`, Rect/Ellipse Marquee `M`/`E`, Lasso `L`, Magic Wand `W`, Crop `C`, Brush `B`, Eraser `X`, Bucket Fill `G`, Gradient `D`, Clone Stamp `S`, Dodge/Burn `O`, Eyedropper `I`, Hand `H`) plus Foreground/Background color swatches.',
+        what: 'Complete 14-tool painting, retouching, selection, and cropping vertical rail with single-key shortcuts.',
+        why: 'Keeps the canvas dominant (Rule 9) while putting every Photoshop and Corel PHOTO-PAINT tool one keystroke away.',
+        how: 'Records every stroke and fill non-destructively onto the active layer so edits remain 100% reversible and inspectable.',
+        targetSelector: '.rs-tool-rail, #rasterStage',
+        placement: 'right',
+        shortcut: 'B / X / M / W / C',
+        liveAppHint: 'Press `Shift+X` to swap Foreground and Background colors, or click the Eyedropper (`I`) to sample any composited pixel.',
+        prepareActions: [{ kind: 'click', selector: '#stageRasterBtn' }]
+      },
+      {
+        id: 'rst_wg_3_brushes',
+        title: 'Customize Pressure-Sensitive Brush Engine Presets',
+        body: 'Switch to ◈ FX & Brush to choose among 8 brush tips (Soft Round, Hard Round, Airbrush, Calligraphy, Textured Chalk, Smudge, Dodge, Burn) and tune Size, Hardness, Opacity, and Flow.',
+        what: 'Full non-destructive pressure-sensitive dab rasterizer with angle-aware calligraphy, procedural chalk grain, clone stamp, and dodge/burn.',
+        why: 'Produces expressive painterly brushwork while preserving full immutable history and stroke finiteness proofs.',
+        how: 'rasterizeBrushStroke() interpolates pressure and spacing smoothly across every pointer point.',
+        targetSelector: '[data-rs-tab="adjustments"], #rasterStage',
+        placement: 'left',
+        tryItLabel: 'Open ◈ FX & Brush Tab',
+        tryItActions: [{ kind: 'click', selector: '[data-rs-tab="adjustments"]' }],
+        liveAppHint: 'Adjust Size directly in the top bar slider while painting with `B` (Brush) or `X` (Eraser).',
+        prepareActions: [{ kind: 'click', selector: '#stageRasterBtn' }, { kind: 'click', selector: '[data-rs-tab="adjustments"]' }]
+      },
+      {
+        id: 'rst_wg_4_selections',
+        title: 'Select Regions with Marquee, Lasso, Magic Wand & Non-Destructive Crop',
+        body: 'Drag with Rect (`M`), Ellipse (`E`), Lasso (`L`), or click with Magic Wand (`W`) to create marching-ants selections; invert (`⇄ Invert`), deselect (`Ctrl+D`), or drag with Crop (`C`) to reframe non-destructively.',
+        what: 'Feathered selections, flood-fill tolerance Magic Wand, and transform-based non-destructive cropping.',
+        why: 'Lets you constrain Bucket Fills and Gradients to exact regions without ever discarding off-canvas pixels.',
+        how: 'computeMagicWandSelection() runs tolerance-bounded flood fill directly on the live composited RGBA buffer.',
+        targetSelector: '[data-rst-tool="magic_wand"], #rasterStage',
+        placement: 'right',
+        shortcut: 'M / W / Ctrl+D',
+        liveAppHint: 'Crop (`C`) offsets layer transforms non-destructively — press `Ctrl+Z` at any time to restore the full canvas.',
+        prepareActions: [{ kind: 'click', selector: '#stageRasterBtn' }]
+      },
+      {
+        id: 'rst_wg_5_split_sync',
+        title: 'Inspect & Edit Side-by-Side in Live Graph ⇄ Raster Split Mode',
+        body: 'Click ◫ Graph ⇄ Raster to open LeanUI’s Visual Node Graph beside the live pixel canvas! Every Canvas State, Compositing Layer, Smart Filter, and Lean 4 Raster Invariant appears as live connected nodes & wires with 0 verification errors.',
+        what: '100% bidirectional lossless sync between `RasterDocument` and `SpecGraph`.',
+        why: 'Exposes the entire non-destructive Photoshop/Corel layer & filter pipeline as a visual compositing DAG.',
+        how: 'rasterDocumentToSpecGraph() and specGraphToRasterDocument() serialize and restore every layer, stroke, mask, and filter losslessly.',
+        targetSelector: '#rsToggleSplitBtn, #rasterStage',
+        placement: 'bottom',
+        tryItLabel: 'Toggle Graph ⇄ Raster Split',
+        tryItActions: [{ kind: 'click', selector: '#rsToggleSplitBtn' }],
+        liveAppHint: 'Drag the vertical splitter to balance the Node Graph and WYSIWYG Pixel Canvas.',
+        prepareActions: [{ kind: 'click', selector: '#stageRasterBtn' }]
+      },
+      {
+        id: 'rst_wg_6_png_export',
+        title: 'Export Lossless Binary PNG, Lean 4 Spec, CLI & MCP',
+        body: 'Click ⬇ .png to export a spec-compliant lossless RGBA PNG encoded in pure TypeScript (real CRC-32 + Adler-32), click ⬇ .lean for your sorry-free Lean 4 spec, or run `leanui raster studio_portrait_comp --png out.png --lean out.lean` in CLI.',
+        what: 'Zero-dependency binary PNG encoder running identically across Browser, CLI, Node.js, and 4 MCP tools.',
+        why: 'Guarantees deterministic, bit-exact raster artifacts in local workflows, CI pipelines, and AI agents.',
+        how: 'encodeRgbaToPng() emits RFC 1950 zlib scanlines wrapped in standard `IHDR`, `IDAT`, and `IEND` chunks.',
+        targetSelector: '#rsExportPngBtn, #rasterStage',
+        placement: 'bottom',
+        liveAppHint: 'Automate via MCP with `leanui_raster_create_or_load`, `leanui_raster_paint_and_filter`, `leanui_raster_verify_lean4`, and `leanui_raster_export_png`.',
+        prepareActions: [{ kind: 'click', selector: '#stageRasterBtn' }]
+      }
+    ],
+    help: {
+      summary: 'Adobe Photoshop & Corel PHOTO-PAINT-class Dual-Mode Raster Graphics Studio inside LeanUI: 14 tools, 10 pressure-sensitive brush tips, 16 blend modes, marching-ants selections, non-destructive crop, live RGB histogram, bidirectional Graph ⇄ Raster split, pure-TS lossless PNG export, CLI, and 4 MCP tools.',
+      whenToUse: 'Use whenever painting, retouching, color-grading, compositing multi-layer raster artwork, or building procedural pixel pipelines with formal Lean 4 safety guarantees.',
+      keyConcepts: [
+        { term: 'Dual-Mode Graph ⇄ Raster Compositor', detail: 'Every pixel layer, adjustment layer, brush stroke stack, mask, and smart filter syncs losslessly with LeanUI’s Visual Node Graph.' },
+        { term: 'Zero-DOM RGBA Engine & PNG Encoder', detail: 'Software pixel compositing, 16 blend modes, 12 smart filters, and spec-compliant PNG encoding work identically in Browser, CLI, and MCP.' }
+      ],
+      shortcuts: [
+        { keys: 'V / M / E / L / W / C / B / X / G / D / S / O / I / H', action: 'Switch across all 14 Raster Studio tools' },
+        { keys: 'Ctrl+Z / Ctrl+Y / Ctrl+D / Shift+X', action: 'Undo, Redo, Deselect marquee, or Swap FG/BG colors' }
+      ],
+      proTips: [
+        'Use `◫ Graph ⇄ Raster` to audit complex multi-layer adjustment & smart-filter chains visually as a clean DAG.',
+        'Watch the live 256-bin RGB + Luminance histogram in the Layers tab while tweaking Curves, Levels, or Brightness/Contrast.'
+      ],
+      docsPath: 'guide-raster-graphics-studio.html',
+      relatedFeatureIds: ['raster_studio_filters_layers_lean4', 'vector_studio_wysiwyg_and_graph']
+    },
+    showcase: [
+      { id: 'rst_wg_b1', caption: 'Open 🎨 Raster Graphics Studio to view the Studio Lighting Composite & live RGB Histogram', targetSelector: '#stageRasterBtn, #rasterStage', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '#stageRasterBtn' }] },
+      { id: 'rst_wg_b2', caption: 'Switch to ◈ FX & Brush to inspect brush tips & live non-destructive Smart Filters', targetSelector: '[data-rs-tab="adjustments"], #rasterStage', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '[data-rs-tab="adjustments"]' }] },
+      { id: 'rst_wg_b3', caption: 'Toggle ◫ Graph ⇄ Raster Split to inspect the live compositing DAG beside the pixel canvas', targetSelector: '#rsToggleSplitBtn, #rasterStage', durationMs: 2200, cursorClick: true, actions: [{ kind: 'click', selector: '#rsToggleSplitBtn' }] },
+      { id: 'rst_wg_b4', caption: 'Open λ Proofs (10/10) to inspect all 10 formal Lean 4 raster compositing theorems', targetSelector: '[data-rs-tab="proofs"], #rasterStage', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-rs-tab="proofs"]' }] },
+      { id: 'rst_wg_b5', caption: 'Return to full WYSIWYG Raster view cleanly', targetSelector: '#rsToggleSplitBtn, #rasterStage', durationMs: 1600, cursorClick: true, actions: [{ kind: 'click', selector: '#rsToggleSplitBtn' }] }
+    ]
+  },
+
+  /* =========================================================================
+   * 14. RASTER SMART FILTERS, 16 BLEND MODES, MASKS & LEAN 4 PROOFS
+   * ========================================================================= */
+  {
+    id: 'raster_studio_filters_layers_lean4',
+    title: 'Raster Smart Filters, 16 Blend Modes, Masks & Lean 4 Proofs',
+    shortTitle: 'Raster FX, Blend Modes & Lean 4',
+    tagline: 'Master all 16 Photoshop/Corel blend modes, 12 live Smart Filters & Adjustment Layers, soft feathered Layer Masks & Clipping Masks, and 10 Lean 4 raster verification theorems.',
+    category: 'verification',
+    difficulty: 'intermediate',
+    estimatedMinutes: 7,
+    order: 47,
+    stageModes: ['raster', 'raster_split'],
+    learningPresetKey: 'counter',
+    tags: ['raster', 'filters', 'adjustments', 'blend-modes', 'masks', 'histogram', 'lean4', 'proofs'],
+    steps: [
+      {
+        id: 'rst_fl_1_blend',
+        title: 'Composite Layers with All 16 Photoshop / Corel Blend Modes',
+        body: 'In ☰ Layers, select any layer and choose from all 16 blend modes: Normal, Multiply, Screen, Overlay, Darken, Lighten, Color Dodge, Color Burn, Hard Light, Soft Light, Difference, Exclusion, plus non-separable HSL Hue, Saturation, Color, and Luminosity.',
+        what: 'True mathematical Porter-Duff & HSL pixel compositing across every layer in the stack.',
+        why: 'Enables studio lighting glows (`screen`), rich shadow grading (`multiply`), contrast punch (`overlay`/`soft_light`), and color-only toning (`color`/`luminosity`).',
+        how: 'blendRgb() evaluates exact separable and RGB↔HSL formulas per pixel while clamping strictly in [0, 1].',
+        targetSelector: '#rsLayerBlendSelect, [data-rs-tab="layers"], #rasterStage',
+        placement: 'left',
+        tryItLabel: 'Open ☰ Layers & Blend Modes',
+        tryItActions: [{ kind: 'click', selector: '[data-rs-tab="layers"]' }],
+        liveAppHint: 'Try switching the Tri-Color Rim Lights layer between Screen, Overlay, and Color Dodge to compare lighting moods.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'click', selector: '#stageRasterBtn' }, { kind: 'click', selector: '[data-rs-tab="layers"]' }]
+      },
+      {
+        id: 'rst_fl_2_masks',
+        title: 'Apply Soft Feathered Layer Masks & Clipping Masks',
+        body: 'Toggle ◐ Mask to isolate any layer with a soft feathered radial/elliptical alpha mask, or toggle ↳ Clip Mask to bind a layer’s visibility strictly to the underlying pixel base layer.',
+        what: 'Non-destructive alpha masking and Photoshop-style clipping-mask hierarchy.',
+        why: 'Lets you reveal or hide brushwork, highlights, and color grades smoothly without ever erasing pixels.',
+        how: 'Lean 4 theorem `clipping_mask_base_valid` formally ensures every clipping mask sits over a valid base pixel layer.',
+        targetSelector: '#rsToggleMaskBtn, [data-rs-tab="layers"], #rasterStage',
+        placement: 'left',
+        liveAppHint: 'Add an Adjustment Layer (`+ Adj`) and toggle its ◐ Mask to apply selective local color grading!',
+        prepareActions: [{ kind: 'click', selector: '#stageRasterBtn' }, { kind: 'click', selector: '[data-rs-tab="layers"]' }]
+      },
+      {
+        id: 'rst_fl_3_filters',
+        title: 'Stack All 12 Non-Destructive Smart Filters & Adjustments',
+        body: 'Switch to ◈ FX & Brush and stack any of 12 live kernels: Brightness/Contrast, Hue/Saturation/Lightness, Levels, S-Curve Tone, Color Balance, Gaussian Blur, Unsharp Mask, Vignette, Chromatic Aberration, Posterize, Black & White, and Sepia.',
+        what: 'Live non-destructive filter pipeline runnable per-layer OR globally on Adjustment Layers.',
+        why: 'Every parameter stays editable and toggleable without degrading pixel fidelity across repeated edits.',
+        how: 'applyRasterFilters() runs fast O(W·H) separable convolution and 256-entry LUT passes in pure TypeScript.',
+        targetSelector: '#rsAddFilterBtn, [data-rs-tab="adjustments"], #rasterStage',
+        placement: 'left',
+        tryItLabel: 'Open ◈ Smart Filters',
+        tryItActions: [{ kind: 'click', selector: '[data-rs-tab="adjustments"]' }],
+        liveAppHint: 'Stack Unsharp Mask + S-Curve + Vignette on an Adjustment Layer for an instant cinema finishing pass.',
+        prepareActions: [{ kind: 'click', selector: '#stageRasterBtn' }, { kind: 'click', selector: '[data-rs-tab="adjustments"]' }]
+      },
+      {
+        id: 'rst_fl_4_histogram',
+        title: 'Monitor Exposure & Dynamic Range with the Live RGB Histogram',
+        body: 'Check the live 256-bin R/G/B/Luminance histogram at the top of ☰ Layers to inspect Mean Luminance, Dynamic Range %, and Shadow/Highlight Clipping % on every brush stroke or filter tweak.',
+        what: 'Real-time photographic exposure & dynamic-range telemetry computed directly from the composited RGBA buffer.',
+        why: 'Prevents accidental highlight blowout or crushed blacks during aggressive color grading.',
+        how: 'computeRasterHistogram() feeds both the live SVG histogram and Lean 4 theorem `histogram_exposure_balanced`.',
+        targetSelector: '.rs-histogram-box, [data-rs-tab="layers"], #rasterStage',
+        placement: 'left',
+        liveAppHint: 'Switch to the Alpine Sunset Grade preset to see rich wide-gamut Display-P3 16-bit tonal distribution.',
+        prepareActions: [{ kind: 'click', selector: '#stageRasterBtn' }, { kind: 'click', selector: '[data-rs-tab="layers"]' }]
+      },
+      {
+        id: 'rst_fl_5_lean4',
+        title: 'Verify All 10 Formal Lean 4 Raster Theorems',
+        body: 'Open λ Proofs (10/10) to inspect all 10 live theorems: Layer DAG acyclicity, Canvas/DPI bounds, RGBA channel clamping `[0,255]`, Porter-Duff alpha `[0,1]`, Smart Filter termination, Selection bounds, Clipping-mask closure, Histogram exposure balance, Color profile/bit-depth, and Finite brush strokes.',
+        what: 'Continuous formal verification over raster pixel buffers, compositing stacks, and filter kernels.',
+        why: 'Eliminates NaN pixel corruption, infinite blur kernels, orphan clipping masks, and invalid DPI/bit-depth exports.',
+        how: 'verifyRasterDocument() proves all 10 properties and synthesizes a sorry-free `.lean` specification.',
+        targetSelector: '[data-rs-tab="proofs"], #rasterStage',
+        placement: 'left',
+        tryItLabel: 'Open λ Lean 4 Raster Proofs',
+        tryItActions: [{ kind: 'click', selector: '[data-rs-tab="proofs"]' }],
+        liveAppHint: 'Click ⬇ .lean to download the machine-checkable Lean 4 specification for your artwork.',
+        prepareActions: [{ kind: 'click', selector: '#stageRasterBtn' }, { kind: 'click', selector: '[data-rs-tab="proofs"]' }]
+      },
+      {
+        id: 'rst_fl_6_autorepair',
+        title: 'Restore 10/10 QED Instantly with ✨ Auto-Repair & CLI Verification',
+        body: 'Click ✨ Auto-Repair in λ Proofs to deterministically fix orphan clipping masks, out-of-range opacities, unbounded blur radii, or invalid DPI back to 10/10 QED — or run `leanui raster sunset_landscape_grade --repair --png out.png --lean out.lean` in CI.',
+        what: '1-click formal auto-repair paired with 40-step immutable Undo/Redo and CLI/MCP parity.',
+        why: 'Guarantees safe, reproducible, mathematically verified raster outputs everywhere.',
+        how: 'autoRepairRasterDocument() normalizes every invariant deterministically without losing artwork.',
+        targetSelector: '#rsAutoRepairBtn, #rasterStage',
+        placement: 'left',
+        liveAppHint: 'Call `leanui_raster_verify_lean4(autoRepair=true)` via MCP to verify and repair agent-generated raster compositions.',
+        prepareActions: [{ kind: 'click', selector: '#stageRasterBtn' }, { kind: 'click', selector: '[data-rs-tab="proofs"]' }]
+      }
+    ],
+    help: {
+      summary: 'Master non-destructive Photoshop/Corel compositing in LeanUI: 16 blend modes, 12 live Smart Filters & Adjustment Layers, soft feathered Layer Masks & Clipping Masks, live 256-bin RGB Histogram, all 10 Lean 4 raster theorems, sorry-free `.lean` export, and 1-click Auto-Repair.',
+      whenToUse: 'Use whenever color-grading, applying smart filters, managing masked multi-layer composites, or formally auditing raster pipelines.',
+      keyConcepts: [
+        { term: '16 Blend Modes & 12 Live Smart Filters', detail: 'Full separable + HSL blend modes and O(W·H) non-destructive pixel filter kernels evaluated purely on demand.' },
+        { term: '10 Formal Lean 4 Raster Theorems', detail: 'Machine-checked bounds on canvas geometry, RGBA `[0,255]` channels, Porter-Duff alphas, filter radii, clipping masks, histogram exposure, and finite strokes.' }
+      ],
+      shortcuts: [
+        { keys: 'Ctrl+Z / Ctrl+Y', action: 'Undo / Redo immutable RasterDocument snapshots' }
+      ],
+      proTips: [
+        'Use Adjustment Layers (`+ Adj`) to grade all layers beneath non-destructively while toggling before/after with the eye button.',
+        'Export binary PNGs straight from CLI via `leanui raster cyber_poster_fx --png poster.png --lean poster.lean`.'
+      ],
+      docsPath: 'guide-raster-graphics-studio.html',
+      relatedFeatureIds: ['raster_studio_wysiwyg_and_graph', 'vector_studio_modifiers_layers_lean4']
+    },
+    showcase: [
+      { id: 'rst_fl_b1', caption: 'Open 🎨 Raster Studio and inspect the live 256-bin RGB Histogram & Layer Blend Modes', targetSelector: '[data-rs-tab="layers"], #rasterStage', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '#stageRasterBtn' }, { kind: 'click', selector: '[data-rs-tab="layers"]' }] },
+      { id: 'rst_fl_b2', caption: 'Switch to ◈ FX & Brush to inspect the 12 live Smart Filters & Brush Presets', targetSelector: '[data-rs-tab="adjustments"], #rasterStage', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '[data-rs-tab="adjustments"]' }] },
+      { id: 'rst_fl_b3', caption: 'Inspect the live non-destructive Smart Filter stack', targetSelector: '#rsAddFilterBtn, #rasterStage', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '#rsAddFilterBtn' }] },
+      { id: 'rst_fl_b4', caption: 'Open λ Proofs (10/10) to inspect all 10 formal Lean 4 raster theorems & .lean spec', targetSelector: '[data-rs-tab="proofs"], #rasterStage', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-rs-tab="proofs"]' }] },
+      { id: 'rst_fl_b5', caption: 'Run ✨ Auto-Repair to confirm 10/10 QED formal raster verification', targetSelector: '#rsAutoRepairBtn, #rasterStage', durationMs: 1800, cursorClick: true, actions: [{ kind: 'click', selector: '#rsAutoRepairBtn' }] }
+    ]
   }
 ];

@@ -4,7 +4,7 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 
 <!-- screen: track-proofs-math | Track 5 Live Studio Screen · Typeset Math Proof Workbench, Gentzen Trees & Lean 4 WASM -->
 
-## Included Feature Tutorials (6 Modules)
+## Included Feature Tutorials (7 Modules)
 
 1. **Formal Proofs & Math Notation Workbench** (6 steps · 5 showcase beats · `intermediate`)
 2. **Proof Trees, Blueprint, Infoview & Lean 4 Kernel** (6 steps · 5 showcase beats · `intermediate`)
@@ -12,6 +12,7 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 4. **SSA GraphIR & Proof-Carrying LLVM IR (IrToLean)** (6 steps · 5 showcase beats · `advanced`)
 5. **Rule 8 Atomic Blocks, Sub-Programs & CoW Cloning** (6 steps · 5 showcase beats · `intermediate`)
 6. **Non-Destructive Modifiers, Layers, Clip Masks & Lean 4 Proofs** (6 steps · 5 showcase beats · `intermediate`)
+7. **Raster Smart Filters, 16 Blend Modes, Masks & Lean 4 Proofs** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -483,4 +484,103 @@ If any manual edit introduces a singular scale, off-artboard placement, broken G
 
 - **Pro Tip:** Use Radial Array on a single bolt hole (as in the Technical CAD preset) to maintain symmetric mechanical layouts with 1 source shape.
 - **Pro Tip:** Check `leanui_vector_verify_lean4(autoRepair=true)` via MCP to verify and repair agent-authored vector graphics automatically.
+
+---
+
+## 7. Raster Smart Filters, 16 Blend Modes, Masks & Lean 4 Proofs
+
+> **Master all 16 Photoshop/Corel blend modes, 12 live Smart Filters & Adjustment Layers, soft feathered Layer Masks & Clipping Masks, and 10 Lean 4 raster verification theorems.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Master non-destructive Photoshop/Corel compositing in LeanUI: 16 blend modes, 12 live Smart Filters & Adjustment Layers, soft feathered Layer Masks & Clipping Masks, live 256-bin RGB Histogram, all 10 Lean 4 raster theorems, sorry-free `.lean` export, and 1-click Auto-Repair.
+
+**When to use:** Use whenever color-grading, applying smart filters, managing masked multi-layer composites, or formally auditing raster pipelines.
+
+### Key Concepts
+
+- **16 Blend Modes & 12 Live Smart Filters:** Full separable + HSL blend modes and O(W·H) non-destructive pixel filter kernels evaluated purely on demand.
+- **10 Formal Lean 4 Raster Theorems:** Machine-checked bounds on canvas geometry, RGBA `[0,255]` channels, Porter-Duff alphas, filter radii, clipping masks, histogram exposure, and finite strokes.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Composite Layers with All 16 Photoshop / Corel Blend Modes
+
+In ☰ Layers, select any layer and choose from all 16 blend modes: Normal, Multiply, Screen, Overlay, Darken, Lighten, Color Dodge, Color Burn, Hard Light, Soft Light, Difference, Exclusion, plus non-separable HSL Hue, Saturation, Color, and Luminosity.
+
+- **What:** True mathematical Porter-Duff & HSL pixel compositing across every layer in the stack.
+- **Why:** Enables studio lighting glows (`screen`), rich shadow grading (`multiply`), contrast punch (`overlay`/`soft_light`), and color-only toning (`color`/`luminosity`).
+- **How:** blendRgb() evaluates exact separable and RGB↔HSL formulas per pixel while clamping strictly in [0, 1].
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Try switching the Tri-Color Rim Lights layer between Screen, Overlay, and Color Dodge to compare lighting moods.
+
+#### Step 2: Apply Soft Feathered Layer Masks & Clipping Masks
+
+Toggle ◐ Mask to isolate any layer with a soft feathered radial/elliptical alpha mask, or toggle ↳ Clip Mask to bind a layer’s visibility strictly to the underlying pixel base layer.
+
+- **What:** Non-destructive alpha masking and Photoshop-style clipping-mask hierarchy.
+- **Why:** Lets you reveal or hide brushwork, highlights, and color grades smoothly without ever erasing pixels.
+- **How:** Lean 4 theorem `clipping_mask_base_valid` formally ensures every clipping mask sits over a valid base pixel layer.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Add an Adjustment Layer (`+ Adj`) and toggle its ◐ Mask to apply selective local color grading!
+
+#### Step 3: Stack All 12 Non-Destructive Smart Filters & Adjustments
+
+Switch to ◈ FX & Brush and stack any of 12 live kernels: Brightness/Contrast, Hue/Saturation/Lightness, Levels, S-Curve Tone, Color Balance, Gaussian Blur, Unsharp Mask, Vignette, Chromatic Aberration, Posterize, Black & White, and Sepia.
+
+- **What:** Live non-destructive filter pipeline runnable per-layer OR globally on Adjustment Layers.
+- **Why:** Every parameter stays editable and toggleable without degrading pixel fidelity across repeated edits.
+- **How:** applyRasterFilters() runs fast O(W·H) separable convolution and 256-entry LUT passes in pure TypeScript.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Stack Unsharp Mask + S-Curve + Vignette on an Adjustment Layer for an instant cinema finishing pass.
+
+#### Step 4: Monitor Exposure & Dynamic Range with the Live RGB Histogram
+
+Check the live 256-bin R/G/B/Luminance histogram at the top of ☰ Layers to inspect Mean Luminance, Dynamic Range %, and Shadow/Highlight Clipping % on every brush stroke or filter tweak.
+
+- **What:** Real-time photographic exposure & dynamic-range telemetry computed directly from the composited RGBA buffer.
+- **Why:** Prevents accidental highlight blowout or crushed blacks during aggressive color grading.
+- **How:** computeRasterHistogram() feeds both the live SVG histogram and Lean 4 theorem `histogram_exposure_balanced`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Switch to the Alpine Sunset Grade preset to see rich wide-gamut Display-P3 16-bit tonal distribution.
+
+#### Step 5: Verify All 10 Formal Lean 4 Raster Theorems
+
+Open λ Proofs (10/10) to inspect all 10 live theorems: Layer DAG acyclicity, Canvas/DPI bounds, RGBA channel clamping `[0,255]`, Porter-Duff alpha `[0,1]`, Smart Filter termination, Selection bounds, Clipping-mask closure, Histogram exposure balance, Color profile/bit-depth, and Finite brush strokes.
+
+- **What:** Continuous formal verification over raster pixel buffers, compositing stacks, and filter kernels.
+- **Why:** Eliminates NaN pixel corruption, infinite blur kernels, orphan clipping masks, and invalid DPI/bit-depth exports.
+- **How:** verifyRasterDocument() proves all 10 properties and synthesizes a sorry-free `.lean` specification.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click ⬇ .lean to download the machine-checkable Lean 4 specification for your artwork.
+
+<!-- screen: raster-studio-lean4-filters | Formal Lean 4 Raster Verification — All 10 Pixel & Compositing Theorems QED, Sorry-Free .lean Spec & Live Smart Filters -->
+
+#### Step 6: Restore 10/10 QED Instantly with ✨ Auto-Repair & CLI Verification
+
+Click ✨ Auto-Repair in λ Proofs to deterministically fix orphan clipping masks, out-of-range opacities, unbounded blur radii, or invalid DPI back to 10/10 QED — or run `leanui raster sunset_landscape_grade --repair --png out.png --lean out.lean` in CI.
+
+- **What:** 1-click formal auto-repair paired with 40-step immutable Undo/Redo and CLI/MCP parity.
+- **Why:** Guarantees safe, reproducible, mathematically verified raster outputs everywhere.
+- **How:** autoRepairRasterDocument() normalizes every invariant deterministically without losing artwork.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Call `leanui_raster_verify_lean4(autoRepair=true)` via MCP to verify and repair agent-generated raster compositions.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 🎨 Raster Studio and inspect the live 256-bin RGB Histogram & Layer Blend Modes | `[data-rs-tab="layers"], #rasterStage` | 1900ms |
+| 2 | Switch to ◈ FX & Brush to inspect the 12 live Smart Filters & Brush Presets | `[data-rs-tab="adjustments"], #rasterStage` | 2000ms |
+| 3 | Inspect the live non-destructive Smart Filter stack | `#rsAddFilterBtn, #rasterStage` | 1900ms |
+| 4 | Open λ Proofs (10/10) to inspect all 10 formal Lean 4 raster theorems & .lean spec | `[data-rs-tab="proofs"], #rasterStage` | 2100ms |
+| 5 | Run ✨ Auto-Repair to confirm 10/10 QED formal raster verification | `#rsAutoRepairBtn, #rasterStage` | 1800ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Ctrl+Z / Ctrl+Y` | Undo / Redo immutable RasterDocument snapshots |
+
+- **Pro Tip:** Use Adjustment Layers (`+ Adj`) to grade all layers beneath non-destructively while toggling before/after with the eye button.
+- **Pro Tip:** Export binary PNGs straight from CLI via `leanui raster cyber_poster_fx --png poster.png --lean poster.lean`.
 

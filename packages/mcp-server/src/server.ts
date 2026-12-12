@@ -172,6 +172,10 @@ import {
   VECTOR_STUDIO_MCP_TOOLS,
   handleVectorStudioMcpTool
 } from './vector-studio-tools.js';
+import {
+  RASTER_STUDIO_MCP_TOOLS,
+  handleRasterStudioMcpTool
+} from './raster-studio-tools.js';
 
 export interface LeanUIMcpServerOptions {
   leanProjectDir?: string;
@@ -833,7 +837,7 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'list_ide_capabilities',
-    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 115 MCP tools, 246 node kinds, 66 presets, 45 codegen targets, 9 native binary targets (Linux/Windows/macOS/Android/iOS), Dual-Mode Vector Graphics Studio (WYSIWYG <-> Graph + 10 Lean 4 Geometry Proofs), Solution/Project/Item templates, data providers, layout modes, Xcode/VS/JetBrains IDE workbench, dotTrace/dotMemory profiling, AST Refactoring & Undo/Redo Preview tools, and GenUI cards.',
+    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 119 MCP tools, 246 node kinds, 66 presets, 45 codegen targets, 9 native binary targets (Linux/Windows/macOS/Android/iOS), Dual-Mode Vector & Raster Graphics Studios (WYSIWYG <-> Graph + 20 Lean 4 Geometry/Compositing Proofs), Solution/Project/Item templates, data providers, layout modes, Xcode/VS/JetBrains IDE workbench, dotTrace/dotMemory profiling, AST Refactoring & Undo/Redo Preview tools, and GenUI cards.',
     inputSchema: { type: 'object', properties: {} }
   },
   ...EXTRA_MCP_TOOLS,
@@ -843,7 +847,8 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   ...PROFILING_MCP_TOOLS,
   ...REFACTORING_MCP_TOOLS,
   ...NATIVE_COMPILER_MCP_TOOLS,
-  ...VECTOR_STUDIO_MCP_TOOLS
+  ...VECTOR_STUDIO_MCP_TOOLS,
+  ...RASTER_STUDIO_MCP_TOOLS
 ];
 
 export const LEANUI_MCP_RESOURCES: McpResourceDefinition[] = [
@@ -2945,6 +2950,14 @@ export class LeanUIMcpServer {
           }
         });
         if (vectorRes) return vectorRes;
+        const rasterRes = await handleRasterStudioMcpTool(name, args, {
+          getActiveGraph: () => this.graph,
+          setActiveGraph: (g) => {
+            this.graph = g;
+            this.syncActiveGraphToSolution();
+          }
+        });
+        if (rasterRes) return rasterRes;
         return toolJsonResult({ error: `Unknown tool '${name}'` }, true);
       }
     }

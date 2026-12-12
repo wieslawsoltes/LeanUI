@@ -4,7 +4,7 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 
 <!-- screen: track-design-canvas | Track 3 Live Studio Screen · Vector Design Split, Artboards, Tokens & Figma Export -->
 
-## Included Feature Tutorials (6 Modules)
+## Included Feature Tutorials (7 Modules)
 
 1. **WYSIWYG Vector Design Canvas** (6 steps · 5 showcase beats · `beginner`)
 2. **Side-by-Side Graph | Design Split** (6 steps · 5 showcase beats · `beginner`)
@@ -12,6 +12,7 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 4. **Connected Multi-Screen Prototype Player** (6 steps · 5 showcase beats · `intermediate`)
 5. **Figma (.fig), Sketch (.sketch) & Diagram Export** (6 steps · 5 showcase beats · `intermediate`)
 6. **Dual-Mode Vector Graphics Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `beginner`)
+7. **Dual-Mode Raster Graphics Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `beginner`)
 
 ---
 
@@ -509,4 +510,110 @@ Click ⬇ .svg for clean standalone SVG 1.1 with gradients, filters & clip-paths
 
 - **Pro Tip:** Shift+Click multiple shapes in the Layers tree or on canvas to activate the Live Boolean Pathfinder (∪, −, ∩, ⊕).
 - **Pro Tip:** Use the Eyedropper tool (`I`) to copy Fill gradients, Stroke styling, Opacity, and Blend Modes onto your current selection in 1 click.
+
+---
+
+## 7. Dual-Mode Raster Graphics Studio (WYSIWYG ⇄ Procedural Graph)
+
+> **Paint non-destructively with 14 Photoshop/Corel tools, 10 pressure-sensitive brush tips, marching-ants selections, live RGB histograms, and 100% lossless Graph ⇄ Raster split sync.**
+> **Difficulty:** `beginner` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Adobe Photoshop & Corel PHOTO-PAINT-class Dual-Mode Raster Graphics Studio inside LeanUI: 14 tools, 10 pressure-sensitive brush tips, 16 blend modes, marching-ants selections, non-destructive crop, live RGB histogram, bidirectional Graph ⇄ Raster split, pure-TS lossless PNG export, CLI, and 4 MCP tools.
+
+**When to use:** Use whenever painting, retouching, color-grading, compositing multi-layer raster artwork, or building procedural pixel pipelines with formal Lean 4 safety guarantees.
+
+### Key Concepts
+
+- **Dual-Mode Graph ⇄ Raster Compositor:** Every pixel layer, adjustment layer, brush stroke stack, mask, and smart filter syncs losslessly with LeanUI’s Visual Node Graph.
+- **Zero-DOM RGBA Engine & PNG Encoder:** Software pixel compositing, 16 blend modes, 12 smart filters, and spec-compliant PNG encoding work identically in Browser, CLI, and MCP.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open the 🎨 Raster Graphics Studio Stage
+
+Click 🎨 Raster in the primary Stage Switcher to launch LeanUI’s full-screen Adobe Photoshop & Corel PHOTO-PAINT-class non-destructive raster workstation.
+
+- **What:** Dual-Mode Raster Graphics Studio backed by a zero-DOM pure-TypeScript RGBA software compositor (`@leanui/core/raster-studio`).
+- **Why:** Unifies tactile pixel painting, selections, and compositing with procedural node-graph composability and Lean 4 formal verification.
+- **How:** Composites multi-layer RGBA buffers live with 16 blend modes, soft alpha masks, and real-time 256-bin RGB histograms.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Explore Studio Lighting Comp, Alpine Sunset Grade, Synthwave Prism FX, or Blank Canvas from the template switcher.
+
+<!-- screen: raster-studio-wysiwyg-brush | Dual-Mode Raster Graphics Studio — WYSIWYG Pixel Canvas, 14 Photoshop/Corel Tools, Live 256-Bin RGB Histogram & 16 Blend Modes -->
+
+#### Step 2: Paint, Retouch & Select with the 14-Tool Photoshop / Corel Rail
+
+Use the left vertical rail (Move `V`, Rect/Ellipse Marquee `M`/`E`, Lasso `L`, Magic Wand `W`, Crop `C`, Brush `B`, Eraser `X`, Bucket Fill `G`, Gradient `D`, Clone Stamp `S`, Dodge/Burn `O`, Eyedropper `I`, Hand `H`) plus Foreground/Background color swatches.
+
+- **What:** Complete 14-tool painting, retouching, selection, and cropping vertical rail with single-key shortcuts.
+- **Why:** Keeps the canvas dominant (Rule 9) while putting every Photoshop and Corel PHOTO-PAINT tool one keystroke away.
+- **How:** Records every stroke and fill non-destructively onto the active layer so edits remain 100% reversible and inspectable.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Press `Shift+X` to swap Foreground and Background colors, or click the Eyedropper (`I`) to sample any composited pixel.
+
+**Shortcut:** `B / X / M / W / C`
+
+#### Step 3: Customize Pressure-Sensitive Brush Engine Presets
+
+Switch to ◈ FX & Brush to choose among 8 brush tips (Soft Round, Hard Round, Airbrush, Calligraphy, Textured Chalk, Smudge, Dodge, Burn) and tune Size, Hardness, Opacity, and Flow.
+
+- **What:** Full non-destructive pressure-sensitive dab rasterizer with angle-aware calligraphy, procedural chalk grain, clone stamp, and dodge/burn.
+- **Why:** Produces expressive painterly brushwork while preserving full immutable history and stroke finiteness proofs.
+- **How:** rasterizeBrushStroke() interpolates pressure and spacing smoothly across every pointer point.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Adjust Size directly in the top bar slider while painting with `B` (Brush) or `X` (Eraser).
+
+#### Step 4: Select Regions with Marquee, Lasso, Magic Wand & Non-Destructive Crop
+
+Drag with Rect (`M`), Ellipse (`E`), Lasso (`L`), or click with Magic Wand (`W`) to create marching-ants selections; invert (`⇄ Invert`), deselect (`Ctrl+D`), or drag with Crop (`C`) to reframe non-destructively.
+
+- **What:** Feathered selections, flood-fill tolerance Magic Wand, and transform-based non-destructive cropping.
+- **Why:** Lets you constrain Bucket Fills and Gradients to exact regions without ever discarding off-canvas pixels.
+- **How:** computeMagicWandSelection() runs tolerance-bounded flood fill directly on the live composited RGBA buffer.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Crop (`C`) offsets layer transforms non-destructively — press `Ctrl+Z` at any time to restore the full canvas.
+
+**Shortcut:** `M / W / Ctrl+D`
+
+#### Step 5: Inspect & Edit Side-by-Side in Live Graph ⇄ Raster Split Mode
+
+Click ◫ Graph ⇄ Raster to open LeanUI’s Visual Node Graph beside the live pixel canvas! Every Canvas State, Compositing Layer, Smart Filter, and Lean 4 Raster Invariant appears as live connected nodes & wires with 0 verification errors.
+
+- **What:** 100% bidirectional lossless sync between `RasterDocument` and `SpecGraph`.
+- **Why:** Exposes the entire non-destructive Photoshop/Corel layer & filter pipeline as a visual compositing DAG.
+- **How:** rasterDocumentToSpecGraph() and specGraphToRasterDocument() serialize and restore every layer, stroke, mask, and filter losslessly.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Drag the vertical splitter to balance the Node Graph and WYSIWYG Pixel Canvas.
+
+<!-- screen: raster-studio-graph-split | Side-by-Side Procedural Node Graph ⇄ WYSIWYG Raster Split — Lossless Bidirectional Compositing DAG Sync (0 Errors) -->
+
+#### Step 6: Export Lossless Binary PNG, Lean 4 Spec, CLI & MCP
+
+Click ⬇ .png to export a spec-compliant lossless RGBA PNG encoded in pure TypeScript (real CRC-32 + Adler-32), click ⬇ .lean for your sorry-free Lean 4 spec, or run `leanui raster studio_portrait_comp --png out.png --lean out.lean` in CLI.
+
+- **What:** Zero-dependency binary PNG encoder running identically across Browser, CLI, Node.js, and 4 MCP tools.
+- **Why:** Guarantees deterministic, bit-exact raster artifacts in local workflows, CI pipelines, and AI agents.
+- **How:** encodeRgbaToPng() emits RFC 1950 zlib scanlines wrapped in standard `IHDR`, `IDAT`, and `IEND` chunks.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Automate via MCP with `leanui_raster_create_or_load`, `leanui_raster_paint_and_filter`, `leanui_raster_verify_lean4`, and `leanui_raster_export_png`.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 🎨 Raster Graphics Studio to view the Studio Lighting Composite & live RGB Histogram | `#stageRasterBtn, #rasterStage` | 1900ms |
+| 2 | Switch to ◈ FX & Brush to inspect brush tips & live non-destructive Smart Filters | `[data-rs-tab="adjustments"], #rasterStage` | 2000ms |
+| 3 | Toggle ◫ Graph ⇄ Raster Split to inspect the live compositing DAG beside the pixel canvas | `#rsToggleSplitBtn, #rasterStage` | 2200ms |
+| 4 | Open λ Proofs (10/10) to inspect all 10 formal Lean 4 raster compositing theorems | `[data-rs-tab="proofs"], #rasterStage` | 2100ms |
+| 5 | Return to full WYSIWYG Raster view cleanly | `#rsToggleSplitBtn, #rasterStage` | 1600ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `V / M / E / L / W / C / B / X / G / D / S / O / I / H` | Switch across all 14 Raster Studio tools |
+| `Ctrl+Z / Ctrl+Y / Ctrl+D / Shift+X` | Undo, Redo, Deselect marquee, or Swap FG/BG colors |
+
+- **Pro Tip:** Use `◫ Graph ⇄ Raster` to audit complex multi-layer adjustment & smart-filter chains visually as a clean DAG.
+- **Pro Tip:** Watch the live 256-bin RGB + Luminance histogram in the Layers tab while tweaking Curves, Levels, or Brightness/Contrast.
 

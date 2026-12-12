@@ -20,6 +20,7 @@ import './styles/ide-state-manager.css';
 import './styles/math-notation.css';
 import './styles/lui-editor.css';
 import './styles/vector-studio.css';
+import './styles/raster-studio.css';
 import './styles/tutorials.css';
 import './styles/ide-workbench.css';
 
@@ -219,6 +220,10 @@ import {
   handleVectorStageKeydown,
   renderVectorStudioStage
 } from './ui/vector-studio-stage.js';
+import {
+  handleRasterStageKeydown,
+  renderRasterStudioStage
+} from './ui/raster-studio-stage.js';
 import { initDebuggerPanel, renderDebuggerPanel } from './ui/debugger.js';
 import { openDiagramExportDialog } from './ui/diagram-export.js';
 import {
@@ -451,6 +456,11 @@ const callbacks: StudioCallbacks = {
       renderVectorStudioStage(state, callbacks, {
         isSplit: state.centerStageMode === 'vector_split',
         onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'vector_split' ? 'vector' : 'vector_split')
+      });
+    } else if (state.centerStageMode === 'raster' || state.centerStageMode === 'raster_split') {
+      renderRasterStudioStage(state, callbacks, {
+        isSplit: state.centerStageMode === 'raster_split',
+        onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'raster_split' ? 'raster' : 'raster_split')
       });
     }
   },
@@ -863,7 +873,9 @@ function renderDocumentTabs(): void {
   const isLuiMode = isLuiSplit || mode === 'lui_code';
   const isVectorSplit = mode === 'vector_split';
   const isVectorMode = mode === 'vector' || isVectorSplit;
-  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && (mode === 'graph' || mode === 'design' || isDesignSplit || isLuiMode || isVectorMode || mode === 'code'));
+  const isRasterSplit = mode === 'raster_split';
+  const isRasterMode = mode === 'raster' || isRasterSplit;
+  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && (mode === 'graph' || mode === 'design' || isDesignSplit || isLuiMode || isVectorMode || isRasterMode || mode === 'code'));
 
   const emptyEl = document.getElementById('workspaceEmptyStage');
   if (emptyEl) emptyEl.hidden = !showEmptyStage;
@@ -873,17 +885,20 @@ function renderDocumentTabs(): void {
     stageHostEl.classList.toggle('is-design-split', !showEmptyStage && isDesignSplit);
     stageHostEl.classList.toggle('is-lui-split', !showEmptyStage && isLuiSplit);
     stageHostEl.classList.toggle('is-vector-split', !showEmptyStage && isVectorSplit);
+    stageHostEl.classList.toggle('is-raster-split', !showEmptyStage && isRasterSplit);
   }
 
-  getRequiredEl('canvasViewport').hidden = showEmptyStage || (mode !== 'graph' && !isDesignSplit && !isLuiSplit && !isVectorSplit);
+  getRequiredEl('canvasViewport').hidden = showEmptyStage || (mode !== 'graph' && !isDesignSplit && !isLuiSplit && !isVectorSplit && !isRasterSplit);
   const splitResizerEl = document.getElementById('designSplitResizer');
   if (splitResizerEl) {
-    splitResizerEl.hidden = showEmptyStage || (!isDesignSplit && !isLuiSplit && !isVectorSplit);
+    splitResizerEl.hidden = showEmptyStage || (!isDesignSplit && !isLuiSplit && !isVectorSplit && !isRasterSplit);
     splitResizerEl.title = isLuiSplit
       ? 'Drag to resize Graph / .lui Editor split (double-click to reset)'
       : isVectorSplit
         ? 'Drag to resize Graph / Vector Studio split (double-click to reset)'
-        : 'Drag to resize Graph / Design split (double-click for 50/50)';
+        : isRasterSplit
+          ? 'Drag to resize Graph / Raster Studio split (double-click to reset)'
+          : 'Drag to resize Graph / Design split (double-click for 50/50)';
   }
   const designStageEl = document.getElementById('designStage');
   if (designStageEl) designStageEl.hidden = showEmptyStage || (mode !== 'design' && !isDesignSplit);
@@ -891,6 +906,8 @@ function renderDocumentTabs(): void {
   if (luiStageEl) luiStageEl.hidden = showEmptyStage || !isLuiMode;
   const vectorStageEl = document.getElementById('vectorStage');
   if (vectorStageEl) vectorStageEl.hidden = showEmptyStage || !isVectorMode;
+  const rasterStageEl = document.getElementById('rasterStage');
+  if (rasterStageEl) rasterStageEl.hidden = showEmptyStage || !isRasterMode;
   const codeDocStageEl = document.getElementById('codeDocumentStage');
   if (codeDocStageEl) codeDocStageEl.hidden = showEmptyStage || mode !== 'code';
 
@@ -922,7 +939,8 @@ function renderDocumentTabs(): void {
     const isMatch =
       btn.dataset.stageMode === mode ||
       (btn.dataset.stageMode === 'lui_split' && mode === 'lui_code') ||
-      (btn.dataset.stageMode === 'vector' && mode === 'vector_split');
+      (btn.dataset.stageMode === 'vector' && mode === 'vector_split') ||
+      (btn.dataset.stageMode === 'raster' && mode === 'raster_split');
     btn.classList.toggle('active', !showEmptyStage && isMatch);
   });
 
@@ -953,6 +971,8 @@ function renderDocumentTabs(): void {
       lui_code: 'λ .lui',
       vector: '✒ Vector',
       vector_split: '✒ Vector',
+      raster: '🎨 Raster',
+      raster_split: '🎨 Raster',
       code: 'Code',
       spatial_canvas: 'Canvas',
       appflow: 'Flow',
@@ -991,6 +1011,14 @@ function renderDocumentTabs(): void {
     if (mode === 'vector_split') {
       requestAnimationFrame(() => callbacks.renderEdges());
     }
+  } else if (mode === 'raster' || mode === 'raster_split') {
+    renderRasterStudioStage(state, callbacks, {
+      isSplit: mode === 'raster_split',
+      onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'raster_split' ? 'raster' : 'raster_split')
+    });
+    if (mode === 'raster_split') {
+      requestAnimationFrame(() => callbacks.renderEdges());
+    }
   } else if (mode === 'spatial_canvas') {
     renderSpatialCanvasStage(state, callbacks);
   } else if (mode === 'design' || isDesignSplit) {
@@ -1020,7 +1048,7 @@ function renderDocumentTabs(): void {
 }
 
 function setCenterStageMode(
-  mode: 'graph' | 'design_split' | 'design' | 'lui_split' | 'lui_code' | 'vector' | 'vector_split' | 'code' | 'spatial_canvas' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'testing' | 'prototype' | 'stages',
+  mode: 'graph' | 'design_split' | 'design' | 'lui_split' | 'lui_code' | 'vector' | 'vector_split' | 'raster' | 'raster_split' | 'code' | 'spatial_canvas' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'testing' | 'prototype' | 'stages',
   opts?: { moduleId?: string; pinModules?: string[]; codeTarget?: CodeTarget }
 ): void {
   const prevMode = state.centerStageMode;
@@ -3747,6 +3775,7 @@ function bootstrap(): void {
   document.getElementById('stageDesignBtn')?.addEventListener('click', () => setCenterStageMode('design'));
   document.getElementById('stageLuiSplitBtn')?.addEventListener('click', () => setCenterStageMode('lui_split'));
   document.getElementById('stageVectorBtn')?.addEventListener('click', () => setCenterStageMode('vector'));
+  document.getElementById('stageRasterBtn')?.addEventListener('click', () => setCenterStageMode('raster'));
   document.getElementById('stageCodeBtn')?.addEventListener('click', () => setCenterStageMode('code'));
   loadDocSplitPrefs(state);
   loadCodegenConfig(state);
@@ -3869,6 +3898,12 @@ function bootstrap(): void {
         onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'vector_split' ? 'vector' : 'vector_split')
       });
       if (handled) return;
+    } else if (state.centerStageMode === 'raster' || state.centerStageMode === 'raster_split') {
+      const handled = handleRasterStageKeydown(e, state, callbacks, {
+        isSplit: state.centerStageMode === 'raster_split',
+        onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'raster_split' ? 'raster' : 'raster_split')
+      });
+      if (handled) return;
     }
   });
   window.addEventListener('leanui:open-all-outputs-split', () => {
@@ -3886,7 +3921,8 @@ function bootstrap(): void {
       const isVertical = window.innerWidth <= 760;
       const isLui = stageHostForSplit.classList.contains('is-lui-split');
       const isVec = stageHostForSplit.classList.contains('is-vector-split');
-      const varLeft = isLui ? '--lui-split-left' : isVec ? '--vector-split-left' : '--vd-split-left';
+      const isRst = stageHostForSplit.classList.contains('is-raster-split');
+      const varLeft = isLui ? '--lui-split-left' : isVec ? '--vector-split-left' : isRst ? '--raster-split-left' : '--vd-split-left';
       const varTop = isLui ? '--lui-split-top' : '--vd-split-top';
       const onMove = (me: PointerEvent) => {
         if (isVertical) {

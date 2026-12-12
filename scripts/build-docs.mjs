@@ -124,6 +124,7 @@ const DOC_SECTIONS = [
       { file: 'guide-ast-refactoring-and-undo-preview.md', slug: 'guide-ast-refactoring-and-undo-preview', label: 'AST Refactoring Engine & Undo/Redo Preview', badge: 'New' },
       { file: 'guide-in-browser-native-compiler.md', slug: 'guide-in-browser-native-compiler', label: 'In-Browser LLVM Native Compiler (Linux/Win/macOS/Android/iOS)', badge: 'New' },
       { file: 'guide-vector-graphics-studio.md', slug: 'guide-vector-graphics-studio', label: 'Dual-Mode Vector Graphics Studio (WYSIWYG ⇄ Graph + Lean 4)', badge: 'New' },
+      { file: 'guide-raster-graphics-studio.md', slug: 'guide-raster-graphics-studio', label: 'Dual-Mode Raster Graphics Studio (Photoshop/Corel ⇄ Graph + Lean 4)', badge: 'New' },
       { file: 'guide-guided-tutorials-and-showcases.md', slug: 'guide-guided-tutorials-and-showcases', label: 'Guided Visual Tutorials & Showcases (Rule 12)', badge: 'Rule 12' },
       { file: 'guide-ide-state-manager.md', slug: 'guide-ide-state-manager', label: 'IDE State & Snapshot Manager', badge: 'New' },
       { file: 'guide-ui-ux-hierarchy-and-toolbar-system.md', slug: 'guide-ui-ux-hierarchy-and-toolbar-system', label: 'UI/UX Hierarchy & Command Bar (Rule 9)', badge: 'Rules' },
