@@ -4,7 +4,7 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 
 <!-- screen: track-design-canvas | Track 3 Live Studio Screen · Vector Design Split, Artboards, Tokens & Figma Export -->
 
-## Included Feature Tutorials (8 Modules)
+## Included Feature Tutorials (9 Modules)
 
 1. **WYSIWYG Vector Design Canvas** (6 steps · 5 showcase beats · `beginner`)
 2. **Side-by-Side Graph | Design Split** (6 steps · 5 showcase beats · `beginner`)
@@ -14,6 +14,7 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 6. **Dual-Mode Vector Graphics Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `beginner`)
 7. **Dual-Mode Raster Graphics Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `beginner`)
 8. **Dual-Mode 2D & 3D AutoCAD Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `beginner`)
+9. **Dual-Mode PDF 1.7 / PDF/A-2b Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -720,4 +721,106 @@ In ☰ Layers, toggle layer visibility (`💡`), Freeze/Thaw (`❄`), Lock (`�
 
 - **Pro Tip:** Draft a 2D rectangle (`REC 0,0 80 50`), run `FILLET 8`, then run `EXTRUDE 24` to create a filleted 3D solid in 3 commands.
 - **Pro Tip:** Hold `Shift` and drag in the viewport to pan the 2D/3D camera smoothly.
+
+---
+
+## 9. Dual-Mode PDF 1.7 / PDF/A-2b Studio (WYSIWYG ⇄ Procedural Graph)
+
+> **Author multi-page PDF 1.7 / PDF/A-2b documents with OCG layers, non-destructive print FX & lossless Procedural Graph split.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Adobe Acrobat / InDesign–class Dual-Mode PDF 1.7 / PDF/A-2b / PDF/UA-1 Studio combining multi-page print WYSIWYG editing, 16 tools, PDF 1.5 OCG layers, non-destructive print FX, real binary .pdf encoding/import, and 100% lossless Procedural Graph sync.
+
+**When to use:** Use whenever designing verified technical specifications, invoices, interactive AcroForms, or multi-page print-ready PDFs directly inside LeanUI.
+
+### Key Concepts
+
+- **Dual-Mode Graph ⇄ PDF Split:** Every PDF page, element, effect, and invariant projects losslessly into LeanUI SpecGraph nodes and round-trips back.
+- **Real Binary PDF 1.7 Codec:** Emits authentic `%PDF-1.7` binaries with real drawing streams, `/OCProperties`, `/AcroForm`, `/Outlines`, `xref`, and `%%EOF`.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Launch 📄 PDF Studio (ISO 32000-1 Print WYSIWYG)
+
+Click `📄 PDF` in the top stage bar to open LeanUI’s Adobe Acrobat / InDesign–class multi-page PDF Studio loaded with the verified 2-page Engineering Specification.
+
+- **What:** Zero-DOM reusable PDF 1.7 / PDF/A-2b / PDF/UA-1 engine with crisp print paper rendering, crop/bleed marks, and 16 authoring tools.
+- **Why:** Unifies publication-grade PDF layout with formal mathematical verification and bidirectional procedural graphs.
+- **How:** Powered by `@leanui/core/pdf-studio` (`renderPdfPageToSvg` + `encodePdfDocumentToBytes`).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Switch between Engineering Spec (2p), Commercial Invoice, Compliance AcroForm, and Blank A4 from the top template selector.
+
+<!-- screen: pdf-studio-wysiwyg | Dual-Mode PDF 1.7 / PDF/A-2b Studio — Multi-Page Print WYSIWYG, 16 Tools, OCG Layers & 10/10 Lean 4 QED -->
+
+#### Step 2: Author Typography, Vector Graphics, Tables, Charts & QR Codes
+
+Pick any of the 16 tools on the left vertical rail (Text, Rect, Ellipse, Line, Bézier Path, Table, Bar Chart, Tagged Figure, QR Code, AcroForm widgets, or Review Annotations) and click directly on the paper page to place it.
+
+- **What:** 15 structured PDF content & interactive element kinds rendered at exact ISO point coordinates (1 pt = 1/72 in).
+- **Why:** Every placed object automatically inherits an active PDF 1.5 Optional Content Group (OCG) layer and PDF/UA semantic tag.
+- **How:** All edits commit to a 40-step immutable Undo/Redo stack (`Ctrl+Z` / `Ctrl+Y`) that restores both page index and selection.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click ✒ +Vec inside the Pages tab to import a live LeanUI Vector Studio artboard straight onto your PDF page.
+
+#### Step 3: Manage Multi-Page Layouts & PDF 1.5 Optional Content Group Layers
+
+Use the `☰ Pages` tab to switch pages, add/duplicate/delete/rotate Portrait↔Landscape pages, and toggle OCG layer visibility (`👁`) or printability (`🖨`).
+
+- **What:** Full multi-page document organizer and ISO 32000-1 `/OCProperties` layer management.
+- **Why:** Separates layout chrome, content, interactive AcroForm fields, and reviewer annotations cleanly for both screen and press output.
+- **How:** Layer visibility and printability flags compile directly into real `/OCG` PDF catalog dictionaries.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Use the topbar `◀ P1/2 ▶` and `↻` controls to step across pages and rotate page orientation.
+
+#### Step 4: Inspect Element Properties & Non-Destructive Print Production FX
+
+Open `◈ Props` to edit coordinates, typography sizes, PDF/UA alt-text, AcroForm field names, Z-order, and toggle non-destructive Watermarks, Running Headers/Footers, Crop/Bleed Marks, or Bates Stamps.
+
+- **What:** Non-destructive page-wide print production modifiers applied live during SVG preview and binary PDF encoding.
+- **Why:** Lets you toggle draft watermarks, Bates numbering, or press trim marks in one click without altering underlying page content.
+- **How:** Toggle any effect ON/OFF or click `+ Bates` / `+ WM` in the Print FX section.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Dynamic variables `{{page}}`, `{{totalPages}}`, and `{{title}}` update automatically across all pages.
+
+#### Step 5: Toggle ◫ Graph ⇄ PDF Live Bidirectional Split Mode
+
+Click `◫ Graph ⇄ PDF` in the topbar to open the live Procedural PDF Node Graph side-by-side with the print paper canvas.
+
+- **What:** 100% lossless bidirectional synchronization (`pdfDocumentToSpecGraph` ↔ `specGraphToPdfDocument`).
+- **Why:** Exposes every PDF page, content element, non-destructive effect, and Lean 4 invariant as typed LeanUI graph nodes.
+- **How:** Adding pages, importing vectors, or placing elements syncs the procedural DAG automatically with 0 verifier errors.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Drag the center resizer divider to give more room to either the Procedural Graph or the Print Paper Viewport.
+
+<!-- screen: pdf-studio-graph-split | Side-by-Side Procedural Node Graph ⇄ Multi-Page PDF Split — Lossless Bidirectional Document DAG Sync -->
+
+#### Step 6: Export Real Binary `%PDF-1.7` & Lossless Re-Import
+
+Click `⬇ .pdf` to download a real ISO 32000-1 binary `.pdf` openable in Adobe Acrobat, Preview, and Chrome, or click `⬆ Import` to load any LeanUI or external `.pdf` file back into the studio.
+
+- **What:** Pure-TypeScript binary PDF 1.7 encoder & parser with exact byte-offset `xref` table, `startxref`, and `%%EOF`.
+- **Why:** Zero external runtime dependencies — produces real archival-ready PDFs directly inside the browser, CLI, or MCP server.
+- **How:** LeanUI PDFs embed a lossless state stream while external PDFs automatically extract `/MediaBox` geometry and text runs.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Inspect the live binary byte size directly in the top-left viewport HUD badge.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 📄 PDF Studio with the 2-page Verified Engineering Spec | `#stagePdfBtn` | 1800ms |
+| 2 | Inspect Pages, OCG Layers & Page Elements on the right rail | `.ps-right-rail` | 1900ms |
+| 3 | Toggle ◫ Graph ⇄ PDF live bidirectional split mode | `#psToggleSplitBtn` | 2200ms |
+| 4 | Return to full WYSIWYG paper view and open Props & Print FX | `[data-ps-tab="props"]` | 1900ms |
+| 5 | Export real binary ISO 32000-1 .pdf directly from the topbar | `#psExportPdfBtn` | 1700ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Ctrl/Cmd+Z / Ctrl/Cmd+Y` | 40-Step PDF Undo / Redo (restores page index & selection) |
+| `Delete / Backspace` | Delete Selected PDF Element(s) |
+
+- **Pro Tip:** Enable BLEED and MARGINS toggles in the PDF statusbar to verify print-press safe zones visually.
+- **Pro Tip:** Use ✒ +Vec to pull any verified Vector Studio illustration onto your current PDF page as native PDF vectors.
 

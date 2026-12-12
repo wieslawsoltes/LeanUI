@@ -34,6 +34,8 @@ export type TutorialStageModeId =
   | 'raster_split'
   | 'cad'
   | 'cad_split'
+  | 'pdf'
+  | 'pdf_split'
   | 'code'
   | 'spatial_canvas'
   | 'appflow'
@@ -73,6 +75,8 @@ export const REQUIRED_TUTORIAL_STAGE_MODES: readonly TutorialStageModeId[] = [
   'raster_split',
   'cad',
   'cad_split',
+  'pdf',
+  'pdf_split',
   'code',
   'spatial_canvas',
   'appflow',

@@ -18,6 +18,7 @@ import {
   analyzeSpecGraphOntology,
   auditGraphFeatureCoverage,
   autoRepairCadDocument,
+  autoRepairPdfDocument,
   autoRepairRasterDocument,
   autoRepairVectorDocument,
   cadDocumentToSpecGraph,
@@ -28,10 +29,12 @@ import {
   compositeRasterDocument,
   createCadDocumentFromTemplate,
   createDefaultSolution,
+  createPdfDocumentFromTemplate,
   createRasterDocumentFromTemplate,
   createSolutionFromTemplate,
   createVectorDocumentFromTemplate,
   discoverAvailableRefactorings,
+  encodePdfDocumentToBytes,
   encodeRgbaToPng,
   evaluateAtomicRuntime,
   exportCadToDwg,
@@ -39,9 +42,12 @@ import {
   exportDesignFile,
   getAllModules,
   importDesignFile,
+  inspectPdfBinary,
   parseAndNormalizeSolution,
+  pdfDocumentToSpecGraph,
   planRefactoring,
   rasterDocumentToSpecGraph,
+  renderPdfPageToSvg,
   renderVectorDocumentToSvg,
   resolveModuleGraph,
   runDotTraceProfile,
@@ -49,12 +55,14 @@ import {
   serializeSolution,
   vectorDocumentToSpecGraph,
   verifyCadDocument,
+  verifyPdfDocument,
   verifyRasterDocument,
   verifyVectorDocument,
   type CadTemplateId,
   type LeanUISolution,
   type NativeOptLevel,
   type NativeTargetId,
+  type PdfTemplateId,
   type PresetKey,
   type RasterTemplateId,
   type RefactorKind,
@@ -1584,6 +1592,65 @@ async function main() {
       if (leanOut) console.log(`  → Wrote Lean 4 Ontology spec to ${resolve(leanOut)}`);
     }
     if (!report.consistencyOk) process.exit(1);
+    return;
+  }
+  if (rawArgv[0] === 'pdf') {
+    const templateArg = (rawArgv[1] && !rawArgv[1].startsWith('--') ? rawArgv[1] : 'technical_spec_report') as PdfTemplateId;
+    const pdfIdx = rawArgv.indexOf('--pdf');
+    const pdfOut = pdfIdx >= 0 ? rawArgv[pdfIdx + 1] : undefined;
+    const svgIdx = rawArgv.indexOf('--svg');
+    const svgOut = svgIdx >= 0 ? rawArgv[svgIdx + 1] : undefined;
+    const ttlIdx = rawArgv.indexOf('--ttl');
+    const ttlOut = ttlIdx >= 0 ? rawArgv[ttlIdx + 1] : undefined;
+    const leanIdx = rawArgv.indexOf('--lean');
+    const leanOut = leanIdx >= 0 ? rawArgv[leanIdx + 1] : undefined;
+    const doRepair = rawArgv.includes('--repair');
+    const asJson = rawArgv.includes('--json');
+
+    let doc = createPdfDocumentFromTemplate(templateArg);
+    let fixes: string[] = [];
+    if (doRepair) {
+      const res = autoRepairPdfDocument(doc);
+      doc = res.doc;
+      fixes = res.fixes;
+    }
+    const report = verifyPdfDocument(doc);
+    const bytes = encodePdfDocumentToBytes(doc);
+    const inspection = inspectPdfBinary(bytes);
+    const svg = renderPdfPageToSvg(doc, 0, { interactive: false, showSelection: false });
+    const graph = pdfDocumentToSpecGraph(doc);
+
+    if (pdfOut) { mkdirSync(dirname(resolve(pdfOut)), { recursive: true }); writeFileSync(resolve(pdfOut), bytes); }
+    if (svgOut) { mkdirSync(dirname(resolve(svgOut)), { recursive: true }); writeFileSync(resolve(svgOut), svg, 'utf8'); }
+    if (ttlOut) { mkdirSync(dirname(resolve(ttlOut)), { recursive: true }); writeFileSync(resolve(ttlOut), report.ontology.rdfTurtle, 'utf8'); }
+    if (leanOut) { mkdirSync(dirname(resolve(leanOut)), { recursive: true }); writeFileSync(resolve(leanOut), report.lean4Spec, 'utf8'); }
+
+    if (asJson) {
+      console.log(JSON.stringify({
+        template: templateArg,
+        title: doc.metadata.title,
+        conformance: doc.metadata.conformance,
+        pages: doc.pages.length,
+        layers: doc.layers.length,
+        elements: report.elementCount,
+        acroForms: report.acroFormFieldCount,
+        graphNodes: graph.nodes.length,
+        inspection,
+        provedCount: report.provedCount,
+        ok: report.ok,
+        fixes,
+        summary: report.summary
+      }, null, 2));
+    } else {
+      console.log(`\n[LeanUI Dual-Mode PDF Studio] ${doc.metadata.title} (${doc.metadata.conformance} · PDF ${doc.metadata.pdfVersion})`);
+      console.log(`  Pages: ${doc.pages.length} | OCG Layers: ${doc.layers.length} | Elements: ${report.elementCount} | AcroForms: ${report.acroFormFieldCount} | Binary: ${bytes.length} bytes`);
+      console.log(`  Verification: ${report.summary}`);
+      if (pdfOut) console.log(`  → Wrote Binary PDF (${bytes.length} bytes) to ${resolve(pdfOut)}`);
+      if (svgOut) console.log(`  → Wrote SVG Preview to ${resolve(svgOut)}`);
+      if (ttlOut) console.log(`  → Wrote RDF Turtle to ${resolve(ttlOut)}`);
+      if (leanOut) console.log(`  → Wrote Lean 4 spec to ${resolve(leanOut)}`);
+    }
+    if (!report.ok) process.exit(1);
     return;
   }
   if (rawArgv.length > 0 && DESKTOP_SUBCOMMANDS.has(rawArgv[0])) {

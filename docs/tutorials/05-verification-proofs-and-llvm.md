@@ -4,7 +4,7 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 
 <!-- screen: track-proofs-math | Track 5 Live Studio Screen · Typeset Math Proof Workbench, Gentzen Trees & Lean 4 WASM -->
 
-## Included Feature Tutorials (9 Modules)
+## Included Feature Tutorials (10 Modules)
 
 1. **Formal Proofs & Math Notation Workbench** (6 steps · 5 showcase beats · `intermediate`)
 2. **Proof Trees, Blueprint, Infoview & Lean 4 Kernel** (6 steps · 5 showcase beats · `intermediate`)
@@ -15,6 +15,7 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 7. **Raster Smart Filters, 16 Blend Modes, Masks & Lean 4 Proofs** (6 steps · 5 showcase beats · `intermediate`)
 8. **DXF & Binary DWG Interop, Destructive Modify & Lean 4 CAD Proofs** (6 steps · 5 showcase beats · `intermediate`)
 9. **Reusable Semantic & Ontology Analysis (OWL 2 / RDFS / SHACL)** (6 steps · 5 showcase beats · `intermediate`)
+10. **PDF AcroForms, OWL 2 / PDF/UA Ontology & 10 Lean 4 Proofs** (6 steps · 5 showcase beats · `advanced`)
 
 ---
 
@@ -781,4 +782,103 @@ Run `leanui ontology counter --ttl out.ttl --jsonld out.jsonld --lean out.lean` 
 
 - **Pro Tip:** Run `leanui ontology <preset> --json` in CI to assert zero OWL contradictions and inspect inferred dependency counts.
 - **Pro Tip:** Export `.ttl` and inspect inferred `cad:hasPart` / `leanui:dependsOn` chains in any standard RDF tool.
+
+---
+
+## 10. PDF AcroForms, OWL 2 / PDF/UA Ontology & 10 Lean 4 Proofs
+
+> **Certify interactive AcroForms, PDF/UA accessibility & binary xref soundness with 10 zero-sorry Lean 4 + OWL 2 theorems.**
+> **Difficulty:** `advanced` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Formal Lean 4 verification (10/10 QED, zero sorry), reusable OWL 2 / SHACL PDF/UA ontology analysis, AcroForm uniqueness enforcement, 1-click Auto-Repair, CLI (`leanui pdf`), and 5 Rule 11 MCP tools.
+
+**When to use:** Use whenever certifying PDF/A-2b archival compliance, PDF/UA-1 accessibility, AcroForm integrity, or integrating verified PDF generation into CI/MCP workflows.
+
+### Key Concepts
+
+- **10 Formal PDF + OWL Theorems:** Covers ISO MediaBox, OCG layers, ID uniqueness, zero clipping, ≥6pt legibility, alt-text, AcroForm names, bookmarks, binary xref/%%EOF, and OWL consistency.
+- **Zero-Sorry Lean 4 Kernel Certification:** Emits a standalone `.lean` certificate verified directly by Lean 4.14.0.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Author Interactive AcroForm Inputs, Checkboxes & Digital Signatures
+
+Switch to the Compliance AcroForm template or use the `⌨`, `☑`, and `✍` tools to add real `/FT /Tx`, `/FT /Btn`, and `/FT /Sig` AcroForm widgets.
+
+- **What:** Standards-compliant interactive PDF AcroForm widgets with guaranteed unique field names.
+- **Why:** Duplicate or empty AcroForm field names break form submission in Adobe Acrobat and enterprise PDF workflows.
+- **How:** Theorem `pdf_acroform_unique_fields` continuously verifies every AcroForm widget across all pages.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** All AcroForm widgets compile into real `/AcroForm /Fields [...]` dictionaries inside the exported `.pdf`.
+
+#### Step 2: Enforce PDF/UA-1 Accessibility (Alt-Text & ≥ 6 pt Legibility)
+
+Every figure, bar chart, and text block is continuously audited against ISO 14289-1 (PDF/UA-1) accessibility rules for non-empty `altText` and ≥ 6 pt typography.
+
+- **What:** Automated mathematical accessibility checking built directly into the PDF verifier.
+- **Why:** Catches missing figure descriptions and unreadable micro-type before documents ever reach publication.
+- **How:** Proved by `pdf_ua_alt_text_coverage` and `pdf_typography_legibility`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Edit `PDF/UA Alt-Text` on any selected figure or bar chart inside the `◈ Props` tab.
+
+#### Step 3: Analyze PDF/UA Document Structure with the Reusable OWL 2 / SHACL Engine
+
+Open the `🕸 OWL` tab to explore inferred `pdf:Page`, `pdf:OcgLayer`, `pdf:TypographyBlock`, `pdf:AcroFormField`, and `pdf:Bookmark` classes, filter SPARQL-style triples, or switch live to `LeanUI Core Graph`.
+
+- **What:** Full integration with `@leanui/core/ontology` for semantic document structure analysis.
+- **Why:** Verifies page membership, OCG layer assignment, and bookmark targets as formal SHACL shape constraints.
+- **How:** Export `.ttl` (RDF Turtle) or `.jsonld` directly from the OWL tab.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Filter predicates like `pdf:onPage` or `pdf:onLayer` in the SPARQL-style search box.
+
+#### Step 4: Run 1-Click Formal Auto-Repair to Restore 10/10 QED
+
+If a document has off-page clipping, missing alt-text, duplicate AcroForm names, orphan layers, or broken bookmarks, click `✨ Auto-Repair` inside `λ 10/10` to fix every violation deterministically.
+
+- **What:** Deterministic `autoRepairPdfDocument()` solver restoring full 10/10 QED compliance.
+- **Why:** Eliminates manual preflight hunting across multi-page documents.
+- **How:** Clamps out-of-bounds elements into MediaBox, deduplicates IDs/fields, raises sub-6pt fonts, and fixes bookmark ranges.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Auto-Repair logs every exact fix applied so you can audit every change.
+
+#### Step 5: Inspect & Export Sorry-Free Lean 4.14.0 PDF Proofs
+
+Review all 10 QED theorem cards and the generated zero-sorry Lean 4 specification (`pdf_xref_binary_soundness`, `pdf_ontology_semantic_consistent`, etc.), then click `⬇ .lean` to check it with the real `lean` kernel.
+
+- **What:** Machine-checked Lean 4.14.0 proof artifact certifying both visual geometry and binary PDF structure.
+- **Why:** Guarantees that exported PDFs satisfy strict formal publication invariants with zero `sorry`.
+- **How:** Compiled via `generatePdfLean4Spec()` and verified directly by `lean <spec>.lean`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Look for the green `✓ 10/10 QED` pill in the topbar as you edit any element.
+
+<!-- screen: pdf-studio-ontology-lean4 | Reusable OWL 2 / SHACL PDF/UA Document Ontology & 10 Formal Lean 4 PDF Proofs (0 Sorry) -->
+
+#### Step 6: Automate Verified PDF Pipelines via CLI `leanui pdf` & 5 MCP Tools
+
+Run `leanui pdf technical_spec_report --pdf out.pdf --svg page1.svg --ttl out.ttl --lean out.lean` in CI, or call the 5 `leanui_pdf_*` MCP tools (130 total tools) from AI agents.
+
+- **What:** Full headless CLI and Rule 11 MCP Server parity across every PDF authoring, inspection, repair, and sync workflow.
+- **Why:** Lets CI pipelines and autonomous agents generate, audit, merge, and formally certify PDFs without a browser.
+- **How:** Backed by the exact same zero-DOM `@leanui/core/pdf-studio` library.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Pass `--repair --json` to `leanui pdf` for machine-readable CI preflight gating.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 📄 PDF Studio and switch to the 🕸 OWL Document Ontology tab | `[data-ps-tab="ontology"]` | 1900ms |
+| 2 | Inspect inferred PDF/UA classes and SHACL consistency summary | `.ps-right-body` | 1900ms |
+| 3 | Open the λ 10/10 Proofs tab to view all 10 formal Lean 4 theorems | `[data-ps-tab="proofs"]` | 2100ms |
+| 4 | Inspect the sorry-free Lean 4 specification preview | `.ps-lean-preview` | 1900ms |
+| 5 | Export the Lean 4 certificate directly with ⬇ .lean | `#psExportLeanBtn` | 1600ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `✓ 10/10 QED Pill` | Jump straight to the 10-theorem Lean 4 Proofs & Auto-Repair inspector |
+
+- **Pro Tip:** Run `leanui pdf technical_spec_report --pdf out.pdf --lean out.lean && lean out.lean` to verify both the binary PDF and its Lean 4 proof in CI.
+- **Pro Tip:** Switch the OWL tab between PDF/UA Knowledge Graph and LeanUI Core Graph to inspect cross-domain semantic consistency.
 

@@ -418,6 +418,8 @@ export function initSearchDialog(
     { id: 'cmd_raster_split', label: 'Open Live Procedural Graph ⇄ WYSIWYG Raster Split Mode', extra: '◫ Graph ⇄ Raster', run: () => callbacks.setCenterStageMode('raster_split') },
     { id: 'cmd_cad_studio', label: 'Open 2D/3D AutoCAD & Semantic Ontology Studio (DXF/DWG + OWL 2 + Lean 4)', extra: '📐 CAD', run: () => callbacks.setCenterStageMode('cad') },
     { id: 'cmd_cad_split', label: 'Open Live Procedural Graph ⇄ 2D/3D CAD Split Mode', extra: '◫ Graph ⇄ CAD', run: () => callbacks.setCenterStageMode('cad_split') },
+    { id: 'cmd_pdf_studio', label: 'Open Dual-Mode PDF 1.7 / PDF/A-2b Studio (AcroForm + OCG Layers + Lean 4 + OWL)', extra: '📄 PDF', run: () => callbacks.setCenterStageMode('pdf') },
+    { id: 'cmd_pdf_split', label: 'Open Live Procedural Graph ⇄ Multi-Page PDF Split Mode', extra: '◫ Graph ⇄ PDF', run: () => callbacks.setCenterStageMode('pdf_split') },
     { id: 'cmd_wf', label: 'Open Solution Workflow & Dependency Graph', extra: 'Architecture', run: () => callbacks.openWorkflowTab() },
     {
       id: 'cmd_scale',

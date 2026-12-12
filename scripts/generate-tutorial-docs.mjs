@@ -88,7 +88,10 @@ const STEP_SCREENS = {
   rst_fl_5_lean4: { id: 'raster-studio-lean4-filters', cap: 'Formal Lean 4 Raster Verification — All 10 Pixel & Compositing Theorems QED, Sorry-Free .lean Spec & Live Smart Filters' },
   cad_wg_1_open: { id: 'cad-studio-3d-wysiwyg', cap: '2D & 3D AutoCAD Studio — Shaded 3D B-Rep CNC Bearing Bracket, 16 AutoCAD Tools, OSNAP, Command Line & Layer Table' },
   cad_wg_5_split: { id: 'cad-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ 2D/3D CAD Split — Lossless Bidirectional CAD DAG Sync (Verified 0 err)' },
-  onto_1_open: { id: 'cad-studio-ontology-lean4', cap: 'Reusable OWL 2 RL / RDFS / SHACL Semantic Ontology Engine & Lean 4 CAD Verification (10/10 QED)' }
+  onto_1_open: { id: 'cad-studio-ontology-lean4', cap: 'Reusable OWL 2 RL / RDFS / SHACL Semantic Ontology Engine & Lean 4 CAD Verification (10/10 QED)' },
+  pdf_wg_1_open: { id: 'pdf-studio-wysiwyg', cap: 'Dual-Mode PDF 1.7 / PDF/A-2b Studio — Multi-Page Print WYSIWYG, 16 Tools, OCG Layers & 10/10 Lean 4 QED' },
+  pdf_wg_5_split: { id: 'pdf-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ Multi-Page PDF Split — Lossless Bidirectional Document DAG Sync' },
+  pdf_fx_5_lean4: { id: 'pdf-studio-ontology-lean4', cap: 'Reusable OWL 2 / SHACL PDF/UA Document Ontology & 10 Formal Lean 4 PDF Proofs (0 Sorry)' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

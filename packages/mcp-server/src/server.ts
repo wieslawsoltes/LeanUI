@@ -180,6 +180,10 @@ import {
   CAD_ONTOLOGY_MCP_TOOLS,
   handleCadOntologyMcpTool
 } from './cad-ontology-tools.js';
+import {
+  PDF_STUDIO_MCP_TOOLS,
+  handlePdfStudioMcpTool
+} from './pdf-studio-tools.js';
 
 export interface LeanUIMcpServerOptions {
   leanProjectDir?: string;
@@ -853,7 +857,8 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   ...NATIVE_COMPILER_MCP_TOOLS,
   ...VECTOR_STUDIO_MCP_TOOLS,
   ...RASTER_STUDIO_MCP_TOOLS,
-  ...CAD_ONTOLOGY_MCP_TOOLS
+  ...CAD_ONTOLOGY_MCP_TOOLS,
+  ...PDF_STUDIO_MCP_TOOLS
 ];
 
 export const LEANUI_MCP_RESOURCES: McpResourceDefinition[] = [
@@ -2971,6 +2976,14 @@ export class LeanUIMcpServer {
           }
         });
         if (cadOntoRes) return cadOntoRes;
+        const pdfRes = await handlePdfStudioMcpTool(name, args, {
+          getActiveGraph: () => this.graph,
+          setActiveGraph: (g) => {
+            this.graph = g;
+            this.syncActiveGraphToSolution();
+          }
+        });
+        if (pdfRes) return pdfRes;
         return toolJsonResult({ error: `Unknown tool '${name}'` }, true);
       }
     }

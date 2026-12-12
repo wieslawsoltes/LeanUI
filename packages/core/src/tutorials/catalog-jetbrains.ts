@@ -2085,5 +2085,236 @@ export const JETBRAINS_TUTORIALS: readonly FeatureTutorialModule[] = [
       { id: 'onto_b4', caption: 'Switch back to CAD KG to query semantic mating & containment triples', targetSelector: '[data-onto-scope="cad"], #cadStage', durationMs: 2000, cursorClick: true, actions: [{ kind: 'click', selector: '[data-onto-scope="cad"]' }] },
       { id: 'onto_b5', caption: 'Export standards-compliant RDF Turtle (.ttl) or JSON-LD (.jsonld)', targetSelector: '#csExportTtlBtn, #cadStage', durationMs: 1700, cursorClick: false, actions: [{ kind: 'pulse', selector: '#csExportTtlBtn' }] }
     ]
+  },
+  {
+    id: 'pdf_studio_wysiwyg_and_graph_split',
+    title: 'Dual-Mode PDF 1.7 / PDF/A-2b Studio (WYSIWYG ⇄ Procedural Graph)',
+    shortTitle: 'PDF 1.7 Studio',
+    tagline: 'Author multi-page PDF 1.7 / PDF/A-2b documents with OCG layers, non-destructive print FX & lossless Procedural Graph split.',
+    category: 'design',
+    difficulty: 'intermediate',
+    estimatedMinutes: 7,
+    order: 50,
+    stageModes: ['pdf', 'pdf_split'],
+    learningPresetKey: 'counter',
+    tags: ['pdf', 'pdf-1.7', 'pdfa', 'pdfua', 'acroform', 'ocg', 'layers', 'print', 'wysiwyg', 'graph', 'lean4'],
+    steps: [
+      {
+        id: 'pdf_wg_1_open',
+        title: 'Launch 📄 PDF Studio (ISO 32000-1 Print WYSIWYG)',
+        body: 'Click `📄 PDF` in the top stage bar to open LeanUI’s Adobe Acrobat / InDesign–class multi-page PDF Studio loaded with the verified 2-page Engineering Specification.',
+        what: 'Zero-DOM reusable PDF 1.7 / PDF/A-2b / PDF/UA-1 engine with crisp print paper rendering, crop/bleed marks, and 16 authoring tools.',
+        why: 'Unifies publication-grade PDF layout with formal mathematical verification and bidirectional procedural graphs.',
+        how: 'Powered by `@leanui/core/pdf-studio` (`renderPdfPageToSvg` + `encodePdfDocumentToBytes`).',
+        targetSelector: '#stagePdfBtn, #pdfStage',
+        placement: 'bottom',
+        tryItLabel: 'Open 📄 PDF Studio',
+        tryItActions: [{ kind: 'click', selector: '#stagePdfBtn' }],
+        liveAppHint: 'Switch between Engineering Spec (2p), Commercial Invoice, Compliance AcroForm, and Blank A4 from the top template selector.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'click', selector: '#stagePdfBtn' }]
+      },
+      {
+        id: 'pdf_wg_2_tools',
+        title: 'Author Typography, Vector Graphics, Tables, Charts & QR Codes',
+        body: 'Pick any of the 16 tools on the left vertical rail (Text, Rect, Ellipse, Line, Bézier Path, Table, Bar Chart, Tagged Figure, QR Code, AcroForm widgets, or Review Annotations) and click directly on the paper page to place it.',
+        what: '15 structured PDF content & interactive element kinds rendered at exact ISO point coordinates (1 pt = 1/72 in).',
+        why: 'Every placed object automatically inherits an active PDF 1.5 Optional Content Group (OCG) layer and PDF/UA semantic tag.',
+        how: 'All edits commit to a 40-step immutable Undo/Redo stack (`Ctrl+Z` / `Ctrl+Y`) that restores both page index and selection.',
+        targetSelector: '.ps-tool-rail, #pdfStage',
+        placement: 'right',
+        liveAppHint: 'Click ✒ +Vec inside the Pages tab to import a live LeanUI Vector Studio artboard straight onto your PDF page.',
+        prepareActions: [{ kind: 'click', selector: '#stagePdfBtn' }]
+      },
+      {
+        id: 'pdf_wg_3_pages_ocg',
+        title: 'Manage Multi-Page Layouts & PDF 1.5 Optional Content Group Layers',
+        body: 'Use the `☰ Pages` tab to switch pages, add/duplicate/delete/rotate Portrait↔Landscape pages, and toggle OCG layer visibility (`👁`) or printability (`🖨`).',
+        what: 'Full multi-page document organizer and ISO 32000-1 `/OCProperties` layer management.',
+        why: 'Separates layout chrome, content, interactive AcroForm fields, and reviewer annotations cleanly for both screen and press output.',
+        how: 'Layer visibility and printability flags compile directly into real `/OCG` PDF catalog dictionaries.',
+        targetSelector: '.ps-right-rail, #pdfStage',
+        placement: 'left',
+        liveAppHint: 'Use the topbar `◀ P1/2 ▶` and `↻` controls to step across pages and rotate page orientation.',
+        prepareActions: [{ kind: 'click', selector: '#stagePdfBtn' }, { kind: 'click', selector: '[data-ps-tab="pages"]' }]
+      },
+      {
+        id: 'pdf_wg_4_props_fx',
+        title: 'Inspect Element Properties & Non-Destructive Print Production FX',
+        body: 'Open `◈ Props` to edit coordinates, typography sizes, PDF/UA alt-text, AcroForm field names, Z-order, and toggle non-destructive Watermarks, Running Headers/Footers, Crop/Bleed Marks, or Bates Stamps.',
+        what: 'Non-destructive page-wide print production modifiers applied live during SVG preview and binary PDF encoding.',
+        why: 'Lets you toggle draft watermarks, Bates numbering, or press trim marks in one click without altering underlying page content.',
+        how: 'Toggle any effect ON/OFF or click `+ Bates` / `+ WM` in the Print FX section.',
+        targetSelector: '[data-ps-tab="props"], #pdfStage',
+        placement: 'left',
+        tryItLabel: 'Open Props & Print FX Tab',
+        tryItActions: [{ kind: 'click', selector: '[data-ps-tab="props"]' }],
+        liveAppHint: 'Dynamic variables `{{page}}`, `{{totalPages}}`, and `{{title}}` update automatically across all pages.',
+        prepareActions: [{ kind: 'click', selector: '#stagePdfBtn' }, { kind: 'click', selector: '[data-ps-tab="props"]' }]
+      },
+      {
+        id: 'pdf_wg_5_split',
+        title: 'Toggle ◫ Graph ⇄ PDF Live Bidirectional Split Mode',
+        body: 'Click `◫ Graph ⇄ PDF` in the topbar to open the live Procedural PDF Node Graph side-by-side with the print paper canvas.',
+        what: '100% lossless bidirectional synchronization (`pdfDocumentToSpecGraph` ↔ `specGraphToPdfDocument`).',
+        why: 'Exposes every PDF page, content element, non-destructive effect, and Lean 4 invariant as typed LeanUI graph nodes.',
+        how: 'Adding pages, importing vectors, or placing elements syncs the procedural DAG automatically with 0 verifier errors.',
+        targetSelector: '#psToggleSplitBtn, #pdfStage',
+        placement: 'bottom',
+        tryItLabel: 'Toggle Graph ⇄ PDF Split',
+        tryItActions: [{ kind: 'click', selector: '#psToggleSplitBtn' }],
+        liveAppHint: 'Drag the center resizer divider to give more room to either the Procedural Graph or the Print Paper Viewport.',
+        prepareActions: [{ kind: 'click', selector: '#stagePdfBtn' }]
+      },
+      {
+        id: 'pdf_wg_6_export_import',
+        title: 'Export Real Binary `%PDF-1.7` & Lossless Re-Import',
+        body: 'Click `⬇ .pdf` to download a real ISO 32000-1 binary `.pdf` openable in Adobe Acrobat, Preview, and Chrome, or click `⬆ Import` to load any LeanUI or external `.pdf` file back into the studio.',
+        what: 'Pure-TypeScript binary PDF 1.7 encoder & parser with exact byte-offset `xref` table, `startxref`, and `%%EOF`.',
+        why: 'Zero external runtime dependencies — produces real archival-ready PDFs directly inside the browser, CLI, or MCP server.',
+        how: 'LeanUI PDFs embed a lossless state stream while external PDFs automatically extract `/MediaBox` geometry and text runs.',
+        targetSelector: '#psExportPdfBtn, #pdfStage',
+        placement: 'bottom',
+        liveAppHint: 'Inspect the live binary byte size directly in the top-left viewport HUD badge.',
+        prepareActions: [{ kind: 'click', selector: '#stagePdfBtn' }]
+      }
+    ],
+    help: {
+      summary: 'Adobe Acrobat / InDesign–class Dual-Mode PDF 1.7 / PDF/A-2b / PDF/UA-1 Studio combining multi-page print WYSIWYG editing, 16 tools, PDF 1.5 OCG layers, non-destructive print FX, real binary .pdf encoding/import, and 100% lossless Procedural Graph sync.',
+      whenToUse: 'Use whenever designing verified technical specifications, invoices, interactive AcroForms, or multi-page print-ready PDFs directly inside LeanUI.',
+      keyConcepts: [
+        { term: 'Dual-Mode Graph ⇄ PDF Split', detail: 'Every PDF page, element, effect, and invariant projects losslessly into LeanUI SpecGraph nodes and round-trips back.' },
+        { term: 'Real Binary PDF 1.7 Codec', detail: 'Emits authentic `%PDF-1.7` binaries with real drawing streams, `/OCProperties`, `/AcroForm`, `/Outlines`, `xref`, and `%%EOF`.' }
+      ],
+      shortcuts: [
+        { keys: 'Ctrl/Cmd+Z / Ctrl/Cmd+Y', action: '40-Step PDF Undo / Redo (restores page index & selection)' },
+        { keys: 'Delete / Backspace', action: 'Delete Selected PDF Element(s)' }
+      ],
+      proTips: [
+        'Enable BLEED and MARGINS toggles in the PDF statusbar to verify print-press safe zones visually.',
+        'Use ✒ +Vec to pull any verified Vector Studio illustration onto your current PDF page as native PDF vectors.'
+      ],
+      docsPath: 'guide-pdf-studio.html',
+      relatedFeatureIds: ['pdf_studio_acroform_print_fx_and_lean4', 'cad_studio_2d_3d_wysiwyg_and_graph']
+    },
+    showcase: [
+      { id: 'pdf_wg_b1', caption: 'Open 📄 PDF Studio with the 2-page Verified Engineering Spec', targetSelector: '#stagePdfBtn', durationMs: 1800, cursorClick: true, actions: [{ kind: 'click', selector: '#stagePdfBtn' }] },
+      { id: 'pdf_wg_b2', caption: 'Inspect Pages, OCG Layers & Page Elements on the right rail', targetSelector: '.ps-right-rail', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.ps-right-rail' }] },
+      { id: 'pdf_wg_b3', caption: 'Toggle ◫ Graph ⇄ PDF live bidirectional split mode', targetSelector: '#psToggleSplitBtn', durationMs: 2200, cursorClick: true, actions: [{ kind: 'click', selector: '#psToggleSplitBtn' }] },
+      { id: 'pdf_wg_b4', caption: 'Return to full WYSIWYG paper view and open Props & Print FX', targetSelector: '[data-ps-tab="props"]', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '#psToggleSplitBtn' }, { kind: 'click', selector: '[data-ps-tab="props"]' }] },
+      { id: 'pdf_wg_b5', caption: 'Export real binary ISO 32000-1 .pdf directly from the topbar', targetSelector: '#psExportPdfBtn', durationMs: 1700, cursorClick: false, actions: [{ kind: 'pulse', selector: '#psExportPdfBtn' }] }
+    ]
+  },
+  {
+    id: 'pdf_studio_acroform_print_fx_and_lean4',
+    title: 'PDF AcroForms, OWL 2 / PDF/UA Ontology & 10 Lean 4 Proofs',
+    shortTitle: 'PDF Proofs & OWL',
+    tagline: 'Certify interactive AcroForms, PDF/UA accessibility & binary xref soundness with 10 zero-sorry Lean 4 + OWL 2 theorems.',
+    category: 'verification',
+    difficulty: 'advanced',
+    estimatedMinutes: 7,
+    order: 51,
+    stageModes: ['pdf'],
+    learningPresetKey: 'counter',
+    tags: ['pdf', 'lean4', 'owl', 'shacl', 'pdfua', 'acroform', 'auto-repair', 'cli', 'mcp'],
+    steps: [
+      {
+        id: 'pdf_fx_1_acroform',
+        title: 'Author Interactive AcroForm Inputs, Checkboxes & Digital Signatures',
+        body: 'Switch to the Compliance AcroForm template or use the `⌨`, `☑`, and `✍` tools to add real `/FT /Tx`, `/FT /Btn`, and `/FT /Sig` AcroForm widgets.',
+        what: 'Standards-compliant interactive PDF AcroForm widgets with guaranteed unique field names.',
+        why: 'Duplicate or empty AcroForm field names break form submission in Adobe Acrobat and enterprise PDF workflows.',
+        how: 'Theorem `pdf_acroform_unique_fields` continuously verifies every AcroForm widget across all pages.',
+        targetSelector: '#psTemplateSelect, #pdfStage',
+        placement: 'bottom',
+        liveAppHint: 'All AcroForm widgets compile into real `/AcroForm /Fields [...]` dictionaries inside the exported `.pdf`.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'click', selector: '#stagePdfBtn' }]
+      },
+      {
+        id: 'pdf_fx_2_pdfua',
+        title: 'Enforce PDF/UA-1 Accessibility (Alt-Text & ≥ 6 pt Legibility)',
+        body: 'Every figure, bar chart, and text block is continuously audited against ISO 14289-1 (PDF/UA-1) accessibility rules for non-empty `altText` and ≥ 6 pt typography.',
+        what: 'Automated mathematical accessibility checking built directly into the PDF verifier.',
+        why: 'Catches missing figure descriptions and unreadable micro-type before documents ever reach publication.',
+        how: 'Proved by `pdf_ua_alt_text_coverage` and `pdf_typography_legibility`.',
+        targetSelector: '[data-ps-tab="proofs"], #pdfStage',
+        placement: 'left',
+        liveAppHint: 'Edit `PDF/UA Alt-Text` on any selected figure or bar chart inside the `◈ Props` tab.',
+        prepareActions: [{ kind: 'click', selector: '#stagePdfBtn' }, { kind: 'click', selector: '[data-ps-tab="proofs"]' }]
+      },
+      {
+        id: 'pdf_fx_3_owl',
+        title: 'Analyze PDF/UA Document Structure with the Reusable OWL 2 / SHACL Engine',
+        body: 'Open the `🕸 OWL` tab to explore inferred `pdf:Page`, `pdf:OcgLayer`, `pdf:TypographyBlock`, `pdf:AcroFormField`, and `pdf:Bookmark` classes, filter SPARQL-style triples, or switch live to `LeanUI Core Graph`.',
+        what: 'Full integration with `@leanui/core/ontology` for semantic document structure analysis.',
+        why: 'Verifies page membership, OCG layer assignment, and bookmark targets as formal SHACL shape constraints.',
+        how: 'Export `.ttl` (RDF Turtle) or `.jsonld` directly from the OWL tab.',
+        targetSelector: '[data-ps-tab="ontology"], #pdfStage',
+        placement: 'left',
+        tryItLabel: 'Open 🕸 OWL Document Ontology Tab',
+        tryItActions: [{ kind: 'click', selector: '[data-ps-tab="ontology"]' }],
+        liveAppHint: 'Filter predicates like `pdf:onPage` or `pdf:onLayer` in the SPARQL-style search box.',
+        prepareActions: [{ kind: 'click', selector: '#stagePdfBtn' }, { kind: 'click', selector: '[data-ps-tab="ontology"]' }]
+      },
+      {
+        id: 'pdf_fx_4_autorepair',
+        title: 'Run 1-Click Formal Auto-Repair to Restore 10/10 QED',
+        body: 'If a document has off-page clipping, missing alt-text, duplicate AcroForm names, orphan layers, or broken bookmarks, click `✨ Auto-Repair` inside `λ 10/10` to fix every violation deterministically.',
+        what: 'Deterministic `autoRepairPdfDocument()` solver restoring full 10/10 QED compliance.',
+        why: 'Eliminates manual preflight hunting across multi-page documents.',
+        how: 'Clamps out-of-bounds elements into MediaBox, deduplicates IDs/fields, raises sub-6pt fonts, and fixes bookmark ranges.',
+        targetSelector: '#psAutoRepairBtn, #pdfStage',
+        placement: 'left',
+        liveAppHint: 'Auto-Repair logs every exact fix applied so you can audit every change.',
+        prepareActions: [{ kind: 'click', selector: '#stagePdfBtn' }, { kind: 'click', selector: '[data-ps-tab="proofs"]' }]
+      },
+      {
+        id: 'pdf_fx_5_lean4',
+        title: 'Inspect & Export Sorry-Free Lean 4.14.0 PDF Proofs',
+        body: 'Review all 10 QED theorem cards and the generated zero-sorry Lean 4 specification (`pdf_xref_binary_soundness`, `pdf_ontology_semantic_consistent`, etc.), then click `⬇ .lean` to check it with the real `lean` kernel.',
+        what: 'Machine-checked Lean 4.14.0 proof artifact certifying both visual geometry and binary PDF structure.',
+        why: 'Guarantees that exported PDFs satisfy strict formal publication invariants with zero `sorry`.',
+        how: 'Compiled via `generatePdfLean4Spec()` and verified directly by `lean <spec>.lean`.',
+        targetSelector: '.ps-lean-preview, #psExportLeanBtn',
+        placement: 'left',
+        liveAppHint: 'Look for the green `✓ 10/10 QED` pill in the topbar as you edit any element.',
+        prepareActions: [{ kind: 'click', selector: '#stagePdfBtn' }, { kind: 'click', selector: '[data-ps-tab="proofs"]' }]
+      },
+      {
+        id: 'pdf_fx_6_cli_mcp',
+        title: 'Automate Verified PDF Pipelines via CLI `leanui pdf` & 5 MCP Tools',
+        body: 'Run `leanui pdf technical_spec_report --pdf out.pdf --svg page1.svg --ttl out.ttl --lean out.lean` in CI, or call the 5 `leanui_pdf_*` MCP tools (130 total tools) from AI agents.',
+        what: 'Full headless CLI and Rule 11 MCP Server parity across every PDF authoring, inspection, repair, and sync workflow.',
+        why: 'Lets CI pipelines and autonomous agents generate, audit, merge, and formally certify PDFs without a browser.',
+        how: 'Backed by the exact same zero-DOM `@leanui/core/pdf-studio` library.',
+        targetSelector: '#psProofPillBtn, #pdfStage',
+        placement: 'bottom',
+        liveAppHint: 'Pass `--repair --json` to `leanui pdf` for machine-readable CI preflight gating.',
+        prepareActions: [{ kind: 'click', selector: '#stagePdfBtn' }]
+      }
+    ],
+    help: {
+      summary: 'Formal Lean 4 verification (10/10 QED, zero sorry), reusable OWL 2 / SHACL PDF/UA ontology analysis, AcroForm uniqueness enforcement, 1-click Auto-Repair, CLI (`leanui pdf`), and 5 Rule 11 MCP tools.',
+      whenToUse: 'Use whenever certifying PDF/A-2b archival compliance, PDF/UA-1 accessibility, AcroForm integrity, or integrating verified PDF generation into CI/MCP workflows.',
+      keyConcepts: [
+        { term: '10 Formal PDF + OWL Theorems', detail: 'Covers ISO MediaBox, OCG layers, ID uniqueness, zero clipping, ≥6pt legibility, alt-text, AcroForm names, bookmarks, binary xref/%%EOF, and OWL consistency.' },
+        { term: 'Zero-Sorry Lean 4 Kernel Certification', detail: 'Emits a standalone `.lean` certificate verified directly by Lean 4.14.0.' }
+      ],
+      shortcuts: [
+        { keys: '✓ 10/10 QED Pill', action: 'Jump straight to the 10-theorem Lean 4 Proofs & Auto-Repair inspector' }
+      ],
+      proTips: [
+        'Run `leanui pdf technical_spec_report --pdf out.pdf --lean out.lean && lean out.lean` to verify both the binary PDF and its Lean 4 proof in CI.',
+        'Switch the OWL tab between PDF/UA Knowledge Graph and LeanUI Core Graph to inspect cross-domain semantic consistency.'
+      ],
+      docsPath: 'guide-pdf-studio.html',
+      relatedFeatureIds: ['pdf_studio_wysiwyg_and_graph_split', 'semantic_ontology_graph_analysis']
+    },
+    showcase: [
+      { id: 'pdf_fx_b1', caption: 'Open 📄 PDF Studio and switch to the 🕸 OWL Document Ontology tab', targetSelector: '[data-ps-tab="ontology"]', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '#stagePdfBtn' }, { kind: 'click', selector: '[data-ps-tab="ontology"]' }] },
+      { id: 'pdf_fx_b2', caption: 'Inspect inferred PDF/UA classes and SHACL consistency summary', targetSelector: '.ps-right-body', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.ps-right-body' }] },
+      { id: 'pdf_fx_b3', caption: 'Open the λ 10/10 Proofs tab to view all 10 formal Lean 4 theorems', targetSelector: '[data-ps-tab="proofs"]', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-ps-tab="proofs"]' }] },
+      { id: 'pdf_fx_b4', caption: 'Inspect the sorry-free Lean 4 specification preview', targetSelector: '.ps-lean-preview', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.ps-lean-preview' }] },
+      { id: 'pdf_fx_b5', caption: 'Export the Lean 4 certificate directly with ⬇ .lean', targetSelector: '#psExportLeanBtn', durationMs: 1600, cursorClick: false, actions: [{ kind: 'pulse', selector: '#psExportLeanBtn' }] }
+    ]
   }
 ];
