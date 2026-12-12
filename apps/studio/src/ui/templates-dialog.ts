@@ -422,6 +422,8 @@ export function initSearchDialog(
     { id: 'cmd_pdf_split', label: 'Open Live Procedural Graph ⇄ Multi-Page PDF Split Mode', extra: '◫ Graph ⇄ PDF', run: () => callbacks.setCenterStageMode('pdf_split') },
     { id: 'cmd_markdown_studio', label: 'Open Dual-Mode Markdown Studio (GFM + Frontmatter + Mermaid + PDF 1.7 + Lean 4 + OWL)', extra: '📝 MD', run: () => callbacks.setCenterStageMode('markdown') },
     { id: 'cmd_markdown_split', label: 'Open Live Procedural Graph ⇄ Markdown Split Mode', extra: '◫ Graph ⇄ MD', run: () => callbacks.setCenterStageMode('markdown_split') },
+    { id: 'cmd_excel_studio', label: 'Open Dual-Mode Microsoft Excel Studio (.xlsx OOXML + Formulas + Charts + PDF 1.7 + Lean 4 + OWL)', extra: '📊 Excel', run: () => callbacks.setCenterStageMode('excel') },
+    { id: 'cmd_excel_split', label: 'Open Live Procedural Graph ⇄ Microsoft Excel Split Mode', extra: '◫ Graph ⇄ Excel', run: () => callbacks.setCenterStageMode('excel_split') },
     { id: 'cmd_wf', label: 'Open Solution Workflow & Dependency Graph', extra: 'Architecture', run: () => callbacks.openWorkflowTab() },
     {
       id: 'cmd_scale',

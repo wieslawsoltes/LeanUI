@@ -94,7 +94,10 @@ const STEP_SCREENS = {
   pdf_fx_5_lean4: { id: 'pdf-studio-ontology-lean4', cap: 'Reusable OWL 2 / SHACL PDF/UA Document Ontology & 10 Formal Lean 4 PDF Proofs (0 Sorry)' },
   md_wg_1_open: { id: 'markdown-studio-wysiwyg', cap: 'Dual-Mode Markdown Studio — WYSIWYG RFC-042 Document, 14 GFM Block Tools, Outline & 10/10 Lean 4 QED' },
   md_wg_5_split: { id: 'markdown-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ Markdown Split — Lossless Bidirectional AST DAG Sync' },
-  md_pr_5_lean4: { id: 'markdown-studio-ontology-lean4', cap: 'Live Source | Preview Split, Reusable OWL 2 / SHACL Markdown Ontology & 10 Formal Lean 4 Proofs' }
+  md_pr_5_lean4: { id: 'markdown-studio-ontology-lean4', cap: 'Live Source | Preview Split, Reusable OWL 2 / SHACL Markdown Ontology & 10 Formal Lean 4 Proofs' },
+  xl_wg_1_open: { id: 'excel-studio-wysiwyg', cap: 'Dual-Mode Microsoft Excel Studio — Live Financial P&L Model, Formula Bar, Embedded SVG Charts & 10/10 Lean 4 QED' },
+  xl_wg_5_split: { id: 'excel-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ Microsoft Excel Split — Lossless Bidirectional Formula DAG Sync' },
+  xl_pr_5_lean4: { id: 'excel-studio-ontology-lean4', cap: 'Reusable OWL 2 / SHACL Excel Formula Knowledge Graph & 10 Formal Lean 4 Excel Proofs (0 Sorry)' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

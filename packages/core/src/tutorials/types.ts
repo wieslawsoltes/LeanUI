@@ -38,6 +38,8 @@ export type TutorialStageModeId =
   | 'pdf_split'
   | 'markdown'
   | 'markdown_split'
+  | 'excel'
+  | 'excel_split'
   | 'code'
   | 'spatial_canvas'
   | 'appflow'
@@ -81,6 +83,8 @@ export const REQUIRED_TUTORIAL_STAGE_MODES: readonly TutorialStageModeId[] = [
   'pdf_split',
   'markdown',
   'markdown_split',
+  'excel',
+  'excel_split',
   'code',
   'spatial_canvas',
   'appflow',

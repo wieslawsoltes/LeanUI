@@ -45,3 +45,4 @@ export * from './ontology/index.js';
 export * from './cad-studio/index.js';
 export * from './pdf-studio/index.js';
 export * from './markdown-studio/index.js';
+export * from './excel-studio/index.js';

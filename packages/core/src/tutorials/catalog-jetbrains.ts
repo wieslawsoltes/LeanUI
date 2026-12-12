@@ -2547,5 +2547,235 @@ export const JETBRAINS_TUTORIALS: readonly FeatureTutorialModule[] = [
       { id: 'md_pr_b4', caption: 'Inspect the generated Lean 4.14.0 specification preview', targetSelector: '.ms-lean-preview', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.ms-lean-preview' }] },
       { id: 'md_pr_b5', caption: 'Export the Lean 4 certificate directly with ⬇ .lean', targetSelector: '#msExportLeanBtn', durationMs: 1600, cursorClick: false, actions: [{ kind: 'pulse', selector: '#msExportLeanBtn' }] }
     ]
+  },
+  {
+    id: 'excel_studio_wysiwyg_and_graph_split',
+    title: 'Dual-Mode Microsoft Excel Studio: Live Formula Engine, Charts & Graph ⇄ Workbook Split',
+    shortTitle: 'Excel Studio',
+    tagline: 'Author multi-sheet ECMA-376 OpenXML (.xlsx) financial models with 30+ live Excel functions, embedded SVG charts, conditional formatting, and 100% lossless Graph ⇄ Workbook sync',
+    category: 'design',
+    difficulty: 'intermediate',
+    estimatedMinutes: 8,
+    order: 54,
+    stageModes: ['excel', 'excel_split'],
+    learningPresetKey: 'counter',
+    tags: ['excel', 'xlsx', 'ooxml', 'spreadsheet', 'formulas', 'charts', 'csv', 'pdf', 'wysiwyg', 'graph', 'lean4'],
+    steps: [
+      {
+        id: 'xl_wg_1_open',
+        title: 'Open Dual-Mode Microsoft Excel Studio',
+        body: 'Click `📊 Excel` in the top stage bar to open the verified Financial P&L Model workbook with two worksheets (`P&L Summary` and `Assumptions`), live formula evaluation, conditional formatting, and embedded SVG charts.',
+        what: 'Zero-DOM ECMA-376 OpenXML (.xlsx) spreadsheet editor with live formula recalculation and embedded charts.',
+        why: 'Traditional spreadsheets break silently with circular references, `#DIV/0!`, or stale copies; LeanUI models every workbook as a typed, verifiable DAG.',
+        how: 'Powered by `@leanui/core/excel-studio` (`createExcelWorkbookFromTemplate` + `evaluateExcelWorkbook`).',
+        targetSelector: '#stageExcelBtn, #excelStage',
+        placement: 'bottom',
+        tryItLabel: 'Open 📊 Excel Studio',
+        tryItActions: [{ kind: 'click', selector: '#stageExcelBtn' }],
+        liveAppHint: 'Switch between Financial P&L Model, Inventory & BOM Tracker, Project KPI Scorecard, and Blank Workbook from the top selector.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'click', selector: '#stageExcelBtn' }]
+      },
+      {
+        id: 'xl_wg_2_formula_bar',
+        title: 'Edit Formulas with Live Dependency Recalculation',
+        body: 'Click any cell (such as `B4` or `F4`) and edit its value or Excel formula in the `fx` Formula Bar (`=SUM(B4:E4)`, `=IF(...)`, `=VLOOKUP(...)`, cross-sheet `Assumptions!B3`, or Named Ranges like `TaxRate`).',
+        what: '30+ built-in Excel functions with real-time topological DAG evaluation and cycle detection.',
+        why: 'Every downstream total, margin percentage, tax expense, and chart bar updates deterministically in milliseconds.',
+        how: 'Press Enter in `#xsFormulaInput` or click `∑ SUM` / `μ AVG` to commit an undoable workbook snapshot.',
+        targetSelector: '#xsFormulaInput, #excelStage',
+        placement: 'bottom',
+        liveAppHint: 'Click `fx` in the toolbar to toggle raw formula inspection across every cell.',
+        prepareActions: [{ kind: 'click', selector: '#stageExcelBtn' }]
+      },
+      {
+        id: 'xl_wg_3_sheets_and_charts',
+        title: 'Manage Worksheets, Named Ranges & Conditional Rules',
+        body: 'Use the bottom sheet tabs or the `☰ Sheets` inspector to switch between `P&L Summary` and `Assumptions`, inspect Named Ranges (`TaxRate`, `QuarterlyRevenue`), and toggle conditional formatting highlights.',
+        what: 'Multi-sheet workbook navigation with live conditional formatting (`gt`, `lt`, `gte`, `lte`, `eq`, `contains`).',
+        why: 'Separating driver assumptions from financial outputs makes models auditable and reusable.',
+        how: 'Switch tabs via `[data-xl-tab-idx]` or click `+` to add a new worksheet.',
+        targetSelector: '.xs-sheet-tabs, #excelStage',
+        placement: 'top',
+        liveAppHint: 'Toggle a conditional formatting rule in `☰ Sheets` to watch highlight cells update live.',
+        prepareActions: [{ kind: 'click', selector: '#stageExcelBtn' }]
+      },
+      {
+        id: 'xl_wg_4_cell_inspector',
+        title: 'Format Cells, Number Styles & Trace Precedents',
+        body: 'Open the `◈ Cell` right inspector tab to adjust number format (`currency`, `percent`, `integer`, `number`, `date`), bold weight, alignment, and inspect live formula precedents & dependents.',
+        what: 'Non-destructive cell formatting plus exact precedent/dependent cell-reference tracing.',
+        why: 'Tracing precedents immediately explains how any KPI cell is derived across sheets.',
+        how: 'Backed by `evaluateExcelWorkbook` dependency graphs (`deps` and `dependents`).',
+        targetSelector: '[data-xs-tab="cell"], #excelStage',
+        placement: 'left',
+        liveAppHint: 'Select a formula cell like `F10` (Net Profit) and view its exact precedent cells in `◈ Cell`.',
+        prepareActions: [{ kind: 'click', selector: '#stageExcelBtn' }, { kind: 'click', selector: '[data-xs-tab="cell"]' }]
+      },
+      {
+        id: 'xl_wg_5_split',
+        title: 'Open Live Side-by-Side Graph ⇄ Excel Split',
+        body: 'Click `◫ Graph ⇄ Excel` to project every worksheet, formula dependency edge, Named Range, chart, and Lean 4 invariant into the Studio Node Graph side-by-side with the live spreadsheet.',
+        what: '100% lossless bidirectional synchronization (`excelWorkbookToSpecGraph` ↔ `specGraphToExcelWorkbook`).',
+        why: 'Visualizing spreadsheet formula dependencies as a procedural node graph exposes architecture bottlenecks and lets LeanUI verify workbook invariants natively.',
+        how: 'Click `#xsToggleSplitBtn` to open `excel_split` mode and drag the center resizer handle.',
+        targetSelector: '#xsToggleSplitBtn, #excelStage',
+        placement: 'bottom',
+        tryItLabel: 'Toggle ◫ Graph ⇄ Excel Split',
+        tryItActions: [{ kind: 'click', selector: '#xsToggleSplitBtn' }],
+        liveAppHint: 'Inspect the synced workbook DAG nodes on the left alongside the live spreadsheet on the right.',
+        prepareActions: [{ kind: 'click', selector: '#stageExcelBtn' }]
+      },
+      {
+        id: 'xl_wg_6_export',
+        title: 'Export Real Binary .xlsx, CSV & PDF 1.7 Reports',
+        body: 'Click `⬇ .xlsx` to download a genuine ECMA-376 PKZIP OpenXML workbook that opens directly in Microsoft Excel, `⬇ .csv` for active-sheet CSV, `⬇ .pdf` for an ISO 32000-1 PDF 1.7 executive report, or `⬆ Import` to load external `.xlsx`/`.csv` files.',
+        what: 'Zero-dependency pure-TS PKZIP + OpenXML SpreadsheetML binary encoder/decoder and Excel → PDF 1.7 compiler.',
+        why: 'Real binary `.xlsx` interoperability ensures zero vendor lock-in while preserving formal verification.',
+        how: 'Powered by `encodeExcelWorkbookToXlsxBytes`, `decodeXlsxBytesToWorkbook`, and `excelWorkbookToPdfDocument`.',
+        targetSelector: '#xsExportXlsxBtn, #excelStage',
+        placement: 'bottom',
+        liveAppHint: 'Export `.xlsx` or `.pdf` directly from the Excel Studio toolbar.',
+        prepareActions: [{ kind: 'click', selector: '#stageExcelBtn' }]
+      }
+    ],
+    help: {
+      summary: 'Dual-Mode Microsoft Excel Studio for authoring, evaluating, and exporting verified ECMA-376 OpenXML (`.xlsx`) workbooks with 30+ live Excel functions, embedded SVG charts, CSV/PDF 1.7 export, and 100% lossless bidirectional Graph ⇄ Excel sync.',
+      whenToUse: 'Use whenever building financial models, BOM inventories, KPI scorecards, or auditing imported `.xlsx`/`.csv` spreadsheets with formal DAG verification.',
+      keyConcepts: [
+        { term: 'Pure-TS OOXML `.xlsx` Codec', detail: 'Encodes and decodes real PKZIP ECMA-376 SpreadsheetML archives (`[Content_Types].xml`, `xl/workbook.xml`, `xl/worksheets/sheet*.xml`, `xl/sharedStrings.xml`, `xl/styles.xml`) with zero external dependencies.' },
+        { term: 'Lossless Graph ⇄ Excel Sync', detail: '`excelWorkbookToSpecGraph` projects sheets, cells, formula dependency wires, charts, and invariants into the Studio Node Graph; `specGraphToExcelWorkbook` reconstructs the exact workbook losslessly.' }
+      ],
+      shortcuts: [
+        { keys: 'Ctrl/Cmd + Z / Y', action: 'Undo / Redo workbook edits (40-step snapshot stack)' },
+        { keys: 'Arrow Keys / Enter / Tab', action: 'Navigate spreadsheet grid and commit Formula Bar edits' },
+        { keys: 'Ctrl + ~', action: 'Toggle formula display mode (`fx`) across the grid' }
+      ],
+      proTips: [
+        'Use Named Ranges (e.g. `TaxRate`, `QuarterlyRevenue`) inside formulas so both Excel and the Lean 4 verifier keep semantic intent explicit.',
+        'Switch between the 4 built-in templates (`Financial P&L Model`, `Inventory & BOM Tracker`, `Project KPI Scorecard`, `Blank Workbook`) from the top-left selector.'
+      ],
+      docsPath: 'guide-excel-studio.html',
+      relatedFeatureIds: ['excel_studio_ooxml_owl_and_lean4', 'markdown_studio_wysiwyg_and_graph_split']
+    },
+    showcase: [
+      { id: 'xl_wg_b1', caption: 'Open 📊 Microsoft Excel Studio with the verified Financial P&L Model', targetSelector: '#stageExcelBtn', durationMs: 1800, cursorClick: true, actions: [{ kind: 'click', selector: '#stageExcelBtn' }] },
+      { id: 'xl_wg_b2', caption: 'Inspect the live fx Formula Bar and 30+ Excel function evaluator', targetSelector: '#xsFormulaInput', durationMs: 1800, cursorClick: false, actions: [{ kind: 'pulse', selector: '#xsFormulaInput' }] },
+      { id: 'xl_wg_b3', caption: 'Inspect embedded SVG charts and bottom multi-sheet tabs', targetSelector: '.xs-sheet-tabs', durationMs: 1800, cursorClick: false, actions: [{ kind: 'pulse', selector: '.xs-sheet-tabs' }] },
+      { id: 'xl_wg_b4', caption: 'Switch to ◫ Graph ⇄ Excel Split for live Formula DAG synchronization', targetSelector: '#xsToggleSplitBtn', durationMs: 2200, cursorClick: true, actions: [{ kind: 'click', selector: '#xsToggleSplitBtn' }] },
+      { id: 'xl_wg_b5', caption: 'Export real binary ECMA-376 .xlsx or ISO 32000-1 PDF 1.7 reports', targetSelector: '#xsExportXlsxBtn', durationMs: 1700, cursorClick: false, actions: [{ kind: 'pulse', selector: '#xsExportXlsxBtn' }] }
+    ]
+  },
+  {
+    id: 'excel_studio_ooxml_owl_and_lean4',
+    title: 'Formal Lean 4 Excel Proofs, OWL 2 Formula Knowledge Graph & 1-Click Auto-Repair',
+    shortTitle: 'Excel Proofs',
+    tagline: 'Prove 10 spreadsheet correctness theorems (DAG acyclicity, zero #DIV/0!, OOXML compliance, OWL consistency) with 0-sorry Lean 4.14.0 specs, CLI & 5 MCP tools',
+    category: 'verification',
+    difficulty: 'advanced',
+    estimatedMinutes: 7,
+    order: 55,
+    stageModes: ['excel'],
+    learningPresetKey: 'counter',
+    tags: ['excel', 'xlsx', 'lean4', 'owl', 'shacl', 'dag', 'auto-repair', 'cli', 'mcp'],
+    steps: [
+      {
+        id: 'xl_pr_1_open_proofs',
+        title: 'Inspect the 10 Formal Excel + OWL Theorems',
+        body: 'Click the `✓ 10/10 QED` status pill or the `λ 10/10` inspector tab to inspect all 10 formal spreadsheet verification theorems evaluated live on every cell change.',
+        what: 'Continuous formal verification covering OOXML conformance, non-empty sheets, valid A1 refs, DAG acyclicity, zero `#DIV/0!`, zero `#REF!/#NAME?`, valid Named Ranges, Data Validation compliance, formula DAG coverage, and OWL consistency.',
+        why: 'Eliminates silent spreadsheet errors in financial, engineering, and scientific models before export.',
+        how: 'Powered by `verifyExcelWorkbook` in `@leanui/core/excel-studio`.',
+        targetSelector: '[data-xs-tab="proofs"], #excelStage',
+        placement: 'left',
+        tryItLabel: 'Open λ 10/10 Proofs',
+        tryItActions: [{ kind: 'click', selector: '#stageExcelBtn' }, { kind: 'click', selector: '[data-xs-tab="proofs"]' }],
+        liveAppHint: 'Click the `λ 10/10` tab to review every QED theorem card.',
+        prepareActions: [{ kind: 'click', selector: '#stageExcelBtn' }, { kind: 'click', selector: '[data-xs-tab="proofs"]' }]
+      },
+      {
+        id: 'xl_pr_2_lean4_spec',
+        title: 'Inspect the Machine-Checked Lean 4.14.0 Specification',
+        body: 'Scroll the Lean 4 preview inside the `λ 10/10` tab to read the complete, standalone `LeanUI.ExcelStudio` module verified directly by Lean 4.14.0 with zero `sorry`.',
+        what: 'Executable Lean 4 theorems including `xl_ooxml_conformant`, `xl_formula_dag_acyclic`, `xl_zero_div_by_zero`, and `xl_master_certification`.',
+        why: 'Allows CI pipelines to run `lean workbook.lean` and attach a cryptographic proof certificate to financial or engineering deliverables.',
+        how: 'Click `⬇ .lean` to export the standalone specification file.',
+        targetSelector: '.xs-lean-preview, #excelStage',
+        placement: 'left',
+        liveAppHint: 'Click `⬇ .lean` to save the generated Lean 4.14.0 file.',
+        prepareActions: [{ kind: 'click', selector: '#stageExcelBtn' }, { kind: 'click', selector: '[data-xs-tab="proofs"]' }]
+      },
+      {
+        id: 'xl_pr_3_ontology',
+        title: 'Query the Reusable OWL 2 / SHACL Excel Formula Knowledge Graph',
+        body: 'Switch to the `🕸 OWL` tab to explore every workbook, worksheet, cell, formula dependency (`xl:dependsOn`), Named Range, and chart as an OWL 2 RL + SHACL semantic graph.',
+        what: 'Shared `@leanui/core/ontology` reasoner with live RDF Turtle (`.ttl`) and JSON-LD (`.jsonld`) export plus predicate filtering.',
+        why: 'Enables semantic impact queries across spreadsheets and the LeanUI Core Graph.',
+        how: 'Toggle between `Excel Formula KG` and `LeanUI Core Graph`, or filter triples by `xl:dependsOn`.',
+        targetSelector: '[data-xs-tab="ontology"], #excelStage',
+        placement: 'left',
+        liveAppHint: 'Filter triples by `xl:dependsOn` and export W3C RDF Turtle (`.ttl`).',
+        prepareActions: [{ kind: 'click', selector: '#stageExcelBtn' }, { kind: 'click', selector: '[data-xs-tab="ontology"]' }]
+      },
+      {
+        id: 'xl_pr_4_auto_repair',
+        title: 'Run 1-Click Deterministic Auto-Repair',
+        body: 'If an imported or edited workbook contains circular formulas (`#CYCLE!`), division-by-zero (`#DIV/0!`), broken references (`#REF!`), or out-of-range Data Validation values, click `✨ Auto-Repair` to deterministically heal the workbook back to 10/10 QED.',
+        what: 'Deterministic repair pass that wraps risky divisions in `IFERROR(..., 0)`, breaks cycles safely, clamps validated numeric cells, and restores valid Named Ranges.',
+        why: 'Turns broken real-world `.xlsx` files into formally verified workbooks in one click.',
+        how: 'Backed by `autoRepairExcelWorkbook` in `@leanui/core/excel-studio`.',
+        targetSelector: '#xsAutoRepairBtn, #excelStage',
+        placement: 'left',
+        liveAppHint: 'Try typing `=10/0` in a cell, observe `xl_zero_div_by_zero` fail, then click `✨ Auto-Repair` to watch it heal to `10/10 QED`.',
+        prepareActions: [{ kind: 'click', selector: '#stageExcelBtn' }, { kind: 'click', selector: '[data-xs-tab="proofs"]' }]
+      },
+      {
+        id: 'xl_pr_5_lean4',
+        title: 'Verify & Export via CLI and 5 Rule 11 MCP Tools',
+        body: 'Run `leanui excel financial_pnl_model --xlsx out.xlsx --csv out.csv --pdf out.pdf --ttl out.ttl --lean out.lean && lean out.lean` in CI, or invoke the 5 `leanui_excel_*` MCP tools (140 total MCP tools) from AI agents.',
+        what: '100% parity across Browser Studio IDE, headless Node CLI (`leanui excel` / `leanui xlsx`), and JSON-RPC MCP Server.',
+        why: 'Teams and autonomous agents can generate, audit, repair, and prove `.xlsx` spreadsheets identically in CI or local automation.',
+        how: 'All surfaces import the exact same zero-DOM `@leanui/core/excel-studio` engine.',
+        targetSelector: '#xsProofPillBtn, #excelStage',
+        placement: 'bottom',
+        liveAppHint: 'Try `leanui excel inventory_bom_tracker --xlsx bom.xlsx --lean bom.lean` in your terminal.',
+        prepareActions: [{ kind: 'click', selector: '#stageExcelBtn' }]
+      },
+      {
+        id: 'xl_pr_6_summary',
+        title: 'Master Certification Complete',
+        body: 'You now have end-to-end mastery of LeanUI Microsoft Excel Studio: ECMA-376 `.xlsx` binary I/O, 30+ live Excel formulas, embedded SVG charts, Graph ⇄ Excel split, OWL 2 Formula KG, and 10/10 Lean 4 verification.',
+        what: 'Unified spreadsheet engineering workflow with mathematical guarantees.',
+        why: 'Every exported `.xlsx`, `.csv`, `.pdf`, `.ttl`, and `.lean` artifact stays provably consistent.',
+        how: 'Combine Excel Studio with PDF Studio and Markdown Studio to publish verified executive packages.',
+        targetSelector: '#excelStage',
+        placement: 'auto',
+        liveAppHint: 'Click Finish to return to your verified workbook.',
+        prepareActions: [{ kind: 'click', selector: '#stageExcelBtn' }]
+      }
+    ],
+    help: {
+      summary: 'Formal Lean 4 Microsoft Excel verification (10/10 QED), reusable OWL 2 / SHACL Formula Knowledge Graph analysis, 1-click Auto-Repair, CLI (`leanui excel` / `leanui xlsx`), and 5 Rule 11 MCP tools (140 total).',
+      whenToUse: 'Use whenever auditing financial models, BOM tables, or imported `.xlsx` files for formula cycles, `#DIV/0!`, broken references, Data Validation bounds, and Lean 4 certification.',
+      keyConcepts: [
+        { term: '10 Formal Excel + OWL Theorems', detail: 'Verifies OOXML structure, non-empty sheets, valid A1 refs, DAG acyclicity, zero `#DIV/0!`, zero `#REF!/#NAME?`, valid Named Ranges, Data Validation compliance, formula DAG coverage, and OWL consistency.' },
+        { term: '1-Click Auto-Repair & Lean 4 Kernel Cert', detail: 'Deterministically repairs broken formulas and emits a standalone `.lean` certificate verified directly by Lean 4.14.0.' }
+      ],
+      shortcuts: [
+        { keys: '✓ 10/10 QED Pill', action: 'Open the 10-theorem Lean 4 Proofs & Auto-Repair inspector' }
+      ],
+      proTips: [
+        'Run `leanui xlsx financial_pnl_model --xlsx model.xlsx --lean model.lean && lean model.lean` in CI to certify every spreadsheet release.',
+        'Switch the OWL tab between `Excel Formula KG` and `LeanUI Core Graph` to query cross-domain semantic relationships.'
+      ],
+      docsPath: 'guide-excel-studio.html',
+      relatedFeatureIds: ['excel_studio_wysiwyg_and_graph_split', 'markdown_studio_owl_pdf_and_lean4']
+    },
+    showcase: [
+      { id: 'xl_pr_b1', caption: 'Open 📊 Excel Studio and switch to the 🕸 OWL Semantic Ontology tab', targetSelector: '[data-xs-tab="ontology"]', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '#stageExcelBtn' }, { kind: 'click', selector: '[data-xs-tab="ontology"]' }] },
+      { id: 'xl_pr_b2', caption: 'Inspect inferred Excel Formula KG classes and xl:dependsOn triples', targetSelector: '.xs-right-body', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.xs-right-body' }] },
+      { id: 'xl_pr_b3', caption: 'Open λ 10/10 Proofs to verify all 10 formal Excel theorems', targetSelector: '[data-xs-tab="proofs"]', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-xs-tab="proofs"]' }] },
+      { id: 'xl_pr_b4', caption: 'Inspect the generated Lean 4.14.0 specification preview', targetSelector: '.xs-lean-preview', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.xs-lean-preview' }] },
+      { id: 'xl_pr_b5', caption: 'Export the Lean 4 certificate directly with ⬇ .lean', targetSelector: '#xsExportLeanBtn', durationMs: 1600, cursorClick: false, actions: [{ kind: 'pulse', selector: '#xsExportLeanBtn' }] }
+    ]
   }
 ];

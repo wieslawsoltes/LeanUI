@@ -4,7 +4,7 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 
 <!-- screen: track-proofs-math | Track 5 Live Studio Screen · Typeset Math Proof Workbench, Gentzen Trees & Lean 4 WASM -->
 
-## Included Feature Tutorials (11 Modules)
+## Included Feature Tutorials (12 Modules)
 
 1. **Formal Proofs & Math Notation Workbench** (6 steps · 5 showcase beats · `intermediate`)
 2. **Proof Trees, Blueprint, Infoview & Lean 4 Kernel** (6 steps · 5 showcase beats · `intermediate`)
@@ -17,6 +17,7 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 9. **Reusable Semantic & Ontology Analysis (OWL 2 / RDFS / SHACL)** (6 steps · 5 showcase beats · `intermediate`)
 10. **PDF AcroForms, OWL 2 / PDF/UA Ontology & 10 Lean 4 Proofs** (6 steps · 5 showcase beats · `advanced`)
 11. **Markdown OWL 2 Ontology, XSS Safety & 10 Lean 4 Proofs** (6 steps · 5 showcase beats · `advanced`)
+12. **Formal Lean 4 Excel Proofs, OWL 2 Formula Knowledge Graph & 1-Click Auto-Repair** (6 steps · 5 showcase beats · `advanced`)
 
 ---
 
@@ -981,4 +982,103 @@ Run `leanui markdown architecture_rfc --md out.md --html out.html --pdf out.pdf 
 
 - **Pro Tip:** Run `leanui md architecture_rfc --pdf out.pdf --lean out.lean && lean out.lean` in CI to produce a formally certified PDF straight from Markdown.
 - **Pro Tip:** Switch the OWL tab between `Markdown KG` and `LeanUI Core Graph` to query cross-domain semantic relationships.
+
+---
+
+## 12. Formal Lean 4 Excel Proofs, OWL 2 Formula Knowledge Graph & 1-Click Auto-Repair
+
+> **Prove 10 spreadsheet correctness theorems (DAG acyclicity, zero #DIV/0!, OOXML compliance, OWL consistency) with 0-sorry Lean 4.14.0 specs, CLI & 5 MCP tools**
+> **Difficulty:** `advanced` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Formal Lean 4 Microsoft Excel verification (10/10 QED), reusable OWL 2 / SHACL Formula Knowledge Graph analysis, 1-click Auto-Repair, CLI (`leanui excel` / `leanui xlsx`), and 5 Rule 11 MCP tools (140 total).
+
+**When to use:** Use whenever auditing financial models, BOM tables, or imported `.xlsx` files for formula cycles, `#DIV/0!`, broken references, Data Validation bounds, and Lean 4 certification.
+
+### Key Concepts
+
+- **10 Formal Excel + OWL Theorems:** Verifies OOXML structure, non-empty sheets, valid A1 refs, DAG acyclicity, zero `#DIV/0!`, zero `#REF!/#NAME?`, valid Named Ranges, Data Validation compliance, formula DAG coverage, and OWL consistency.
+- **1-Click Auto-Repair & Lean 4 Kernel Cert:** Deterministically repairs broken formulas and emits a standalone `.lean` certificate verified directly by Lean 4.14.0.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Inspect the 10 Formal Excel + OWL Theorems
+
+Click the `✓ 10/10 QED` status pill or the `λ 10/10` inspector tab to inspect all 10 formal spreadsheet verification theorems evaluated live on every cell change.
+
+- **What:** Continuous formal verification covering OOXML conformance, non-empty sheets, valid A1 refs, DAG acyclicity, zero `#DIV/0!`, zero `#REF!/#NAME?`, valid Named Ranges, Data Validation compliance, formula DAG coverage, and OWL consistency.
+- **Why:** Eliminates silent spreadsheet errors in financial, engineering, and scientific models before export.
+- **How:** Powered by `verifyExcelWorkbook` in `@leanui/core/excel-studio`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click the `λ 10/10` tab to review every QED theorem card.
+
+#### Step 2: Inspect the Machine-Checked Lean 4.14.0 Specification
+
+Scroll the Lean 4 preview inside the `λ 10/10` tab to read the complete, standalone `LeanUI.ExcelStudio` module verified directly by Lean 4.14.0 with zero `sorry`.
+
+- **What:** Executable Lean 4 theorems including `xl_ooxml_conformant`, `xl_formula_dag_acyclic`, `xl_zero_div_by_zero`, and `xl_master_certification`.
+- **Why:** Allows CI pipelines to run `lean workbook.lean` and attach a cryptographic proof certificate to financial or engineering deliverables.
+- **How:** Click `⬇ .lean` to export the standalone specification file.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click `⬇ .lean` to save the generated Lean 4.14.0 file.
+
+#### Step 3: Query the Reusable OWL 2 / SHACL Excel Formula Knowledge Graph
+
+Switch to the `🕸 OWL` tab to explore every workbook, worksheet, cell, formula dependency (`xl:dependsOn`), Named Range, and chart as an OWL 2 RL + SHACL semantic graph.
+
+- **What:** Shared `@leanui/core/ontology` reasoner with live RDF Turtle (`.ttl`) and JSON-LD (`.jsonld`) export plus predicate filtering.
+- **Why:** Enables semantic impact queries across spreadsheets and the LeanUI Core Graph.
+- **How:** Toggle between `Excel Formula KG` and `LeanUI Core Graph`, or filter triples by `xl:dependsOn`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Filter triples by `xl:dependsOn` and export W3C RDF Turtle (`.ttl`).
+
+#### Step 4: Run 1-Click Deterministic Auto-Repair
+
+If an imported or edited workbook contains circular formulas (`#CYCLE!`), division-by-zero (`#DIV/0!`), broken references (`#REF!`), or out-of-range Data Validation values, click `✨ Auto-Repair` to deterministically heal the workbook back to 10/10 QED.
+
+- **What:** Deterministic repair pass that wraps risky divisions in `IFERROR(..., 0)`, breaks cycles safely, clamps validated numeric cells, and restores valid Named Ranges.
+- **Why:** Turns broken real-world `.xlsx` files into formally verified workbooks in one click.
+- **How:** Backed by `autoRepairExcelWorkbook` in `@leanui/core/excel-studio`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Try typing `=10/0` in a cell, observe `xl_zero_div_by_zero` fail, then click `✨ Auto-Repair` to watch it heal to `10/10 QED`.
+
+#### Step 5: Verify & Export via CLI and 5 Rule 11 MCP Tools
+
+Run `leanui excel financial_pnl_model --xlsx out.xlsx --csv out.csv --pdf out.pdf --ttl out.ttl --lean out.lean && lean out.lean` in CI, or invoke the 5 `leanui_excel_*` MCP tools (140 total MCP tools) from AI agents.
+
+- **What:** 100% parity across Browser Studio IDE, headless Node CLI (`leanui excel` / `leanui xlsx`), and JSON-RPC MCP Server.
+- **Why:** Teams and autonomous agents can generate, audit, repair, and prove `.xlsx` spreadsheets identically in CI or local automation.
+- **How:** All surfaces import the exact same zero-DOM `@leanui/core/excel-studio` engine.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Try `leanui excel inventory_bom_tracker --xlsx bom.xlsx --lean bom.lean` in your terminal.
+
+<!-- screen: excel-studio-ontology-lean4 | Reusable OWL 2 / SHACL Excel Formula Knowledge Graph & 10 Formal Lean 4 Excel Proofs (0 Sorry) -->
+
+#### Step 6: Master Certification Complete
+
+You now have end-to-end mastery of LeanUI Microsoft Excel Studio: ECMA-376 `.xlsx` binary I/O, 30+ live Excel formulas, embedded SVG charts, Graph ⇄ Excel split, OWL 2 Formula KG, and 10/10 Lean 4 verification.
+
+- **What:** Unified spreadsheet engineering workflow with mathematical guarantees.
+- **Why:** Every exported `.xlsx`, `.csv`, `.pdf`, `.ttl`, and `.lean` artifact stays provably consistent.
+- **How:** Combine Excel Studio with PDF Studio and Markdown Studio to publish verified executive packages.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click Finish to return to your verified workbook.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 📊 Excel Studio and switch to the 🕸 OWL Semantic Ontology tab | `[data-xs-tab="ontology"]` | 1900ms |
+| 2 | Inspect inferred Excel Formula KG classes and xl:dependsOn triples | `.xs-right-body` | 1900ms |
+| 3 | Open λ 10/10 Proofs to verify all 10 formal Excel theorems | `[data-xs-tab="proofs"]` | 2100ms |
+| 4 | Inspect the generated Lean 4.14.0 specification preview | `.xs-lean-preview` | 1900ms |
+| 5 | Export the Lean 4 certificate directly with ⬇ .lean | `#xsExportLeanBtn` | 1600ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `✓ 10/10 QED Pill` | Open the 10-theorem Lean 4 Proofs & Auto-Repair inspector |
+
+- **Pro Tip:** Run `leanui xlsx financial_pnl_model --xlsx model.xlsx --lean model.lean && lean model.lean` in CI to certify every spreadsheet release.
+- **Pro Tip:** Switch the OWL tab between `Excel Formula KG` and `LeanUI Core Graph` to query cross-domain semantic relationships.
 

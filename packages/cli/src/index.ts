@@ -18,6 +18,7 @@ import {
   analyzeSpecGraphOntology,
   auditGraphFeatureCoverage,
   autoRepairCadDocument,
+  autoRepairExcelWorkbook,
   autoRepairMarkdownDocument,
   autoRepairPdfDocument,
   autoRepairRasterDocument,
@@ -30,21 +31,27 @@ import {
   compositeRasterDocument,
   createCadDocumentFromTemplate,
   createDefaultSolution,
+  createExcelWorkbookFromTemplate,
   createMarkdownDocumentFromTemplate,
   createPdfDocumentFromTemplate,
   createRasterDocumentFromTemplate,
   createSolutionFromTemplate,
   createVectorDocumentFromTemplate,
   discoverAvailableRefactorings,
+  encodeExcelWorkbookToXlsxBytes,
   encodePdfDocumentToBytes,
   encodeRgbaToPng,
   evaluateAtomicRuntime,
+  excelWorkbookToPdfDocument,
+  excelWorkbookToSpecGraph,
   exportCadToDwg,
   exportCadToDxf,
   exportDesignFile,
+  exportExcelSheetToCsv,
   getAllModules,
   importDesignFile,
   inspectPdfBinary,
+  inspectXlsxBinary,
   markdownDocumentToPdfDocument,
   markdownDocumentToSpecGraph,
   parseAndNormalizeSolution,
@@ -61,11 +68,13 @@ import {
   serializeSolution,
   vectorDocumentToSpecGraph,
   verifyCadDocument,
+  verifyExcelWorkbook,
   verifyMarkdownDocument,
   verifyPdfDocument,
   verifyRasterDocument,
   verifyVectorDocument,
   type CadTemplateId,
+  type ExcelTemplateId,
   type LeanUISolution,
   type MarkdownTemplateId,
   type NativeOptLevel,
@@ -1713,6 +1722,72 @@ async function main() {
       console.log(`  Verification: ${report.summary}`);
       if (mdOut) console.log(`  → Wrote GFM Markdown to ${resolve(mdOut)}`);
       if (htmlOut) console.log(`  → Wrote Standalone HTML5 to ${resolve(htmlOut)}`);
+      if (pdfOut && pdfBytes) console.log(`  → Wrote Binary PDF 1.7 (${pdfBytes.length} bytes) to ${resolve(pdfOut)}`);
+      if (ttlOut) console.log(`  → Wrote RDF Turtle to ${resolve(ttlOut)}`);
+      if (leanOut) console.log(`  → Wrote Lean 4 spec to ${resolve(leanOut)}`);
+    }
+    if (!report.ok) process.exit(1);
+    return;
+  }
+  if (rawArgv[0] === 'excel' || rawArgv[0] === 'xlsx') {
+    const templateArg = (rawArgv[1] && !rawArgv[1].startsWith('--') ? rawArgv[1] : 'financial_pnl_model') as ExcelTemplateId;
+    const xlsxIdx = rawArgv.indexOf('--xlsx');
+    const xlsxOut = xlsxIdx >= 0 ? rawArgv[xlsxIdx + 1] : undefined;
+    const csvIdx = rawArgv.indexOf('--csv');
+    const csvOut = csvIdx >= 0 ? rawArgv[csvIdx + 1] : undefined;
+    const pdfIdx = rawArgv.indexOf('--pdf');
+    const pdfOut = pdfIdx >= 0 ? rawArgv[pdfIdx + 1] : undefined;
+    const ttlIdx = rawArgv.indexOf('--ttl');
+    const ttlOut = ttlIdx >= 0 ? rawArgv[ttlIdx + 1] : undefined;
+    const leanIdx = rawArgv.indexOf('--lean');
+    const leanOut = leanIdx >= 0 ? rawArgv[leanIdx + 1] : undefined;
+    const doRepair = rawArgv.includes('--repair');
+    const asJson = rawArgv.includes('--json');
+
+    let wb = createExcelWorkbookFromTemplate(templateArg);
+    let fixes: string[] = [];
+    if (doRepair) {
+      const res = autoRepairExcelWorkbook(wb);
+      wb = res.workbook;
+      fixes = res.fixes;
+    }
+    const report = verifyExcelWorkbook(wb);
+    const xlsxBytes = encodeExcelWorkbookToXlsxBytes(wb);
+    const xlsxInspection = inspectXlsxBinary(xlsxBytes);
+    const csv = exportExcelSheetToCsv(wb, wb.activeSheetIndex);
+    const graph = excelWorkbookToSpecGraph(wb);
+    const pdfBytes = pdfOut ? encodePdfDocumentToBytes(excelWorkbookToPdfDocument(wb)) : undefined;
+
+    if (xlsxOut) { mkdirSync(dirname(resolve(xlsxOut)), { recursive: true }); writeFileSync(resolve(xlsxOut), xlsxBytes); }
+    if (csvOut) { mkdirSync(dirname(resolve(csvOut)), { recursive: true }); writeFileSync(resolve(csvOut), csv, 'utf8'); }
+    if (pdfOut && pdfBytes) { mkdirSync(dirname(resolve(pdfOut)), { recursive: true }); writeFileSync(resolve(pdfOut), pdfBytes); }
+    if (ttlOut) { mkdirSync(dirname(resolve(ttlOut)), { recursive: true }); writeFileSync(resolve(ttlOut), report.ontology.rdfTurtle, 'utf8'); }
+    if (leanOut) { mkdirSync(dirname(resolve(leanOut)), { recursive: true }); writeFileSync(resolve(leanOut), report.lean4Spec, 'utf8'); }
+
+    if (asJson) {
+      console.log(JSON.stringify({
+        template: templateArg,
+        title: wb.title,
+        sheets: wb.sheets.length,
+        cellCount: report.cellCount,
+        formulaCount: report.formulaCount,
+        namedRangeCount: Object.keys(wb.namedRanges).length,
+        chartCount: wb.charts.length,
+        xlsxBytes: xlsxBytes.length,
+        xlsxInspection,
+        graphNodes: graph.nodes.length,
+        provedCount: report.provedCount,
+        ok: report.ok,
+        fixes,
+        summary: report.summary
+      }, null, 2));
+    } else {
+      console.log(`\n[LeanUI Dual-Mode Microsoft Excel Studio] ${wb.title} (OOXML .xlsx)`);
+      console.log(`  Sheets: ${wb.sheets.length} | Cells: ${report.cellCount} | Formulas: ${report.formulaCount} | Named Ranges: ${Object.keys(wb.namedRanges).length} | Charts: ${wb.charts.length}`);
+      console.log(`  OOXML Archive: ${xlsxBytes.length} bytes (${xlsxInspection.entryCount} parts · valid=${xlsxInspection.valid})`);
+      console.log(`  Verification: ${report.summary}`);
+      if (xlsxOut) console.log(`  → Wrote Binary OOXML .xlsx (${xlsxBytes.length} bytes) to ${resolve(xlsxOut)}`);
+      if (csvOut) console.log(`  → Wrote Active Sheet CSV to ${resolve(csvOut)}`);
       if (pdfOut && pdfBytes) console.log(`  → Wrote Binary PDF 1.7 (${pdfBytes.length} bytes) to ${resolve(pdfOut)}`);
       if (ttlOut) console.log(`  → Wrote RDF Turtle to ${resolve(ttlOut)}`);
       if (leanOut) console.log(`  → Wrote Lean 4 spec to ${resolve(leanOut)}`);

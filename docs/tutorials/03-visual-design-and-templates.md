@@ -4,7 +4,7 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 
 <!-- screen: track-design-canvas | Track 3 Live Studio Screen · Vector Design Split, Artboards, Tokens & Figma Export -->
 
-## Included Feature Tutorials (10 Modules)
+## Included Feature Tutorials (11 Modules)
 
 1. **WYSIWYG Vector Design Canvas** (6 steps · 5 showcase beats · `beginner`)
 2. **Side-by-Side Graph | Design Split** (6 steps · 5 showcase beats · `beginner`)
@@ -16,6 +16,7 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 8. **Dual-Mode 2D & 3D AutoCAD Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `beginner`)
 9. **Dual-Mode PDF 1.7 / PDF/A-2b Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `intermediate`)
 10. **Dual-Mode Markdown Studio (GFM WYSIWYG / Source ⇄ Graph)** (6 steps · 5 showcase beats · `intermediate`)
+11. **Dual-Mode Microsoft Excel Studio: Live Formula Engine, Charts & Graph ⇄ Workbook Split** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -926,4 +927,107 @@ Export lossless `.md`, XSS-safe standalone `.html`, or click `⬇ .pdf` to compi
 
 - **Pro Tip:** Use `Source | Preview` mode when editing complex tables or Mermaid flowcharts so you see live rendered output beside raw GFM.
 - **Pro Tip:** Click `⬇ .pdf` to generate an archival PDF/A-2b document straight from your Markdown outline.
+
+---
+
+## 11. Dual-Mode Microsoft Excel Studio: Live Formula Engine, Charts & Graph ⇄ Workbook Split
+
+> **Author multi-sheet ECMA-376 OpenXML (.xlsx) financial models with 30+ live Excel functions, embedded SVG charts, conditional formatting, and 100% lossless Graph ⇄ Workbook sync**
+> **Difficulty:** `intermediate` · **Estimated Time:** `8 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Dual-Mode Microsoft Excel Studio for authoring, evaluating, and exporting verified ECMA-376 OpenXML (`.xlsx`) workbooks with 30+ live Excel functions, embedded SVG charts, CSV/PDF 1.7 export, and 100% lossless bidirectional Graph ⇄ Excel sync.
+
+**When to use:** Use whenever building financial models, BOM inventories, KPI scorecards, or auditing imported `.xlsx`/`.csv` spreadsheets with formal DAG verification.
+
+### Key Concepts
+
+- **Pure-TS OOXML `.xlsx` Codec:** Encodes and decodes real PKZIP ECMA-376 SpreadsheetML archives (`[Content_Types].xml`, `xl/workbook.xml`, `xl/worksheets/sheet*.xml`, `xl/sharedStrings.xml`, `xl/styles.xml`) with zero external dependencies.
+- **Lossless Graph ⇄ Excel Sync:** `excelWorkbookToSpecGraph` projects sheets, cells, formula dependency wires, charts, and invariants into the Studio Node Graph; `specGraphToExcelWorkbook` reconstructs the exact workbook losslessly.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open Dual-Mode Microsoft Excel Studio
+
+Click `📊 Excel` in the top stage bar to open the verified Financial P&L Model workbook with two worksheets (`P&L Summary` and `Assumptions`), live formula evaluation, conditional formatting, and embedded SVG charts.
+
+- **What:** Zero-DOM ECMA-376 OpenXML (.xlsx) spreadsheet editor with live formula recalculation and embedded charts.
+- **Why:** Traditional spreadsheets break silently with circular references, `#DIV/0!`, or stale copies; LeanUI models every workbook as a typed, verifiable DAG.
+- **How:** Powered by `@leanui/core/excel-studio` (`createExcelWorkbookFromTemplate` + `evaluateExcelWorkbook`).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Switch between Financial P&L Model, Inventory & BOM Tracker, Project KPI Scorecard, and Blank Workbook from the top selector.
+
+<!-- screen: excel-studio-wysiwyg | Dual-Mode Microsoft Excel Studio — Live Financial P&L Model, Formula Bar, Embedded SVG Charts & 10/10 Lean 4 QED -->
+
+#### Step 2: Edit Formulas with Live Dependency Recalculation
+
+Click any cell (such as `B4` or `F4`) and edit its value or Excel formula in the `fx` Formula Bar (`=SUM(B4:E4)`, `=IF(...)`, `=VLOOKUP(...)`, cross-sheet `Assumptions!B3`, or Named Ranges like `TaxRate`).
+
+- **What:** 30+ built-in Excel functions with real-time topological DAG evaluation and cycle detection.
+- **Why:** Every downstream total, margin percentage, tax expense, and chart bar updates deterministically in milliseconds.
+- **How:** Press Enter in `#xsFormulaInput` or click `∑ SUM` / `μ AVG` to commit an undoable workbook snapshot.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click `fx` in the toolbar to toggle raw formula inspection across every cell.
+
+#### Step 3: Manage Worksheets, Named Ranges & Conditional Rules
+
+Use the bottom sheet tabs or the `☰ Sheets` inspector to switch between `P&L Summary` and `Assumptions`, inspect Named Ranges (`TaxRate`, `QuarterlyRevenue`), and toggle conditional formatting highlights.
+
+- **What:** Multi-sheet workbook navigation with live conditional formatting (`gt`, `lt`, `gte`, `lte`, `eq`, `contains`).
+- **Why:** Separating driver assumptions from financial outputs makes models auditable and reusable.
+- **How:** Switch tabs via `[data-xl-tab-idx]` or click `+` to add a new worksheet.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Toggle a conditional formatting rule in `☰ Sheets` to watch highlight cells update live.
+
+#### Step 4: Format Cells, Number Styles & Trace Precedents
+
+Open the `◈ Cell` right inspector tab to adjust number format (`currency`, `percent`, `integer`, `number`, `date`), bold weight, alignment, and inspect live formula precedents & dependents.
+
+- **What:** Non-destructive cell formatting plus exact precedent/dependent cell-reference tracing.
+- **Why:** Tracing precedents immediately explains how any KPI cell is derived across sheets.
+- **How:** Backed by `evaluateExcelWorkbook` dependency graphs (`deps` and `dependents`).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Select a formula cell like `F10` (Net Profit) and view its exact precedent cells in `◈ Cell`.
+
+#### Step 5: Open Live Side-by-Side Graph ⇄ Excel Split
+
+Click `◫ Graph ⇄ Excel` to project every worksheet, formula dependency edge, Named Range, chart, and Lean 4 invariant into the Studio Node Graph side-by-side with the live spreadsheet.
+
+- **What:** 100% lossless bidirectional synchronization (`excelWorkbookToSpecGraph` ↔ `specGraphToExcelWorkbook`).
+- **Why:** Visualizing spreadsheet formula dependencies as a procedural node graph exposes architecture bottlenecks and lets LeanUI verify workbook invariants natively.
+- **How:** Click `#xsToggleSplitBtn` to open `excel_split` mode and drag the center resizer handle.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Inspect the synced workbook DAG nodes on the left alongside the live spreadsheet on the right.
+
+<!-- screen: excel-studio-graph-split | Side-by-Side Procedural Node Graph ⇄ Microsoft Excel Split — Lossless Bidirectional Formula DAG Sync -->
+
+#### Step 6: Export Real Binary .xlsx, CSV & PDF 1.7 Reports
+
+Click `⬇ .xlsx` to download a genuine ECMA-376 PKZIP OpenXML workbook that opens directly in Microsoft Excel, `⬇ .csv` for active-sheet CSV, `⬇ .pdf` for an ISO 32000-1 PDF 1.7 executive report, or `⬆ Import` to load external `.xlsx`/`.csv` files.
+
+- **What:** Zero-dependency pure-TS PKZIP + OpenXML SpreadsheetML binary encoder/decoder and Excel → PDF 1.7 compiler.
+- **Why:** Real binary `.xlsx` interoperability ensures zero vendor lock-in while preserving formal verification.
+- **How:** Powered by `encodeExcelWorkbookToXlsxBytes`, `decodeXlsxBytesToWorkbook`, and `excelWorkbookToPdfDocument`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Export `.xlsx` or `.pdf` directly from the Excel Studio toolbar.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 📊 Microsoft Excel Studio with the verified Financial P&L Model | `#stageExcelBtn` | 1800ms |
+| 2 | Inspect the live fx Formula Bar and 30+ Excel function evaluator | `#xsFormulaInput` | 1800ms |
+| 3 | Inspect embedded SVG charts and bottom multi-sheet tabs | `.xs-sheet-tabs` | 1800ms |
+| 4 | Switch to ◫ Graph ⇄ Excel Split for live Formula DAG synchronization | `#xsToggleSplitBtn` | 2200ms |
+| 5 | Export real binary ECMA-376 .xlsx or ISO 32000-1 PDF 1.7 reports | `#xsExportXlsxBtn` | 1700ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Ctrl/Cmd + Z / Y` | Undo / Redo workbook edits (40-step snapshot stack) |
+| `Arrow Keys / Enter / Tab` | Navigate spreadsheet grid and commit Formula Bar edits |
+| `Ctrl + ~` | Toggle formula display mode (`fx`) across the grid |
+
+- **Pro Tip:** Use Named Ranges (e.g. `TaxRate`, `QuarterlyRevenue`) inside formulas so both Excel and the Lean 4 verifier keep semantic intent explicit.
+- **Pro Tip:** Switch between the 4 built-in templates (`Financial P&L Model`, `Inventory & BOM Tracker`, `Project KPI Scorecard`, `Blank Workbook`) from the top-left selector.
 
