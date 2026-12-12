@@ -4,7 +4,7 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 
 <!-- screen: track-proofs-math | Track 5 Live Studio Screen · Typeset Math Proof Workbench, Gentzen Trees & Lean 4 WASM -->
 
-## Included Feature Tutorials (10 Modules)
+## Included Feature Tutorials (11 Modules)
 
 1. **Formal Proofs & Math Notation Workbench** (6 steps · 5 showcase beats · `intermediate`)
 2. **Proof Trees, Blueprint, Infoview & Lean 4 Kernel** (6 steps · 5 showcase beats · `intermediate`)
@@ -16,6 +16,7 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 8. **DXF & Binary DWG Interop, Destructive Modify & Lean 4 CAD Proofs** (6 steps · 5 showcase beats · `intermediate`)
 9. **Reusable Semantic & Ontology Analysis (OWL 2 / RDFS / SHACL)** (6 steps · 5 showcase beats · `intermediate`)
 10. **PDF AcroForms, OWL 2 / PDF/UA Ontology & 10 Lean 4 Proofs** (6 steps · 5 showcase beats · `advanced`)
+11. **Markdown OWL 2 Ontology, XSS Safety & 10 Lean 4 Proofs** (6 steps · 5 showcase beats · `advanced`)
 
 ---
 
@@ -881,4 +882,103 @@ Run `leanui pdf technical_spec_report --pdf out.pdf --svg page1.svg --ttl out.tt
 
 - **Pro Tip:** Run `leanui pdf technical_spec_report --pdf out.pdf --lean out.lean && lean out.lean` to verify both the binary PDF and its Lean 4 proof in CI.
 - **Pro Tip:** Switch the OWL tab between PDF/UA Knowledge Graph and LeanUI Core Graph to inspect cross-domain semantic consistency.
+
+---
+
+## 11. Markdown OWL 2 Ontology, XSS Safety & 10 Lean 4 Proofs
+
+> **Prove WCAG monotonic headings, unique slugs, XSS-safe URLs, rectangular GFM tables & OWL 2 consistency with 1-click Auto-Repair.**
+> **Difficulty:** `advanced` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Formal Lean 4 Markdown verification (10/10 QED), reusable OWL 2 / SHACL semantic ontology analysis, XSS URL safety enforcement, 1-click Auto-Repair, CLI (`leanui markdown` / `leanui md`), and 5 Rule 11 MCP tools.
+
+**When to use:** Use whenever auditing engineering RFCs, documentation portals, or imported Markdown files for WCAG outlines, anchor integrity, XSS safety, and Lean 4 certification.
+
+### Key Concepts
+
+- **10 Formal Markdown + OWL Theorems:** Verifies frontmatter, single H1, monotonic heading levels, unique slugs, image alt-text, valid anchors/footnotes, XSS-safe URLs, tagged code fences, rectangular tables, and OWL consistency.
+- **1-Click Auto-Repair & Lean 4 Kernel Cert:** Deterministically fixes broken Markdown files and emits a standalone `.lean` certificate verified by Lean 4.14.0.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Prove Single H1, Monotonic Headings & Unique Anchor Slugs
+
+LeanUI continuously verifies `md_single_h1_root`, `md_heading_hierarchy_monotonic` (zero H1→H3 jumps), and `md_unique_heading_slugs` across every Markdown document.
+
+- **What:** Automated WCAG outline soundness checked mathematically on every edit.
+- **Why:** Prevents broken screen-reader outlines and colliding GitHub `#anchor` fragment links.
+- **How:** Open `λ 10/10` to inspect live theorem statuses and formulas.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Edit any heading level in `◈ Props` to watch the theorem pill react in real time.
+
+#### Step 2: Enforce XSS-Safe URLs, Alt-Text, Tagged Code & Rectangular Tables
+
+Theorems `md_safe_url_schemes`, `md_images_have_alt_text`, `md_internal_links_valid`, `md_code_fences_tagged`, and `md_tables_rectangular` guarantee clean, secure Markdown before publishing.
+
+- **What:** Five structural, security, and accessibility theorems verified continuously.
+- **Why:** Blocks `javascript:` XSS links, missing alt-text, broken `[^footnote]` citations, untagged code blocks, and ragged GFM tables.
+- **How:** Every theorem maps directly to a decidable Lean 4 certificate field.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** All links rendered in HTML preview automatically neutralize unsafe schemes.
+
+#### Step 3: Explore Reusable OWL 2 / SHACL Markdown Knowledge Graph
+
+Open `🕸 OWL` to inspect inferred `md:SectionHeading`, `md:CodeBlock`, `md:TableBlock`, `md:FigureBlock`, and `md:FootnoteDef` hierarchies, filter `md:inSection` / `md:linksToHeading` triples, or toggle to `LeanUI Core Graph`.
+
+- **What:** Full semantic analysis powered by `@leanui/core/ontology` with RDF Turtle (`.ttl`) and JSON-LD export.
+- **Why:** Turns engineering docs into queryable, SHACL-validated knowledge graphs.
+- **How:** Switch live between `Markdown KG` and `LeanUI Core Graph` inside the OWL tab.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Filter `md:citesFootnote` to inspect citation links across your document.
+
+#### Step 4: Run 1-Click Formal Auto-Repair to Restore 10/10 QED
+
+Click `✨ Auto-Repair` inside `λ 10/10` to fix missing frontmatter, duplicate H1s, skipped heading levels, duplicate slugs, missing alt-text, broken anchors, unsafe URLs, untagged fences, and ragged table rows automatically.
+
+- **What:** Deterministic `autoRepairMarkdownDocument()` solver restoring 10/10 QED compliance.
+- **Why:** Makes importing messy external Markdown files effortless and safe.
+- **How:** Repairs all structural, security, and accessibility defects in a single atomic pass.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Import any external README via `⬆ Import` and hit `✨ Auto-Repair` to upgrade it to 10/10 QED.
+
+#### Step 5: Inspect & Export Machine-Checked Lean 4.14.0 Proofs
+
+Inspect the generated Lean 4 specification preview inside `λ 10/10` and click `⬇ .lean` to download a standalone certificate verifiable directly by `lean`.
+
+- **What:** Complete Lean 4.14.0 certificate with zero unproven axioms proving all 10 Markdown invariants.
+- **Why:** Brings formal verification rigor to every engineering specification and doc portal.
+- **How:** Generated by `generateMarkdownLean4Spec()` and checked by `lean <doc>.lean`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Watch the green `✓ 10/10 QED` badge stay verified as you edit in WYSIWYG or Source mode.
+
+<!-- screen: markdown-studio-ontology-lean4 | Live Source | Preview Split, Reusable OWL 2 / SHACL Markdown Ontology & 10 Formal Lean 4 Proofs -->
+
+#### Step 6: Automate Verified Markdown Pipelines via CLI & 5 MCP Tools
+
+Run `leanui markdown architecture_rfc --md out.md --html out.html --pdf out.pdf --ttl out.ttl --lean out.lean` in CI, or call the 5 `leanui_markdown_*` MCP tools (135 total tools) from AI agents.
+
+- **What:** Full headless CLI and Rule 11 MCP Server parity across parsing, editing, auditing, multi-format export, and Graph sync.
+- **Why:** Enables CI doc-quality gates and automated RFC/PDF publishing pipelines.
+- **How:** Powered by the exact same zero-DOM `@leanui/core/markdown-studio` package.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Pass `--repair --json` to `leanui md` for automated CI self-healing checks.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 📝 MD Studio and switch to the 🕸 OWL Semantic Ontology tab | `[data-ms-tab="ontology"]` | 1900ms |
+| 2 | Inspect inferred Markdown OWL classes and SHACL consistency | `.ms-right-body` | 1900ms |
+| 3 | Open λ 10/10 Proofs to verify all 10 formal Markdown theorems | `[data-ms-tab="proofs"]` | 2100ms |
+| 4 | Inspect the generated Lean 4.14.0 specification preview | `.ms-lean-preview` | 1900ms |
+| 5 | Export the Lean 4 certificate directly with ⬇ .lean | `#msExportLeanBtn` | 1600ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `✓ 10/10 QED Pill` | Open the 10-theorem Lean 4 Proofs & Auto-Repair inspector |
+
+- **Pro Tip:** Run `leanui md architecture_rfc --pdf out.pdf --lean out.lean && lean out.lean` in CI to produce a formally certified PDF straight from Markdown.
+- **Pro Tip:** Switch the OWL tab between `Markdown KG` and `LeanUI Core Graph` to query cross-domain semantic relationships.
 

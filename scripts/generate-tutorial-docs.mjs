@@ -91,7 +91,10 @@ const STEP_SCREENS = {
   onto_1_open: { id: 'cad-studio-ontology-lean4', cap: 'Reusable OWL 2 RL / RDFS / SHACL Semantic Ontology Engine & Lean 4 CAD Verification (10/10 QED)' },
   pdf_wg_1_open: { id: 'pdf-studio-wysiwyg', cap: 'Dual-Mode PDF 1.7 / PDF/A-2b Studio — Multi-Page Print WYSIWYG, 16 Tools, OCG Layers & 10/10 Lean 4 QED' },
   pdf_wg_5_split: { id: 'pdf-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ Multi-Page PDF Split — Lossless Bidirectional Document DAG Sync' },
-  pdf_fx_5_lean4: { id: 'pdf-studio-ontology-lean4', cap: 'Reusable OWL 2 / SHACL PDF/UA Document Ontology & 10 Formal Lean 4 PDF Proofs (0 Sorry)' }
+  pdf_fx_5_lean4: { id: 'pdf-studio-ontology-lean4', cap: 'Reusable OWL 2 / SHACL PDF/UA Document Ontology & 10 Formal Lean 4 PDF Proofs (0 Sorry)' },
+  md_wg_1_open: { id: 'markdown-studio-wysiwyg', cap: 'Dual-Mode Markdown Studio — WYSIWYG RFC-042 Document, 14 GFM Block Tools, Outline & 10/10 Lean 4 QED' },
+  md_wg_5_split: { id: 'markdown-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ Markdown Split — Lossless Bidirectional AST DAG Sync' },
+  md_pr_5_lean4: { id: 'markdown-studio-ontology-lean4', cap: 'Live Source | Preview Split, Reusable OWL 2 / SHACL Markdown Ontology & 10 Formal Lean 4 Proofs' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

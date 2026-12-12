@@ -36,6 +36,8 @@ export type TutorialStageModeId =
   | 'cad_split'
   | 'pdf'
   | 'pdf_split'
+  | 'markdown'
+  | 'markdown_split'
   | 'code'
   | 'spatial_canvas'
   | 'appflow'
@@ -77,6 +79,8 @@ export const REQUIRED_TUTORIAL_STAGE_MODES: readonly TutorialStageModeId[] = [
   'cad_split',
   'pdf',
   'pdf_split',
+  'markdown',
+  'markdown_split',
   'code',
   'spatial_canvas',
   'appflow',

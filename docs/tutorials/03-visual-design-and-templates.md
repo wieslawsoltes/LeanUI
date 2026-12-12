@@ -4,7 +4,7 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 
 <!-- screen: track-design-canvas | Track 3 Live Studio Screen · Vector Design Split, Artboards, Tokens & Figma Export -->
 
-## Included Feature Tutorials (9 Modules)
+## Included Feature Tutorials (10 Modules)
 
 1. **WYSIWYG Vector Design Canvas** (6 steps · 5 showcase beats · `beginner`)
 2. **Side-by-Side Graph | Design Split** (6 steps · 5 showcase beats · `beginner`)
@@ -15,6 +15,7 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 7. **Dual-Mode Raster Graphics Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `beginner`)
 8. **Dual-Mode 2D & 3D AutoCAD Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `beginner`)
 9. **Dual-Mode PDF 1.7 / PDF/A-2b Studio (WYSIWYG ⇄ Procedural Graph)** (6 steps · 5 showcase beats · `intermediate`)
+10. **Dual-Mode Markdown Studio (GFM WYSIWYG / Source ⇄ Graph)** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -823,4 +824,106 @@ Click `⬇ .pdf` to download a real ISO 32000-1 binary `.pdf` openable in Adobe 
 
 - **Pro Tip:** Enable BLEED and MARGINS toggles in the PDF statusbar to verify print-press safe zones visually.
 - **Pro Tip:** Use ✒ +Vec to pull any verified Vector Studio illustration onto your current PDF page as native PDF vectors.
+
+---
+
+## 10. Dual-Mode Markdown Studio (GFM WYSIWYG / Source ⇄ Graph)
+
+> **Author CommonMark + GFM documents with Frontmatter, Mermaid, Math, Non-Destructive Publishing FX & live Procedural Graph split.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Obsidian / Typora / GFM–class Dual-Mode Markdown Studio featuring WYSIWYG, Source | Preview, and Raw `.md` modes, 14 GFM block tools, YAML frontmatter, non-destructive publishing transforms, direct Markdown → PDF 1.7 compilation, and 100% lossless Procedural Graph sync.
+
+**When to use:** Use whenever writing verified RFCs, technical guides, API docs, or release changelogs with guaranteed heading hierarchy, anchor integrity, and multi-format export.
+
+### Key Concepts
+
+- **Dual-Mode Graph ⇄ Markdown Sync:** Projects YAML frontmatter, section hierarchy, blocks, transforms, and Lean 4 invariants into LeanUI SpecGraph nodes and round-trips losslessly.
+- **Direct Markdown → PDF 1.7 Bridge:** Compiles Markdown documents directly into real ISO 32000-1 binary PDFs with bookmarks and 10/10 QED.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open 📝 MD Studio (CommonMark + GFM WYSIWYG)
+
+Click `📝 MD` in the top stage bar to open LeanUI’s Obsidian / Typora–class Markdown Studio loaded with RFC-042.
+
+- **What:** Zero-DOM reusable Markdown AST engine with YAML frontmatter, GitHub alert callouts, tables, checklists, Mermaid diagrams, and display math.
+- **Why:** Keeps technical specifications, RFCs, and API documentation formally verified and synchronized with live LeanUI graphs.
+- **How:** Powered by `@leanui/core/markdown-studio` (`parseMarkdownToDocument` + `renderMarkdownToHtml`).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Switch between RFC-042 Spec, SDK & MCP API, Release Notes, and Blank .md from the top template selector.
+
+<!-- screen: markdown-studio-wysiwyg | Dual-Mode Markdown Studio — WYSIWYG RFC-042 Document, 14 GFM Block Tools, Outline & 10/10 Lean 4 QED -->
+
+#### Step 2: Insert Structured GFM Blocks from the 14-Tool Left Rail
+
+Click any tool on the left rail (`H1`, `H2`, `H3`, `¶`, `</>`, `❝`, `☑`, `⊞`, `⬡`, `∑`, `🖼`, `—`, `¹`) to insert headings, callouts, interactive task checklists, GFM tables, Mermaid diagrams, or LaTeX math.
+
+- **What:** 11 typed Markdown AST block kinds with interactive task checkbox toggling right inside WYSIWYG preview.
+- **Why:** Eliminates syntax guesswork while maintaining 100% lossless CommonMark + GFM serialization.
+- **How:** Every edit records a snapshot on the 40-step Undo/Redo stack (`Ctrl+Z` / `Ctrl+Y`).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click any task checkbox directly in the article to toggle `- [x]` ↔ `- [ ]` live.
+
+#### Step 3: Switch Between WYSIWYG, Source | Preview Split & Raw `.md`
+
+Use the view mode selector in the topbar to switch effortlessly between clean `WYSIWYG`, side-by-side `Source | Preview`, and full `Raw .md` editing.
+
+- **What:** Three synchronized authoring perspectives over a single canonical Markdown AST.
+- **Why:** Lets you write fast in raw Markdown syntax while instantly inspecting rendered tables, alerts, and Auto-TOC.
+- **How:** Edits in the raw `.md` textarea re-parse cleanly via `syncFromRawMarkdown()`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Try `Source | Preview` to see YAML frontmatter and rendered HTML side-by-side.
+
+#### Step 4: Edit Frontmatter, Outline & Non-Destructive Publishing FX
+
+Use `☰ Outline` for live heading navigation & YAML frontmatter editing, and `◈ Props` to toggle non-destructive Auto-TOC, Auto Section Numbering, Reading Time Banner, and Reference Links Appendix.
+
+- **What:** Non-destructive publishing filters that enhance rendered HTML and exports without mutating your Markdown source blocks.
+- **Why:** Lets you publish numbered RFCs or clean draft-stripped releases in one click.
+- **How:** Toggle any transform ON/OFF inside the `◈ Props` tab.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Toggle `Auto Section Numbering` ON to prepend `1.`, `2.`, `2.1` dynamically across every section heading.
+
+#### Step 5: Toggle ◫ Graph ⇄ MD Live Bidirectional Procedural Split
+
+Click `◫ Graph ⇄ MD` in the topbar to open the live Procedural Markdown Node Graph side-by-side with your document.
+
+- **What:** 100% lossless bidirectional synchronization (`markdownDocumentToSpecGraph` ↔ `specGraphToMarkdownDocument`).
+- **Why:** Visualizes document headings, sections, blocks, transforms, and formal invariants as a verified LeanUI DAG.
+- **How:** Inserting blocks or switching templates updates the Studio Graph with 0 verifier errors.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Drag the split divider handle to balance canvas and article widths.
+
+<!-- screen: markdown-studio-graph-split | Side-by-Side Procedural Node Graph ⇄ Markdown Split — Lossless Bidirectional AST DAG Sync -->
+
+#### Step 6: Export `.md`, Standalone HTML5 & Direct Binary PDF 1.7
+
+Export lossless `.md`, XSS-safe standalone `.html`, or click `⬇ .pdf` to compile your Markdown straight through LeanUI’s ISO 32000-1 Binary PDF 1.7 engine with bookmarks and running headers!
+
+- **What:** Unified multi-format publishing directly from the Markdown AST with zero external dependencies.
+- **Why:** Turns a single verified RFC into web docs, GitHub READMEs, and archival print PDFs in one click.
+- **How:** Backed by `serializeMarkdownDocument`, `renderMarkdownToHtml`, and `markdownDocumentToPdfDocument`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click `⬆ Import` to bring any external `.md` file into LeanUI for instant 10-theorem auditing.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open 📝 MD Studio with the verified RFC-042 Markdown document | `#stageMarkdownBtn` | 1800ms |
+| 2 | Inspect the YAML Frontmatter, Heading Outline & AST Blocks | `.ms-right-rail` | 1900ms |
+| 3 | Toggle ◫ Graph ⇄ MD live bidirectional procedural split mode | `#msToggleSplitBtn` | 2200ms |
+| 4 | Return to full Markdown Studio and open Non-Destructive Publishing FX | `[data-ms-tab="props"]` | 1900ms |
+| 5 | Compile directly to Binary PDF 1.7 or standalone HTML5 from the topbar | `#msExportPdfBtn` | 1700ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Ctrl/Cmd+Z / Ctrl/Cmd+Y` | 40-Step Markdown Undo / Redo (restores selection) |
+| `Delete / Backspace` | Delete Selected Markdown Block |
+
+- **Pro Tip:** Use `Source | Preview` mode when editing complex tables or Mermaid flowcharts so you see live rendered output beside raw GFM.
+- **Pro Tip:** Click `⬇ .pdf` to generate an archival PDF/A-2b document straight from your Markdown outline.
 

@@ -2316,5 +2316,236 @@ export const JETBRAINS_TUTORIALS: readonly FeatureTutorialModule[] = [
       { id: 'pdf_fx_b4', caption: 'Inspect the sorry-free Lean 4 specification preview', targetSelector: '.ps-lean-preview', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.ps-lean-preview' }] },
       { id: 'pdf_fx_b5', caption: 'Export the Lean 4 certificate directly with ⬇ .lean', targetSelector: '#psExportLeanBtn', durationMs: 1600, cursorClick: false, actions: [{ kind: 'pulse', selector: '#psExportLeanBtn' }] }
     ]
+  },
+  {
+    id: 'markdown_studio_wysiwyg_and_graph_split',
+    title: 'Dual-Mode Markdown Studio (GFM WYSIWYG / Source ⇄ Graph)',
+    shortTitle: 'Markdown Studio',
+    tagline: 'Author CommonMark + GFM documents with Frontmatter, Mermaid, Math, Non-Destructive Publishing FX & live Procedural Graph split.',
+    category: 'design',
+    difficulty: 'intermediate',
+    estimatedMinutes: 7,
+    order: 52,
+    stageModes: ['markdown', 'markdown_split'],
+    learningPresetKey: 'counter',
+    tags: ['markdown', 'gfm', 'commonmark', 'frontmatter', 'mermaid', 'math', 'toc', 'pdf', 'wysiwyg', 'graph', 'lean4'],
+    steps: [
+      {
+        id: 'md_wg_1_open',
+        title: 'Open 📝 MD Studio (CommonMark + GFM WYSIWYG)',
+        body: 'Click `📝 MD` in the top stage bar to open LeanUI’s Obsidian / Typora–class Markdown Studio loaded with RFC-042.',
+        what: 'Zero-DOM reusable Markdown AST engine with YAML frontmatter, GitHub alert callouts, tables, checklists, Mermaid diagrams, and display math.',
+        why: 'Keeps technical specifications, RFCs, and API documentation formally verified and synchronized with live LeanUI graphs.',
+        how: 'Powered by `@leanui/core/markdown-studio` (`parseMarkdownToDocument` + `renderMarkdownToHtml`).',
+        targetSelector: '#stageMarkdownBtn, #markdownStage',
+        placement: 'bottom',
+        tryItLabel: 'Open 📝 MD Studio',
+        tryItActions: [{ kind: 'click', selector: '#stageMarkdownBtn' }],
+        liveAppHint: 'Switch between RFC-042 Spec, SDK & MCP API, Release Notes, and Blank .md from the top template selector.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'click', selector: '#stageMarkdownBtn' }]
+      },
+      {
+        id: 'md_wg_2_blocks',
+        title: 'Insert Structured GFM Blocks from the 14-Tool Left Rail',
+        body: 'Click any tool on the left rail (`H1`, `H2`, `H3`, `¶`, `</>`, `❝`, `☑`, `⊞`, `⬡`, `∑`, `🖼`, `—`, `¹`) to insert headings, callouts, interactive task checklists, GFM tables, Mermaid diagrams, or LaTeX math.',
+        what: '11 typed Markdown AST block kinds with interactive task checkbox toggling right inside WYSIWYG preview.',
+        why: 'Eliminates syntax guesswork while maintaining 100% lossless CommonMark + GFM serialization.',
+        how: 'Every edit records a snapshot on the 40-step Undo/Redo stack (`Ctrl+Z` / `Ctrl+Y`).',
+        targetSelector: '.ms-tool-rail, #markdownStage',
+        placement: 'right',
+        liveAppHint: 'Click any task checkbox directly in the article to toggle `- [x]` ↔ `- [ ]` live.',
+        prepareActions: [{ kind: 'click', selector: '#stageMarkdownBtn' }]
+      },
+      {
+        id: 'md_wg_3_modes',
+        title: 'Switch Between WYSIWYG, Source | Preview Split & Raw `.md`',
+        body: 'Use the view mode selector in the topbar to switch effortlessly between clean `WYSIWYG`, side-by-side `Source | Preview`, and full `Raw .md` editing.',
+        what: 'Three synchronized authoring perspectives over a single canonical Markdown AST.',
+        why: 'Lets you write fast in raw Markdown syntax while instantly inspecting rendered tables, alerts, and Auto-TOC.',
+        how: 'Edits in the raw `.md` textarea re-parse cleanly via `syncFromRawMarkdown()`.',
+        targetSelector: '#msViewModeSelect, #markdownStage',
+        placement: 'bottom',
+        liveAppHint: 'Try `Source | Preview` to see YAML frontmatter and rendered HTML side-by-side.',
+        prepareActions: [{ kind: 'click', selector: '#stageMarkdownBtn' }]
+      },
+      {
+        id: 'md_wg_4_fx',
+        title: 'Edit Frontmatter, Outline & Non-Destructive Publishing FX',
+        body: 'Use `☰ Outline` for live heading navigation & YAML frontmatter editing, and `◈ Props` to toggle non-destructive Auto-TOC, Auto Section Numbering, Reading Time Banner, and Reference Links Appendix.',
+        what: 'Non-destructive publishing filters that enhance rendered HTML and exports without mutating your Markdown source blocks.',
+        why: 'Lets you publish numbered RFCs or clean draft-stripped releases in one click.',
+        how: 'Toggle any transform ON/OFF inside the `◈ Props` tab.',
+        targetSelector: '[data-ms-tab="props"], #markdownStage',
+        placement: 'left',
+        tryItLabel: 'Open Props & Publishing FX Tab',
+        tryItActions: [{ kind: 'click', selector: '[data-ms-tab="props"]' }],
+        liveAppHint: 'Toggle `Auto Section Numbering` ON to prepend `1.`, `2.`, `2.1` dynamically across every section heading.',
+        prepareActions: [{ kind: 'click', selector: '#stageMarkdownBtn' }, { kind: 'click', selector: '[data-ms-tab="props"]' }]
+      },
+      {
+        id: 'md_wg_5_split',
+        title: 'Toggle ◫ Graph ⇄ MD Live Bidirectional Procedural Split',
+        body: 'Click `◫ Graph ⇄ MD` in the topbar to open the live Procedural Markdown Node Graph side-by-side with your document.',
+        what: '100% lossless bidirectional synchronization (`markdownDocumentToSpecGraph` ↔ `specGraphToMarkdownDocument`).',
+        why: 'Visualizes document headings, sections, blocks, transforms, and formal invariants as a verified LeanUI DAG.',
+        how: 'Inserting blocks or switching templates updates the Studio Graph with 0 verifier errors.',
+        targetSelector: '#msToggleSplitBtn, #markdownStage',
+        placement: 'bottom',
+        tryItLabel: 'Toggle Graph ⇄ MD Split',
+        tryItActions: [{ kind: 'click', selector: '#msToggleSplitBtn' }],
+        liveAppHint: 'Drag the split divider handle to balance canvas and article widths.',
+        prepareActions: [{ kind: 'click', selector: '#stageMarkdownBtn' }]
+      },
+      {
+        id: 'md_wg_6_export',
+        title: 'Export `.md`, Standalone HTML5 & Direct Binary PDF 1.7',
+        body: 'Export lossless `.md`, XSS-safe standalone `.html`, or click `⬇ .pdf` to compile your Markdown straight through LeanUI’s ISO 32000-1 Binary PDF 1.7 engine with bookmarks and running headers!',
+        what: 'Unified multi-format publishing directly from the Markdown AST with zero external dependencies.',
+        why: 'Turns a single verified RFC into web docs, GitHub READMEs, and archival print PDFs in one click.',
+        how: 'Backed by `serializeMarkdownDocument`, `renderMarkdownToHtml`, and `markdownDocumentToPdfDocument`.',
+        targetSelector: '#msExportPdfBtn, #markdownStage',
+        placement: 'bottom',
+        liveAppHint: 'Click `⬆ Import` to bring any external `.md` file into LeanUI for instant 10-theorem auditing.',
+        prepareActions: [{ kind: 'click', selector: '#stageMarkdownBtn' }]
+      }
+    ],
+    help: {
+      summary: 'Obsidian / Typora / GFM–class Dual-Mode Markdown Studio featuring WYSIWYG, Source | Preview, and Raw `.md` modes, 14 GFM block tools, YAML frontmatter, non-destructive publishing transforms, direct Markdown → PDF 1.7 compilation, and 100% lossless Procedural Graph sync.',
+      whenToUse: 'Use whenever writing verified RFCs, technical guides, API docs, or release changelogs with guaranteed heading hierarchy, anchor integrity, and multi-format export.',
+      keyConcepts: [
+        { term: 'Dual-Mode Graph ⇄ Markdown Sync', detail: 'Projects YAML frontmatter, section hierarchy, blocks, transforms, and Lean 4 invariants into LeanUI SpecGraph nodes and round-trips losslessly.' },
+        { term: 'Direct Markdown → PDF 1.7 Bridge', detail: 'Compiles Markdown documents directly into real ISO 32000-1 binary PDFs with bookmarks and 10/10 QED.' }
+      ],
+      shortcuts: [
+        { keys: 'Ctrl/Cmd+Z / Ctrl/Cmd+Y', action: '40-Step Markdown Undo / Redo (restores selection)' },
+        { keys: 'Delete / Backspace', action: 'Delete Selected Markdown Block' }
+      ],
+      proTips: [
+        'Use `Source | Preview` mode when editing complex tables or Mermaid flowcharts so you see live rendered output beside raw GFM.',
+        'Click `⬇ .pdf` to generate an archival PDF/A-2b document straight from your Markdown outline.'
+      ],
+      docsPath: 'guide-markdown-studio.html',
+      relatedFeatureIds: ['markdown_studio_owl_pdf_and_lean4', 'pdf_studio_wysiwyg_and_graph_split']
+    },
+    showcase: [
+      { id: 'md_wg_b1', caption: 'Open 📝 MD Studio with the verified RFC-042 Markdown document', targetSelector: '#stageMarkdownBtn', durationMs: 1800, cursorClick: true, actions: [{ kind: 'click', selector: '#stageMarkdownBtn' }] },
+      { id: 'md_wg_b2', caption: 'Inspect the YAML Frontmatter, Heading Outline & AST Blocks', targetSelector: '.ms-right-rail', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.ms-right-rail' }] },
+      { id: 'md_wg_b3', caption: 'Toggle ◫ Graph ⇄ MD live bidirectional procedural split mode', targetSelector: '#msToggleSplitBtn', durationMs: 2200, cursorClick: true, actions: [{ kind: 'click', selector: '#msToggleSplitBtn' }] },
+      { id: 'md_wg_b4', caption: 'Return to full Markdown Studio and open Non-Destructive Publishing FX', targetSelector: '[data-ms-tab="props"]', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '#msToggleSplitBtn' }, { kind: 'click', selector: '[data-ms-tab="props"]' }] },
+      { id: 'md_wg_b5', caption: 'Compile directly to Binary PDF 1.7 or standalone HTML5 from the topbar', targetSelector: '#msExportPdfBtn', durationMs: 1700, cursorClick: false, actions: [{ kind: 'pulse', selector: '#msExportPdfBtn' }] }
+    ]
+  },
+  {
+    id: 'markdown_studio_owl_pdf_and_lean4',
+    title: 'Markdown OWL 2 Ontology, XSS Safety & 10 Lean 4 Proofs',
+    shortTitle: 'Markdown Proofs',
+    tagline: 'Prove WCAG monotonic headings, unique slugs, XSS-safe URLs, rectangular GFM tables & OWL 2 consistency with 1-click Auto-Repair.',
+    category: 'verification',
+    difficulty: 'advanced',
+    estimatedMinutes: 7,
+    order: 53,
+    stageModes: ['markdown'],
+    learningPresetKey: 'counter',
+    tags: ['markdown', 'lean4', 'owl', 'shacl', 'xss', 'wcag', 'auto-repair', 'cli', 'mcp'],
+    steps: [
+      {
+        id: 'md_pr_1_wcag',
+        title: 'Prove Single H1, Monotonic Headings & Unique Anchor Slugs',
+        body: 'LeanUI continuously verifies `md_single_h1_root`, `md_heading_hierarchy_monotonic` (zero H1→H3 jumps), and `md_unique_heading_slugs` across every Markdown document.',
+        what: 'Automated WCAG outline soundness checked mathematically on every edit.',
+        why: 'Prevents broken screen-reader outlines and colliding GitHub `#anchor` fragment links.',
+        how: 'Open `λ 10/10` to inspect live theorem statuses and formulas.',
+        targetSelector: '[data-ms-tab="proofs"], #markdownStage',
+        placement: 'left',
+        liveAppHint: 'Edit any heading level in `◈ Props` to watch the theorem pill react in real time.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'click', selector: '#stageMarkdownBtn' }, { kind: 'click', selector: '[data-ms-tab="proofs"]' }]
+      },
+      {
+        id: 'md_pr_2_security',
+        title: 'Enforce XSS-Safe URLs, Alt-Text, Tagged Code & Rectangular Tables',
+        body: 'Theorems `md_safe_url_schemes`, `md_images_have_alt_text`, `md_internal_links_valid`, `md_code_fences_tagged`, and `md_tables_rectangular` guarantee clean, secure Markdown before publishing.',
+        what: 'Five structural, security, and accessibility theorems verified continuously.',
+        why: 'Blocks `javascript:` XSS links, missing alt-text, broken `[^footnote]` citations, untagged code blocks, and ragged GFM tables.',
+        how: 'Every theorem maps directly to a decidable Lean 4 certificate field.',
+        targetSelector: '.ms-right-body, #markdownStage',
+        placement: 'left',
+        liveAppHint: 'All links rendered in HTML preview automatically neutralize unsafe schemes.',
+        prepareActions: [{ kind: 'click', selector: '#stageMarkdownBtn' }, { kind: 'click', selector: '[data-ms-tab="proofs"]' }]
+      },
+      {
+        id: 'md_pr_3_owl',
+        title: 'Explore Reusable OWL 2 / SHACL Markdown Knowledge Graph',
+        body: 'Open `🕸 OWL` to inspect inferred `md:SectionHeading`, `md:CodeBlock`, `md:TableBlock`, `md:FigureBlock`, and `md:FootnoteDef` hierarchies, filter `md:inSection` / `md:linksToHeading` triples, or toggle to `LeanUI Core Graph`.',
+        what: 'Full semantic analysis powered by `@leanui/core/ontology` with RDF Turtle (`.ttl`) and JSON-LD export.',
+        why: 'Turns engineering docs into queryable, SHACL-validated knowledge graphs.',
+        how: 'Switch live between `Markdown KG` and `LeanUI Core Graph` inside the OWL tab.',
+        targetSelector: '[data-ms-tab="ontology"], #markdownStage',
+        placement: 'left',
+        tryItLabel: 'Open 🕸 OWL Tab',
+        tryItActions: [{ kind: 'click', selector: '[data-ms-tab="ontology"]' }],
+        liveAppHint: 'Filter `md:citesFootnote` to inspect citation links across your document.',
+        prepareActions: [{ kind: 'click', selector: '#stageMarkdownBtn' }, { kind: 'click', selector: '[data-ms-tab="ontology"]' }]
+      },
+      {
+        id: 'md_pr_4_autorepair',
+        title: 'Run 1-Click Formal Auto-Repair to Restore 10/10 QED',
+        body: 'Click `✨ Auto-Repair` inside `λ 10/10` to fix missing frontmatter, duplicate H1s, skipped heading levels, duplicate slugs, missing alt-text, broken anchors, unsafe URLs, untagged fences, and ragged table rows automatically.',
+        what: 'Deterministic `autoRepairMarkdownDocument()` solver restoring 10/10 QED compliance.',
+        why: 'Makes importing messy external Markdown files effortless and safe.',
+        how: 'Repairs all structural, security, and accessibility defects in a single atomic pass.',
+        targetSelector: '#msAutoRepairBtn, #markdownStage',
+        placement: 'left',
+        liveAppHint: 'Import any external README via `⬆ Import` and hit `✨ Auto-Repair` to upgrade it to 10/10 QED.',
+        prepareActions: [{ kind: 'click', selector: '#stageMarkdownBtn' }, { kind: 'click', selector: '[data-ms-tab="proofs"]' }]
+      },
+      {
+        id: 'md_pr_5_lean4',
+        title: 'Inspect & Export Machine-Checked Lean 4.14.0 Proofs',
+        body: 'Inspect the generated Lean 4 specification preview inside `λ 10/10` and click `⬇ .lean` to download a standalone certificate verifiable directly by `lean`.',
+        what: 'Complete Lean 4.14.0 certificate with zero unproven axioms proving all 10 Markdown invariants.',
+        why: 'Brings formal verification rigor to every engineering specification and doc portal.',
+        how: 'Generated by `generateMarkdownLean4Spec()` and checked by `lean <doc>.lean`.',
+        targetSelector: '.ms-lean-preview, #msExportLeanBtn',
+        placement: 'left',
+        liveAppHint: 'Watch the green `✓ 10/10 QED` badge stay verified as you edit in WYSIWYG or Source mode.',
+        prepareActions: [{ kind: 'click', selector: '#stageMarkdownBtn' }, { kind: 'click', selector: '[data-ms-tab="proofs"]' }]
+      },
+      {
+        id: 'md_pr_6_cli_mcp',
+        title: 'Automate Verified Markdown Pipelines via CLI & 5 MCP Tools',
+        body: 'Run `leanui markdown architecture_rfc --md out.md --html out.html --pdf out.pdf --ttl out.ttl --lean out.lean` in CI, or call the 5 `leanui_markdown_*` MCP tools (135 total tools) from AI agents.',
+        what: 'Full headless CLI and Rule 11 MCP Server parity across parsing, editing, auditing, multi-format export, and Graph sync.',
+        why: 'Enables CI doc-quality gates and automated RFC/PDF publishing pipelines.',
+        how: 'Powered by the exact same zero-DOM `@leanui/core/markdown-studio` package.',
+        targetSelector: '#msProofPillBtn, #markdownStage',
+        placement: 'bottom',
+        liveAppHint: 'Pass `--repair --json` to `leanui md` for automated CI self-healing checks.',
+        prepareActions: [{ kind: 'click', selector: '#stageMarkdownBtn' }]
+      }
+    ],
+    help: {
+      summary: 'Formal Lean 4 Markdown verification (10/10 QED), reusable OWL 2 / SHACL semantic ontology analysis, XSS URL safety enforcement, 1-click Auto-Repair, CLI (`leanui markdown` / `leanui md`), and 5 Rule 11 MCP tools.',
+      whenToUse: 'Use whenever auditing engineering RFCs, documentation portals, or imported Markdown files for WCAG outlines, anchor integrity, XSS safety, and Lean 4 certification.',
+      keyConcepts: [
+        { term: '10 Formal Markdown + OWL Theorems', detail: 'Verifies frontmatter, single H1, monotonic heading levels, unique slugs, image alt-text, valid anchors/footnotes, XSS-safe URLs, tagged code fences, rectangular tables, and OWL consistency.' },
+        { term: '1-Click Auto-Repair & Lean 4 Kernel Cert', detail: 'Deterministically fixes broken Markdown files and emits a standalone `.lean` certificate verified by Lean 4.14.0.' }
+      ],
+      shortcuts: [
+        { keys: '✓ 10/10 QED Pill', action: 'Open the 10-theorem Lean 4 Proofs & Auto-Repair inspector' }
+      ],
+      proTips: [
+        'Run `leanui md architecture_rfc --pdf out.pdf --lean out.lean && lean out.lean` in CI to produce a formally certified PDF straight from Markdown.',
+        'Switch the OWL tab between `Markdown KG` and `LeanUI Core Graph` to query cross-domain semantic relationships.'
+      ],
+      docsPath: 'guide-markdown-studio.html',
+      relatedFeatureIds: ['markdown_studio_wysiwyg_and_graph_split', 'pdf_studio_acroform_print_fx_and_lean4']
+    },
+    showcase: [
+      { id: 'md_pr_b1', caption: 'Open 📝 MD Studio and switch to the 🕸 OWL Semantic Ontology tab', targetSelector: '[data-ms-tab="ontology"]', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '#stageMarkdownBtn' }, { kind: 'click', selector: '[data-ms-tab="ontology"]' }] },
+      { id: 'md_pr_b2', caption: 'Inspect inferred Markdown OWL classes and SHACL consistency', targetSelector: '.ms-right-body', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.ms-right-body' }] },
+      { id: 'md_pr_b3', caption: 'Open λ 10/10 Proofs to verify all 10 formal Markdown theorems', targetSelector: '[data-ms-tab="proofs"]', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-ms-tab="proofs"]' }] },
+      { id: 'md_pr_b4', caption: 'Inspect the generated Lean 4.14.0 specification preview', targetSelector: '.ms-lean-preview', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.ms-lean-preview' }] },
+      { id: 'md_pr_b5', caption: 'Export the Lean 4 certificate directly with ⬇ .lean', targetSelector: '#msExportLeanBtn', durationMs: 1600, cursorClick: false, actions: [{ kind: 'pulse', selector: '#msExportLeanBtn' }] }
+    ]
   }
 ];

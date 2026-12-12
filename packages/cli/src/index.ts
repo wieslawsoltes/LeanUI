@@ -18,6 +18,7 @@ import {
   analyzeSpecGraphOntology,
   auditGraphFeatureCoverage,
   autoRepairCadDocument,
+  autoRepairMarkdownDocument,
   autoRepairPdfDocument,
   autoRepairRasterDocument,
   autoRepairVectorDocument,
@@ -29,6 +30,7 @@ import {
   compositeRasterDocument,
   createCadDocumentFromTemplate,
   createDefaultSolution,
+  createMarkdownDocumentFromTemplate,
   createPdfDocumentFromTemplate,
   createRasterDocumentFromTemplate,
   createSolutionFromTemplate,
@@ -43,23 +45,29 @@ import {
   getAllModules,
   importDesignFile,
   inspectPdfBinary,
+  markdownDocumentToPdfDocument,
+  markdownDocumentToSpecGraph,
   parseAndNormalizeSolution,
   pdfDocumentToSpecGraph,
   planRefactoring,
   rasterDocumentToSpecGraph,
+  renderMarkdownToHtml,
   renderPdfPageToSvg,
   renderVectorDocumentToSvg,
   resolveModuleGraph,
   runDotTraceProfile,
   sanitizeIdent,
+  serializeMarkdownDocument,
   serializeSolution,
   vectorDocumentToSpecGraph,
   verifyCadDocument,
+  verifyMarkdownDocument,
   verifyPdfDocument,
   verifyRasterDocument,
   verifyVectorDocument,
   type CadTemplateId,
   type LeanUISolution,
+  type MarkdownTemplateId,
   type NativeOptLevel,
   type NativeTargetId,
   type PdfTemplateId,
@@ -1647,6 +1655,65 @@ async function main() {
       console.log(`  Verification: ${report.summary}`);
       if (pdfOut) console.log(`  → Wrote Binary PDF (${bytes.length} bytes) to ${resolve(pdfOut)}`);
       if (svgOut) console.log(`  → Wrote SVG Preview to ${resolve(svgOut)}`);
+      if (ttlOut) console.log(`  → Wrote RDF Turtle to ${resolve(ttlOut)}`);
+      if (leanOut) console.log(`  → Wrote Lean 4 spec to ${resolve(leanOut)}`);
+    }
+    if (!report.ok) process.exit(1);
+    return;
+  }
+  if (rawArgv[0] === 'markdown' || rawArgv[0] === 'md') {
+    const templateArg = (rawArgv[1] && !rawArgv[1].startsWith('--') ? rawArgv[1] : 'architecture_rfc') as MarkdownTemplateId;
+    const mdIdx = rawArgv.indexOf('--md');
+    const mdOut = mdIdx >= 0 ? rawArgv[mdIdx + 1] : undefined;
+    const htmlIdx = rawArgv.indexOf('--html');
+    const htmlOut = htmlIdx >= 0 ? rawArgv[htmlIdx + 1] : undefined;
+    const pdfIdx = rawArgv.indexOf('--pdf');
+    const pdfOut = pdfIdx >= 0 ? rawArgv[pdfIdx + 1] : undefined;
+    const ttlIdx = rawArgv.indexOf('--ttl');
+    const ttlOut = ttlIdx >= 0 ? rawArgv[ttlIdx + 1] : undefined;
+    const leanIdx = rawArgv.indexOf('--lean');
+    const leanOut = leanIdx >= 0 ? rawArgv[leanIdx + 1] : undefined;
+    const doRepair = rawArgv.includes('--repair');
+    const asJson = rawArgv.includes('--json');
+
+    let doc = createMarkdownDocumentFromTemplate(templateArg);
+    let fixes: string[] = [];
+    if (doRepair) {
+      const res = autoRepairMarkdownDocument(doc);
+      doc = res.doc;
+      fixes = res.fixes;
+    }
+    const report = verifyMarkdownDocument(doc);
+    const serialized = serializeMarkdownDocument(doc);
+    const html = renderMarkdownToHtml(doc, { standalone: true });
+    const graph = markdownDocumentToSpecGraph(doc);
+    const pdfBytes = pdfOut ? encodePdfDocumentToBytes(markdownDocumentToPdfDocument(doc)) : undefined;
+
+    if (mdOut) { mkdirSync(dirname(resolve(mdOut)), { recursive: true }); writeFileSync(resolve(mdOut), serialized, 'utf8'); }
+    if (htmlOut) { mkdirSync(dirname(resolve(htmlOut)), { recursive: true }); writeFileSync(resolve(htmlOut), html, 'utf8'); }
+    if (pdfOut && pdfBytes) { mkdirSync(dirname(resolve(pdfOut)), { recursive: true }); writeFileSync(resolve(pdfOut), pdfBytes); }
+    if (ttlOut) { mkdirSync(dirname(resolve(ttlOut)), { recursive: true }); writeFileSync(resolve(ttlOut), report.ontology.rdfTurtle, 'utf8'); }
+    if (leanOut) { mkdirSync(dirname(resolve(leanOut)), { recursive: true }); writeFileSync(resolve(leanOut), report.lean4Spec, 'utf8'); }
+
+    if (asJson) {
+      console.log(JSON.stringify({
+        template: templateArg,
+        title: doc.frontmatter.title,
+        blocks: doc.blocks.length,
+        stats: report.stats,
+        graphNodes: graph.nodes.length,
+        provedCount: report.provedCount,
+        ok: report.ok,
+        fixes,
+        summary: report.summary
+      }, null, 2));
+    } else {
+      console.log(`\n[LeanUI Dual-Mode Markdown Studio] ${doc.frontmatter.title} (v${doc.frontmatter.version} · GFM)`);
+      console.log(`  Blocks: ${doc.blocks.length} | Words: ${report.stats.wordCount} | Headings: ${report.stats.headingCount} | Tasks: ${report.stats.taskCompleted}/${report.stats.taskTotal}`);
+      console.log(`  Verification: ${report.summary}`);
+      if (mdOut) console.log(`  → Wrote GFM Markdown to ${resolve(mdOut)}`);
+      if (htmlOut) console.log(`  → Wrote Standalone HTML5 to ${resolve(htmlOut)}`);
+      if (pdfOut && pdfBytes) console.log(`  → Wrote Binary PDF 1.7 (${pdfBytes.length} bytes) to ${resolve(pdfOut)}`);
       if (ttlOut) console.log(`  → Wrote RDF Turtle to ${resolve(ttlOut)}`);
       if (leanOut) console.log(`  → Wrote Lean 4 spec to ${resolve(leanOut)}`);
     }

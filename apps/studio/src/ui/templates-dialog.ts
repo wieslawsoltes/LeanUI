@@ -420,6 +420,8 @@ export function initSearchDialog(
     { id: 'cmd_cad_split', label: 'Open Live Procedural Graph ⇄ 2D/3D CAD Split Mode', extra: '◫ Graph ⇄ CAD', run: () => callbacks.setCenterStageMode('cad_split') },
     { id: 'cmd_pdf_studio', label: 'Open Dual-Mode PDF 1.7 / PDF/A-2b Studio (AcroForm + OCG Layers + Lean 4 + OWL)', extra: '📄 PDF', run: () => callbacks.setCenterStageMode('pdf') },
     { id: 'cmd_pdf_split', label: 'Open Live Procedural Graph ⇄ Multi-Page PDF Split Mode', extra: '◫ Graph ⇄ PDF', run: () => callbacks.setCenterStageMode('pdf_split') },
+    { id: 'cmd_markdown_studio', label: 'Open Dual-Mode Markdown Studio (GFM + Frontmatter + Mermaid + PDF 1.7 + Lean 4 + OWL)', extra: '📝 MD', run: () => callbacks.setCenterStageMode('markdown') },
+    { id: 'cmd_markdown_split', label: 'Open Live Procedural Graph ⇄ Markdown Split Mode', extra: '◫ Graph ⇄ MD', run: () => callbacks.setCenterStageMode('markdown_split') },
     { id: 'cmd_wf', label: 'Open Solution Workflow & Dependency Graph', extra: 'Architecture', run: () => callbacks.openWorkflowTab() },
     {
       id: 'cmd_scale',
