@@ -4,7 +4,7 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 
 <!-- screen: track-design-canvas | Track 3 Live Studio Screen · Vector Design Split, Artboards, Tokens & Figma Export -->
 
-## Included Feature Tutorials (12 Modules)
+## Included Feature Tutorials (13 Modules)
 
 1. **WYSIWYG Vector Design Canvas** (6 steps · 5 showcase beats · `beginner`)
 2. **Side-by-Side Graph | Design Split** (6 steps · 5 showcase beats · `beginner`)
@@ -18,6 +18,7 @@ Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma 
 10. **Dual-Mode Markdown Studio (GFM WYSIWYG / Source ⇄ Graph)** (6 steps · 5 showcase beats · `intermediate`)
 11. **Dual-Mode Microsoft Excel Studio: Live Formula Engine, Charts & Graph ⇄ Workbook Split** (6 steps · 5 showcase beats · `intermediate`)
 12. **Dual-Mode HTML5 & Semantic Web Studio: Sandboxed WYSIWYG / Code & Graph ⇄ HTML Split** (6 steps · 5 showcase beats · `intermediate`)
+13. **Dual-Mode Microsoft Visio (.vsdx) Studio: 14 Stencils, Swimlanes & Graph ⇄ Visio Split** (6 steps · 5 showcase beats · `intermediate`)
 
 ---
 
@@ -1133,4 +1134,106 @@ Click `⬇ .html` for standards-compliant standalone HTML5, `⬇ .css` for the e
 
 - **Pro Tip:** Use `Code | Preview` mode with `Mobile 390px` to verify responsive CSS rules and markup simultaneously.
 - **Pro Tip:** Enable `Inject Strict CSP Meta Policy` before exporting standalone `.html` for hardened deployments.
+
+---
+
+## 13. Dual-Mode Microsoft Visio (.vsdx) Studio: 14 Stencils, Swimlanes & Graph ⇄ Visio Split
+
+> **Author multi-page OPC .vsdx BPMN swimlane flowcharts, cloud architectures & org charts with orthogonal routing, drag-and-drop shapes, PDF 1.7 export & lossless Graph ⇄ Visio sync**
+> **Difficulty:** `intermediate` · **Estimated Time:** `8 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Dual-Mode Microsoft Visio (`.vsdx`) Studio featuring 14 master stencils, cross-functional swimlanes, orthogonal/curved/straight routing, multi-page tabs, layer visibility, real binary OPC `.vsdx` & PDF 1.7 export, and 100% lossless Graph ⇄ Visio sync.
+
+**When to use:** Use whenever designing BPMN workflows, cloud/network topologies, org charts, or auditing external `.vsdx` diagrams for flow connectivity and exhaustive decision branching.
+
+### Key Concepts
+
+- **Pure-TS OPC `.vsdx` Binary Codec:** Encodes and decodes genuine PKZIP Visio archives (`[Content_Types].xml`, `visio/document.xml`, `visio/pages/pages.xml`, `visio/pages/page*.xml`) with zero external dependencies.
+- **Lossless Graph ⇄ Visio Sync:** `visioDocumentToSpecGraph` projects pages, shapes, connectors, and invariants into the Studio Graph and round-trips losslessly.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open Dual-Mode Microsoft Visio (.vsdx) Studio
+
+Click `❖ Visio` in the top stage bar to open LeanUI’s Microsoft Visio Studio loaded with the verified 2-page Cross-Functional BPMN Order Fulfillment diagram (`Order Fulfillment` and `Refund Escalation`).
+
+- **What:** Zero-DOM OPC OpenXML `.vsdx` diagramming engine with 14 Visio master stencils, cross-functional swimlanes, orthogonal connector routing, and multi-page tabs.
+- **Why:** Traditional diagram tools lose semantic consistency when flows evolve; LeanUI proves connectivity, decision branching, and OPC `.vsdx` soundness continuously.
+- **How:** Powered by `@leanui/core/visio-studio` (`createVisioDocumentFromTemplate` + `renderVisioPageToSvg`).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Switch between Order BPMN Swimlanes, Cloud Microservices, Engineering Org Chart, and Blank Diagram from the top selector.
+
+<!-- screen: visio-studio-wysiwyg | Dual-Mode Microsoft Visio (.vsdx) Studio — Multi-Page BPMN Swimlanes, 14 Stencils, Orthogonal Routing & 10/10 Lean 4 QED -->
+
+#### Step 2: Insert & Drag 14 Master Visio Stencils on the Live Canvas
+
+Click any stencil in the left rail (`End`, `Prc`, `◇`, `Sub`, `I/O`, `DB`, `Doc`, `Cld`, `Srv`, `Svc`, `Usr`, `Lan`, `Not`) to insert shapes automatically wired from your active selection, and drag any shape directly on the SVG canvas.
+
+- **What:** 14 authentic Visio master shapes with automatic connector wiring and pointer-drag geometry editing.
+- **Why:** Lets architects draft complex BPMN workflows and cloud topologies rapidly while preserving clean orthogonal elbows.
+- **How:** Every edit records an immutable snapshot on the 40-step Undo/Redo stack (`Ctrl+Z` / `Ctrl+Y`).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Switch connector routing between `Orthogonal`, `Curved`, and `Straight` in the topbar.
+
+#### Step 3: Navigate Multi-Page Tabs & Toggle Diagram Layers
+
+Use the bottom Visio page tabs (`Order Fulfillment`, `Refund Escalation`, `+`) or the `☰ Pages` inspector to switch drawing pages and toggle named Visio layers (`Swimlanes`, `Process Flow`, `Data & Docs`).
+
+- **What:** True multi-page `.vsdx` drawing workbook with per-layer visibility controls.
+- **Why:** Separates cross-functional swimlane bands, process steps, and ERP data stores for clean executive reviews.
+- **How:** Click `[data-vs-tab-idx]` or toggle any layer button inside `☰ Pages`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click `Refund Escalation` at the bottom to inspect Page 2 of the `.vsdx` workbook.
+
+#### Step 4: Edit Shape Geometry, Wire Labeled Connectors & Inspect Shape Data
+
+Open the `◈ Shape` right inspector tab to update labels, sublabels, exact X/Y/Width/Height coordinates, wire labeled connectors (`Yes` / `No` / `gRPC`), and inspect custom Visio Shape Data properties.
+
+- **What:** Full shape geometry & metadata inspector backed by Visio `<Section N="Property">` XML rows.
+- **Why:** Captures operational metadata (SLA, owner, replicas, carrier) directly inside the `.vsdx` file.
+- **How:** Click any shape on the canvas and switch to `[data-vs-tab="shape"]`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Select the `In Stock?` diamond to inspect its outgoing `Yes` and `No` branches.
+
+#### Step 5: Open Live Side-by-Side Graph ⇄ Visio Split
+
+Click `◫ Graph ⇄ Visio` to project every Visio page, process shape, decision gateway, connector count, and Lean 4 invariant into the Studio Node Graph side-by-side with the interactive Visio canvas.
+
+- **What:** 100% lossless bidirectional synchronization (`visioDocumentToSpecGraph` ↔ `specGraphToVisioDocument`).
+- **Why:** Connects enterprise Visio process diagrams directly into LeanUI’s formally verified node graph architecture.
+- **How:** Click `#vsToggleSplitBtn` to open `visio_split` mode and drag the center resizer handle.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Inspect the synced Visio flow DAG on the left alongside the live swimlane diagram on the right.
+
+<!-- screen: visio-studio-graph-split | Side-by-Side Procedural Node Graph ⇄ Microsoft Visio Split — Lossless Bidirectional Process DAG Sync -->
+
+#### Step 6: Export Real Binary `.vsdx`, Vector `.svg` & Binary PDF 1.7
+
+Click `⬇ .vsdx` to download a genuine Microsoft Visio OpenXML PKZIP archive, `⬇ .svg` for crisp vector graphics, `⬇ .pdf` for a multi-page ISO 32000-1 PDF 1.7 print deck, or `⬆ Import` to load external `.vsdx` files.
+
+- **What:** Zero-dependency pure-TS OPC `.vsdx` binary codec, SVG renderer, and Visio → PDF 1.7 compiler.
+- **Why:** Guarantees seamless interoperability with Microsoft Visio desktop & web while preserving formal verification.
+- **How:** Powered by `encodeVisioDocumentToVsdxBytes`, `decodeVsdxBytesToDocument`, and `visioDocumentToPdfDocument`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Import any external `.vsdx` diagram via `⬆ Import` to run all 10 formal proofs immediately.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open ❖ Microsoft Visio Studio with the 2-page BPMN Swimlane diagram | `#stageVisioBtn` | 1800ms |
+| 2 | Inspect the 14-stencil Visio Master Shapes rail on the left | `.vs-stencil-rail` | 1800ms |
+| 3 | Open ◈ Shape to inspect geometry, connector wiring & Shape Data | `[data-vs-tab="shape"]` | 1900ms |
+| 4 | Switch to ◫ Graph ⇄ Visio Split for live Process DAG synchronization | `#vsToggleSplitBtn` | 2200ms |
+| 5 | Export real binary OPC .vsdx, SVG, or PDF 1.7 directly from the toolbar | `#vsExportVsdxBtn` | 1700ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Ctrl/Cmd + Z / Y` | 40-Step Visio Diagram Undo / Redo |
+| `Delete / Backspace` | Delete selected Visio shape & attached connectors |
+
+- **Pro Tip:** Click `⊞ Layout` after inserting multiple stencils to neatly align all foreground flow shapes.
+- **Pro Tip:** Switch templates to `Cloud Microservices.vsdx` to explore a multi-layer cloud architecture with WAF, API Gateway, microservices, and PostgreSQL HA.
 

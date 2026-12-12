@@ -42,6 +42,8 @@ export type TutorialStageModeId =
   | 'excel_split'
   | 'html'
   | 'html_split'
+  | 'visio'
+  | 'visio_split'
   | 'code'
   | 'spatial_canvas'
   | 'appflow'
@@ -89,6 +91,8 @@ export const REQUIRED_TUTORIAL_STAGE_MODES: readonly TutorialStageModeId[] = [
   'excel_split',
   'html',
   'html_split',
+  'visio',
+  'visio_split',
   'code',
   'spatial_canvas',
   'appflow',

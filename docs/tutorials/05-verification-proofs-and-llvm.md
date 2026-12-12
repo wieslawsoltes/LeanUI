@@ -4,7 +4,7 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 
 <!-- screen: track-proofs-math | Track 5 Live Studio Screen · Typeset Math Proof Workbench, Gentzen Trees & Lean 4 WASM -->
 
-## Included Feature Tutorials (13 Modules)
+## Included Feature Tutorials (14 Modules)
 
 1. **Formal Proofs & Math Notation Workbench** (6 steps · 5 showcase beats · `intermediate`)
 2. **Proof Trees, Blueprint, Infoview & Lean 4 Kernel** (6 steps · 5 showcase beats · `intermediate`)
@@ -19,6 +19,7 @@ Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentze
 11. **Markdown OWL 2 Ontology, XSS Safety & 10 Lean 4 Proofs** (6 steps · 5 showcase beats · `advanced`)
 12. **Formal Lean 4 Excel Proofs, OWL 2 Formula Knowledge Graph & 1-Click Auto-Repair** (6 steps · 5 showcase beats · `advanced`)
 13. **Formal Lean 4 HTML5 WCAG & XSS Proofs, OWL 2 DOM Ontology & 1-Click Auto-Repair** (6 steps · 5 showcase beats · `advanced`)
+14. **Formal Lean 4 Visio Proofs, OWL 2 Process Knowledge Graph & 1-Click Auto-Repair** (6 steps · 5 showcase beats · `advanced`)
 
 ---
 
@@ -1181,4 +1182,103 @@ You now master LeanUI Dual-Mode HTML5 Studio: semantic WYSIWYG & Code Split, res
 
 - **Pro Tip:** Run `leanui html saas_landing_page --html index.html --lean index.lean && lean index.lean` in CI to formally certify every static web deploy.
 - **Pro Tip:** Switch the OWL tab between `HTML5 DOM KG` and `LeanUI Core Graph` to query cross-domain semantic relationships.
+
+---
+
+## 14. Formal Lean 4 Visio Proofs, OWL 2 Process Knowledge Graph & 1-Click Auto-Repair
+
+> **Prove 10 diagram correctness theorems (OPC .vsdx soundness, zero dangling connectors, decision branching >= 2, flow connectivity, OWL consistency) with 0-sorry Lean 4.14.0 specs, CLI & 5 MCP tools**
+> **Difficulty:** `advanced` · **Estimated Time:** `7 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Formal Lean 4 Microsoft Visio verification (10/10 QED), transitive OWL 2 / SHACL Process Knowledge Graph, 1-click Auto-Repair, CLI (`leanui visio` / `leanui vsdx`), and 5 Rule 11 MCP tools (150 total).
+
+**When to use:** Use whenever auditing BPMN workflows, cloud architectures, or imported `.vsdx` files for connectivity, decision completeness, and Lean 4 certification.
+
+### Key Concepts
+
+- **10 Formal Visio + OPC + OWL Theorems:** Verifies OPC `.vsdx` ZIP/XML soundness, unique pages, shape bounds, zero dangling connectors, zero self-loops, flow connectivity, decision branching ≥ 2, layer integrity, labels, and OWL consistency.
+- **1-Click Auto-Repair & Lean 4 Kernel Cert:** Deterministically repairs broken diagrams and emits a standalone `.lean` certificate verified directly by Lean 4.14.0.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Inspect All 10 Formal Visio + OPC + OWL Theorems
+
+Click the `✓ 10/10 QED` status pill or the `λ 10/10` inspector tab to verify OPC `.vsdx` archive soundness, unique pages, bounds safety, zero dangling connectors, zero self-loops, flow connectivity, exhaustive decision branching, layer bindings, shape labels, and OWL consistency.
+
+- **What:** Continuous formal diagram verification executed on every stencil or connector edit.
+- **Why:** Prevents dead-end BPMN decision gateways, orphan nodes, and broken connectors before stakeholder sign-off.
+- **How:** Powered by `verifyVisioDocument` in `@leanui/core/visio-studio`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click `λ 10/10` to inspect all 10 QED theorem cards.
+
+#### Step 2: Inspect the Machine-Checked Lean 4.14.0 Specification
+
+Review the generated `LeanUI.VisioStudio` Lean 4.14.0 module proving `visio_ooxml_vsdx_sound`, `visio_no_dangling_connectors`, `visio_decision_branching_valid`, and `visio_master_certification` with zero `sorry`.
+
+- **What:** Standalone Lean 4 file verified directly by the Lean 4.14.0 kernel.
+- **Why:** Certifies mission-critical architecture and compliance process diagrams in CI.
+- **How:** Click `⬇ .lean` to export the specification.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Export `.lean` and run `lean diagram.lean` in CI.
+
+#### Step 3: Query the Reusable OWL 2 / SHACL Visio Process Knowledge Graph
+
+Switch to the `🕸 OWL` tab to explore every Visio page, flow node, decision gateway, data store, swimlane, and transitive `visio:connectsTo` reachability triple inferred by LeanUI’s shared OWL 2 RL reasoner.
+
+- **What:** Shared `@leanui/core/ontology` semantic reasoner with RDF Turtle (`.ttl`) and JSON-LD (`.jsonld`) export.
+- **Why:** Answers transitive reachability queries ("which downstream systems can be affected by `Validate Payload`?") automatically via OWL 2 transitivity.
+- **How:** Toggle between `Visio Process KG` and `LeanUI Core Graph` or filter by `visio:connectsTo`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Filter triples by `visio:connectsTo` to inspect inferred transitive flow paths.
+
+#### Step 4: Run 1-Click Deterministic Auto-Repair
+
+If an imported `.vsdx` diagram has dangling connectors, self-loops, missing labels, orphan flow nodes, or under-branched decision diamonds, click `✨ Auto-Repair` to deterministically restore `10/10 QED`.
+
+- **What:** Deterministic repair pass for bounds clamping, dangling/self-loop cleanup, decision branch completion, and orphan reconnection.
+- **Why:** Turns broken legacy `.vsdx` diagrams into formally verified architectures in one click.
+- **How:** Backed by `autoRepairVisioDocument` in `@leanui/core/visio-studio`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click `✨ Auto-Repair` anytime a theorem shows FAILED.
+
+#### Step 5: Verify & Export via CLI (`leanui visio` / `leanui vsdx`) and 5 MCP Tools
+
+Run `leanui visio order_fulfillment_bpmn --vsdx out.vsdx --svg out.svg --pdf out.pdf --ttl out.ttl --lean out.lean && lean out.lean` in CI, or call the 5 `leanui_visio_*` MCP tools (150 total MCP tools) from AI agents.
+
+- **What:** 100% parity across Browser Studio IDE, Node CLI, and JSON-RPC MCP Server.
+- **Why:** Enables automated generation, verification, and binary `.vsdx` export in headless CI and AI workflows.
+- **How:** All surfaces run the exact same zero-DOM `@leanui/core/visio-studio` engine.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Try `leanui vsdx cloud_microservices_arch --vsdx arch.vsdx --lean arch.lean` in your terminal.
+
+<!-- screen: visio-studio-ontology-lean4 | Reusable OWL 2 / SHACL Visio Process Knowledge Graph (Transitive Reachability) & 10 Formal Lean 4 Proofs -->
+
+#### Step 6: Microsoft Visio Certification Complete
+
+You now master LeanUI Dual-Mode Microsoft Visio Studio: OPC `.vsdx` binary I/O, 14 stencils, swimlanes, orthogonal routing, Graph ⇄ Visio split, OWL 2 Process KG, and 10/10 Lean 4 proofs.
+
+- **What:** Unified enterprise diagramming workflow with mathematical guarantees.
+- **Why:** Every exported `.vsdx`, `.svg`, `.pdf`, `.ttl`, and `.lean` deliverable stays provably connected and valid.
+- **How:** Pair Visio Studio with Excel, HTML5, PDF, and CAD Studios across LeanUI.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click Finish to return to your verified Visio diagram.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open ❖ Visio Studio and switch to the 🕸 OWL Semantic Ontology tab | `[data-vs-tab="ontology"]` | 1900ms |
+| 2 | Inspect inferred Visio Process KG classes and transitive visio:connectsTo triples | `.vs-right-body` | 1900ms |
+| 3 | Open λ 10/10 Proofs to verify all 10 formal Visio & OPC theorems | `[data-vs-tab="proofs"]` | 2100ms |
+| 4 | Inspect the generated Lean 4.14.0 specification preview | `.vs-lean-preview` | 1900ms |
+| 5 | Export the Lean 4 certificate directly with ⬇ .lean | `#vsExportLeanBtn` | 1600ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `✓ 10/10 QED Pill` | Open the 10-theorem Lean 4 Proofs & Auto-Repair inspector |
+
+- **Pro Tip:** Run `leanui vsdx order_fulfillment_bpmn --vsdx flow.vsdx --lean flow.lean && lean flow.lean` in CI to certify every architecture release.
+- **Pro Tip:** Switch the OWL tab between `Visio Process KG` and `LeanUI Core Graph` to query transitive reachability triples.
 

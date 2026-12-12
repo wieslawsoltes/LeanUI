@@ -47,3 +47,4 @@ export * from './pdf-studio/index.js';
 export * from './markdown-studio/index.js';
 export * from './excel-studio/index.js';
 export * from './html-studio/index.js';
+export * from './visio-studio/index.js';

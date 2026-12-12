@@ -3008,5 +3008,236 @@ export const JETBRAINS_TUTORIALS: readonly FeatureTutorialModule[] = [
       { id: 'html_pr_b4', caption: 'Inspect the generated Lean 4.14.0 specification preview', targetSelector: '.hs-lean-preview', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.hs-lean-preview' }] },
       { id: 'html_pr_b5', caption: 'Export the Lean 4 certificate directly with ⬇ .lean', targetSelector: '#hsExportLeanBtn', durationMs: 1600, cursorClick: false, actions: [{ kind: 'pulse', selector: '#hsExportLeanBtn' }] }
     ]
+  },
+  {
+    id: 'visio_studio_wysiwyg_and_graph_split',
+    title: 'Dual-Mode Microsoft Visio (.vsdx) Studio: 14 Stencils, Swimlanes & Graph ⇄ Visio Split',
+    shortTitle: 'Visio Studio',
+    tagline: 'Author multi-page OPC .vsdx BPMN swimlane flowcharts, cloud architectures & org charts with orthogonal routing, drag-and-drop shapes, PDF 1.7 export & lossless Graph ⇄ Visio sync',
+    category: 'design',
+    difficulty: 'intermediate',
+    estimatedMinutes: 8,
+    order: 58,
+    stageModes: ['visio', 'visio_split'],
+    learningPresetKey: 'counter',
+    tags: ['visio', 'vsdx', 'opc', 'bpmn', 'flowchart', 'swimlanes', 'architecture', 'svg', 'pdf', 'wysiwyg', 'graph', 'lean4'],
+    steps: [
+      {
+        id: 'vs_wg_1_open',
+        title: 'Open Dual-Mode Microsoft Visio (.vsdx) Studio',
+        body: 'Click `❖ Visio` in the top stage bar to open LeanUI’s Microsoft Visio Studio loaded with the verified 2-page Cross-Functional BPMN Order Fulfillment diagram (`Order Fulfillment` and `Refund Escalation`).',
+        what: 'Zero-DOM OPC OpenXML `.vsdx` diagramming engine with 14 Visio master stencils, cross-functional swimlanes, orthogonal connector routing, and multi-page tabs.',
+        why: 'Traditional diagram tools lose semantic consistency when flows evolve; LeanUI proves connectivity, decision branching, and OPC `.vsdx` soundness continuously.',
+        how: 'Powered by `@leanui/core/visio-studio` (`createVisioDocumentFromTemplate` + `renderVisioPageToSvg`).',
+        targetSelector: '#stageVisioBtn, #visioStage',
+        placement: 'bottom',
+        tryItLabel: 'Open ❖ Visio Studio',
+        tryItActions: [{ kind: 'click', selector: '#stageVisioBtn' }],
+        liveAppHint: 'Switch between Order BPMN Swimlanes, Cloud Microservices, Engineering Org Chart, and Blank Diagram from the top selector.',
+        prepareActions: [{ kind: 'close_dialogs' }, { kind: 'click', selector: '#stageVisioBtn' }]
+      },
+      {
+        id: 'vs_wg_2_stencils',
+        title: 'Insert & Drag 14 Master Visio Stencils on the Live Canvas',
+        body: 'Click any stencil in the left rail (`End`, `Prc`, `◇`, `Sub`, `I/O`, `DB`, `Doc`, `Cld`, `Srv`, `Svc`, `Usr`, `Lan`, `Not`) to insert shapes automatically wired from your active selection, and drag any shape directly on the SVG canvas.',
+        what: '14 authentic Visio master shapes with automatic connector wiring and pointer-drag geometry editing.',
+        why: 'Lets architects draft complex BPMN workflows and cloud topologies rapidly while preserving clean orthogonal elbows.',
+        how: 'Every edit records an immutable snapshot on the 40-step Undo/Redo stack (`Ctrl+Z` / `Ctrl+Y`).',
+        targetSelector: '.vs-stencil-rail, #visioStage',
+        placement: 'right',
+        liveAppHint: 'Switch connector routing between `Orthogonal`, `Curved`, and `Straight` in the topbar.',
+        prepareActions: [{ kind: 'click', selector: '#stageVisioBtn' }]
+      },
+      {
+        id: 'vs_wg_3_pages_layers',
+        title: 'Navigate Multi-Page Tabs & Toggle Diagram Layers',
+        body: 'Use the bottom Visio page tabs (`Order Fulfillment`, `Refund Escalation`, `+`) or the `☰ Pages` inspector to switch drawing pages and toggle named Visio layers (`Swimlanes`, `Process Flow`, `Data & Docs`).',
+        what: 'True multi-page `.vsdx` drawing workbook with per-layer visibility controls.',
+        why: 'Separates cross-functional swimlane bands, process steps, and ERP data stores for clean executive reviews.',
+        how: 'Click `[data-vs-tab-idx]` or toggle any layer button inside `☰ Pages`.',
+        targetSelector: '.vs-page-tabs, #visioStage',
+        placement: 'top',
+        liveAppHint: 'Click `Refund Escalation` at the bottom to inspect Page 2 of the `.vsdx` workbook.',
+        prepareActions: [{ kind: 'click', selector: '#stageVisioBtn' }]
+      },
+      {
+        id: 'vs_wg_4_shape_inspector',
+        title: 'Edit Shape Geometry, Wire Labeled Connectors & Inspect Shape Data',
+        body: 'Open the `◈ Shape` right inspector tab to update labels, sublabels, exact X/Y/Width/Height coordinates, wire labeled connectors (`Yes` / `No` / `gRPC`), and inspect custom Visio Shape Data properties.',
+        what: 'Full shape geometry & metadata inspector backed by Visio `<Section N="Property">` XML rows.',
+        why: 'Captures operational metadata (SLA, owner, replicas, carrier) directly inside the `.vsdx` file.',
+        how: 'Click any shape on the canvas and switch to `[data-vs-tab="shape"]`.',
+        targetSelector: '[data-vs-tab="shape"], #visioStage',
+        placement: 'left',
+        tryItLabel: 'Open Shape Inspector Tab',
+        tryItActions: [{ kind: 'click', selector: '[data-vs-tab="shape"]' }],
+        liveAppHint: 'Select the `In Stock?` diamond to inspect its outgoing `Yes` and `No` branches.',
+        prepareActions: [{ kind: 'click', selector: '#stageVisioBtn' }, { kind: 'click', selector: '[data-vs-tab="shape"]' }]
+      },
+      {
+        id: 'vs_wg_5_split',
+        title: 'Open Live Side-by-Side Graph ⇄ Visio Split',
+        body: 'Click `◫ Graph ⇄ Visio` to project every Visio page, process shape, decision gateway, connector count, and Lean 4 invariant into the Studio Node Graph side-by-side with the interactive Visio canvas.',
+        what: '100% lossless bidirectional synchronization (`visioDocumentToSpecGraph` ↔ `specGraphToVisioDocument`).',
+        why: 'Connects enterprise Visio process diagrams directly into LeanUI’s formally verified node graph architecture.',
+        how: 'Click `#vsToggleSplitBtn` to open `visio_split` mode and drag the center resizer handle.',
+        targetSelector: '#vsToggleSplitBtn, #visioStage',
+        placement: 'bottom',
+        tryItLabel: 'Toggle ◫ Graph ⇄ Visio Split',
+        tryItActions: [{ kind: 'click', selector: '#vsToggleSplitBtn' }],
+        liveAppHint: 'Inspect the synced Visio flow DAG on the left alongside the live swimlane diagram on the right.',
+        prepareActions: [{ kind: 'click', selector: '#stageVisioBtn' }]
+      },
+      {
+        id: 'vs_wg_6_export',
+        title: 'Export Real Binary `.vsdx`, Vector `.svg` & Binary PDF 1.7',
+        body: 'Click `⬇ .vsdx` to download a genuine Microsoft Visio OpenXML PKZIP archive, `⬇ .svg` for crisp vector graphics, `⬇ .pdf` for a multi-page ISO 32000-1 PDF 1.7 print deck, or `⬆ Import` to load external `.vsdx` files.',
+        what: 'Zero-dependency pure-TS OPC `.vsdx` binary codec, SVG renderer, and Visio → PDF 1.7 compiler.',
+        why: 'Guarantees seamless interoperability with Microsoft Visio desktop & web while preserving formal verification.',
+        how: 'Powered by `encodeVisioDocumentToVsdxBytes`, `decodeVsdxBytesToDocument`, and `visioDocumentToPdfDocument`.',
+        targetSelector: '#vsExportVsdxBtn, #visioStage',
+        placement: 'bottom',
+        liveAppHint: 'Import any external `.vsdx` diagram via `⬆ Import` to run all 10 formal proofs immediately.',
+        prepareActions: [{ kind: 'click', selector: '#stageVisioBtn' }]
+      }
+    ],
+    help: {
+      summary: 'Dual-Mode Microsoft Visio (`.vsdx`) Studio featuring 14 master stencils, cross-functional swimlanes, orthogonal/curved/straight routing, multi-page tabs, layer visibility, real binary OPC `.vsdx` & PDF 1.7 export, and 100% lossless Graph ⇄ Visio sync.',
+      whenToUse: 'Use whenever designing BPMN workflows, cloud/network topologies, org charts, or auditing external `.vsdx` diagrams for flow connectivity and exhaustive decision branching.',
+      keyConcepts: [
+        { term: 'Pure-TS OPC `.vsdx` Binary Codec', detail: 'Encodes and decodes genuine PKZIP Visio archives (`[Content_Types].xml`, `visio/document.xml`, `visio/pages/pages.xml`, `visio/pages/page*.xml`) with zero external dependencies.' },
+        { term: 'Lossless Graph ⇄ Visio Sync', detail: '`visioDocumentToSpecGraph` projects pages, shapes, connectors, and invariants into the Studio Graph and round-trips losslessly.' }
+      ],
+      shortcuts: [
+        { keys: 'Ctrl/Cmd + Z / Y', action: '40-Step Visio Diagram Undo / Redo' },
+        { keys: 'Delete / Backspace', action: 'Delete selected Visio shape & attached connectors' }
+      ],
+      proTips: [
+        'Click `⊞ Layout` after inserting multiple stencils to neatly align all foreground flow shapes.',
+        'Switch templates to `Cloud Microservices.vsdx` to explore a multi-layer cloud architecture with WAF, API Gateway, microservices, and PostgreSQL HA.'
+      ],
+      docsPath: 'guide-visio-studio.html',
+      relatedFeatureIds: ['visio_studio_vsdx_owl_and_lean4', 'html_studio_wysiwyg_and_graph_split']
+    },
+    showcase: [
+      { id: 'vs_wg_b1', caption: 'Open ❖ Microsoft Visio Studio with the 2-page BPMN Swimlane diagram', targetSelector: '#stageVisioBtn', durationMs: 1800, cursorClick: true, actions: [{ kind: 'click', selector: '#stageVisioBtn' }] },
+      { id: 'vs_wg_b2', caption: 'Inspect the 14-stencil Visio Master Shapes rail on the left', targetSelector: '.vs-stencil-rail', durationMs: 1800, cursorClick: false, actions: [{ kind: 'pulse', selector: '.vs-stencil-rail' }] },
+      { id: 'vs_wg_b3', caption: 'Open ◈ Shape to inspect geometry, connector wiring & Shape Data', targetSelector: '[data-vs-tab="shape"]', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '[data-vs-tab="shape"]' }] },
+      { id: 'vs_wg_b4', caption: 'Switch to ◫ Graph ⇄ Visio Split for live Process DAG synchronization', targetSelector: '#vsToggleSplitBtn', durationMs: 2200, cursorClick: true, actions: [{ kind: 'click', selector: '#vsToggleSplitBtn' }] },
+      { id: 'vs_wg_b5', caption: 'Export real binary OPC .vsdx, SVG, or PDF 1.7 directly from the toolbar', targetSelector: '#vsExportVsdxBtn', durationMs: 1700, cursorClick: false, actions: [{ kind: 'pulse', selector: '#vsExportVsdxBtn' }] }
+    ]
+  },
+  {
+    id: 'visio_studio_vsdx_owl_and_lean4',
+    title: 'Formal Lean 4 Visio Proofs, OWL 2 Process Knowledge Graph & 1-Click Auto-Repair',
+    shortTitle: 'Visio Proofs',
+    tagline: 'Prove 10 diagram correctness theorems (OPC .vsdx soundness, zero dangling connectors, decision branching >= 2, flow connectivity, OWL consistency) with 0-sorry Lean 4.14.0 specs, CLI & 5 MCP tools',
+    category: 'verification',
+    difficulty: 'advanced',
+    estimatedMinutes: 7,
+    order: 59,
+    stageModes: ['visio'],
+    learningPresetKey: 'counter',
+    tags: ['visio', 'vsdx', 'lean4', 'owl', 'shacl', 'bpmn', 'auto-repair', 'cli', 'mcp'],
+    steps: [
+      {
+        id: 'vs_pr_1_open_proofs',
+        title: 'Inspect All 10 Formal Visio + OPC + OWL Theorems',
+        body: 'Click the `✓ 10/10 QED` status pill or the `λ 10/10` inspector tab to verify OPC `.vsdx` archive soundness, unique pages, bounds safety, zero dangling connectors, zero self-loops, flow connectivity, exhaustive decision branching, layer bindings, shape labels, and OWL consistency.',
+        what: 'Continuous formal diagram verification executed on every stencil or connector edit.',
+        why: 'Prevents dead-end BPMN decision gateways, orphan nodes, and broken connectors before stakeholder sign-off.',
+        how: 'Powered by `verifyVisioDocument` in `@leanui/core/visio-studio`.',
+        targetSelector: '[data-vs-tab="proofs"], #visioStage',
+        placement: 'left',
+        tryItLabel: 'Open λ 10/10 Proofs',
+        tryItActions: [{ kind: 'click', selector: '#stageVisioBtn' }, { kind: 'click', selector: '[data-vs-tab="proofs"]' }],
+        liveAppHint: 'Click `λ 10/10` to inspect all 10 QED theorem cards.',
+        prepareActions: [{ kind: 'click', selector: '#stageVisioBtn' }, { kind: 'click', selector: '[data-vs-tab="proofs"]' }]
+      },
+      {
+        id: 'vs_pr_2_lean4_spec',
+        title: 'Inspect the Machine-Checked Lean 4.14.0 Specification',
+        body: 'Review the generated `LeanUI.VisioStudio` Lean 4.14.0 module proving `visio_ooxml_vsdx_sound`, `visio_no_dangling_connectors`, `visio_decision_branching_valid`, and `visio_master_certification` with zero `sorry`.',
+        what: 'Standalone Lean 4 file verified directly by the Lean 4.14.0 kernel.',
+        why: 'Certifies mission-critical architecture and compliance process diagrams in CI.',
+        how: 'Click `⬇ .lean` to export the specification.',
+        targetSelector: '.vs-lean-preview, #visioStage',
+        placement: 'left',
+        liveAppHint: 'Export `.lean` and run `lean diagram.lean` in CI.',
+        prepareActions: [{ kind: 'click', selector: '#stageVisioBtn' }, { kind: 'click', selector: '[data-vs-tab="proofs"]' }]
+      },
+      {
+        id: 'vs_pr_3_ontology',
+        title: 'Query the Reusable OWL 2 / SHACL Visio Process Knowledge Graph',
+        body: 'Switch to the `🕸 OWL` tab to explore every Visio page, flow node, decision gateway, data store, swimlane, and transitive `visio:connectsTo` reachability triple inferred by LeanUI’s shared OWL 2 RL reasoner.',
+        what: 'Shared `@leanui/core/ontology` semantic reasoner with RDF Turtle (`.ttl`) and JSON-LD (`.jsonld`) export.',
+        why: 'Answers transitive reachability queries ("which downstream systems can be affected by `Validate Payload`?") automatically via OWL 2 transitivity.',
+        how: 'Toggle between `Visio Process KG` and `LeanUI Core Graph` or filter by `visio:connectsTo`.',
+        targetSelector: '[data-vs-tab="ontology"], #visioStage',
+        placement: 'left',
+        liveAppHint: 'Filter triples by `visio:connectsTo` to inspect inferred transitive flow paths.',
+        prepareActions: [{ kind: 'click', selector: '#stageVisioBtn' }, { kind: 'click', selector: '[data-vs-tab="ontology"]' }]
+      },
+      {
+        id: 'vs_pr_4_auto_repair',
+        title: 'Run 1-Click Deterministic Auto-Repair',
+        body: 'If an imported `.vsdx` diagram has dangling connectors, self-loops, missing labels, orphan flow nodes, or under-branched decision diamonds, click `✨ Auto-Repair` to deterministically restore `10/10 QED`.',
+        what: 'Deterministic repair pass for bounds clamping, dangling/self-loop cleanup, decision branch completion, and orphan reconnection.',
+        why: 'Turns broken legacy `.vsdx` diagrams into formally verified architectures in one click.',
+        how: 'Backed by `autoRepairVisioDocument` in `@leanui/core/visio-studio`.',
+        targetSelector: '#vsAutoRepairBtn, #visioStage',
+        placement: 'left',
+        liveAppHint: 'Click `✨ Auto-Repair` anytime a theorem shows FAILED.',
+        prepareActions: [{ kind: 'click', selector: '#stageVisioBtn' }, { kind: 'click', selector: '[data-vs-tab="proofs"]' }]
+      },
+      {
+        id: 'vs_pr_5_lean4',
+        title: 'Verify & Export via CLI (`leanui visio` / `leanui vsdx`) and 5 MCP Tools',
+        body: 'Run `leanui visio order_fulfillment_bpmn --vsdx out.vsdx --svg out.svg --pdf out.pdf --ttl out.ttl --lean out.lean && lean out.lean` in CI, or call the 5 `leanui_visio_*` MCP tools (150 total MCP tools) from AI agents.',
+        what: '100% parity across Browser Studio IDE, Node CLI, and JSON-RPC MCP Server.',
+        why: 'Enables automated generation, verification, and binary `.vsdx` export in headless CI and AI workflows.',
+        how: 'All surfaces run the exact same zero-DOM `@leanui/core/visio-studio` engine.',
+        targetSelector: '#vsProofPillBtn, #visioStage',
+        placement: 'bottom',
+        liveAppHint: 'Try `leanui vsdx cloud_microservices_arch --vsdx arch.vsdx --lean arch.lean` in your terminal.',
+        prepareActions: [{ kind: 'click', selector: '#stageVisioBtn' }]
+      },
+      {
+        id: 'vs_pr_6_summary',
+        title: 'Microsoft Visio Certification Complete',
+        body: 'You now master LeanUI Dual-Mode Microsoft Visio Studio: OPC `.vsdx` binary I/O, 14 stencils, swimlanes, orthogonal routing, Graph ⇄ Visio split, OWL 2 Process KG, and 10/10 Lean 4 proofs.',
+        what: 'Unified enterprise diagramming workflow with mathematical guarantees.',
+        why: 'Every exported `.vsdx`, `.svg`, `.pdf`, `.ttl`, and `.lean` deliverable stays provably connected and valid.',
+        how: 'Pair Visio Studio with Excel, HTML5, PDF, and CAD Studios across LeanUI.',
+        targetSelector: '#visioStage',
+        placement: 'auto',
+        liveAppHint: 'Click Finish to return to your verified Visio diagram.',
+        prepareActions: [{ kind: 'click', selector: '#stageVisioBtn' }]
+      }
+    ],
+    help: {
+      summary: 'Formal Lean 4 Microsoft Visio verification (10/10 QED), transitive OWL 2 / SHACL Process Knowledge Graph, 1-click Auto-Repair, CLI (`leanui visio` / `leanui vsdx`), and 5 Rule 11 MCP tools (150 total).',
+      whenToUse: 'Use whenever auditing BPMN workflows, cloud architectures, or imported `.vsdx` files for connectivity, decision completeness, and Lean 4 certification.',
+      keyConcepts: [
+        { term: '10 Formal Visio + OPC + OWL Theorems', detail: 'Verifies OPC `.vsdx` ZIP/XML soundness, unique pages, shape bounds, zero dangling connectors, zero self-loops, flow connectivity, decision branching ≥ 2, layer integrity, labels, and OWL consistency.' },
+        { term: '1-Click Auto-Repair & Lean 4 Kernel Cert', detail: 'Deterministically repairs broken diagrams and emits a standalone `.lean` certificate verified directly by Lean 4.14.0.' }
+      ],
+      shortcuts: [
+        { keys: '✓ 10/10 QED Pill', action: 'Open the 10-theorem Lean 4 Proofs & Auto-Repair inspector' }
+      ],
+      proTips: [
+        'Run `leanui vsdx order_fulfillment_bpmn --vsdx flow.vsdx --lean flow.lean && lean flow.lean` in CI to certify every architecture release.',
+        'Switch the OWL tab between `Visio Process KG` and `LeanUI Core Graph` to query transitive reachability triples.'
+      ],
+      docsPath: 'guide-visio-studio.html',
+      relatedFeatureIds: ['visio_studio_wysiwyg_and_graph_split', 'html_studio_a11y_owl_and_lean4']
+    },
+    showcase: [
+      { id: 'vs_pr_b1', caption: 'Open ❖ Visio Studio and switch to the 🕸 OWL Semantic Ontology tab', targetSelector: '[data-vs-tab="ontology"]', durationMs: 1900, cursorClick: true, actions: [{ kind: 'click', selector: '#stageVisioBtn' }, { kind: 'click', selector: '[data-vs-tab="ontology"]' }] },
+      { id: 'vs_pr_b2', caption: 'Inspect inferred Visio Process KG classes and transitive visio:connectsTo triples', targetSelector: '.vs-right-body', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.vs-right-body' }] },
+      { id: 'vs_pr_b3', caption: 'Open λ 10/10 Proofs to verify all 10 formal Visio & OPC theorems', targetSelector: '[data-vs-tab="proofs"]', durationMs: 2100, cursorClick: true, actions: [{ kind: 'click', selector: '[data-vs-tab="proofs"]' }] },
+      { id: 'vs_pr_b4', caption: 'Inspect the generated Lean 4.14.0 specification preview', targetSelector: '.vs-lean-preview', durationMs: 1900, cursorClick: false, actions: [{ kind: 'pulse', selector: '.vs-lean-preview' }] },
+      { id: 'vs_pr_b5', caption: 'Export the Lean 4 certificate directly with ⬇ .lean', targetSelector: '#vsExportLeanBtn', durationMs: 1600, cursorClick: false, actions: [{ kind: 'pulse', selector: '#vsExportLeanBtn' }] }
+    ]
   }
 ];

@@ -100,7 +100,10 @@ const STEP_SCREENS = {
   xl_pr_5_lean4: { id: 'excel-studio-ontology-lean4', cap: 'Reusable OWL 2 / SHACL Excel Formula Knowledge Graph & 10 Formal Lean 4 Excel Proofs (0 Sorry)' },
   html_wg_1_open: { id: 'html-studio-wysiwyg', cap: 'Dual-Mode HTML5 & Semantic Web Studio — Sandboxed WYSIWYG Preview, 14 Semantic Element Tools, DOM Tree & 10/10 Lean 4 QED' },
   html_wg_5_split: { id: 'html-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ HTML5 Split — Lossless Bidirectional DOM DAG Sync' },
-  html_pr_5_lean4: { id: 'html-studio-ontology-lean4', cap: 'Live Code | Preview Split, Reusable OWL 2 / SHACL HTML5 DOM Ontology & 10 Formal Lean 4 WCAG/XSS Proofs' }
+  html_pr_5_lean4: { id: 'html-studio-ontology-lean4', cap: 'Live Code | Preview Split, Reusable OWL 2 / SHACL HTML5 DOM Ontology & 10 Formal Lean 4 WCAG/XSS Proofs' },
+  vs_wg_1_open: { id: 'visio-studio-wysiwyg', cap: 'Dual-Mode Microsoft Visio (.vsdx) Studio — Multi-Page BPMN Swimlanes, 14 Stencils, Orthogonal Routing & 10/10 Lean 4 QED' },
+  vs_wg_5_split: { id: 'visio-studio-graph-split', cap: 'Side-by-Side Procedural Node Graph ⇄ Microsoft Visio Split — Lossless Bidirectional Process DAG Sync' },
+  vs_pr_5_lean4: { id: 'visio-studio-ontology-lean4', cap: 'Reusable OWL 2 / SHACL Visio Process Knowledge Graph (Transitive Reachability) & 10 Formal Lean 4 Proofs' }
 };
 
 const SAMPLE_FEATURED_SCREENS = {

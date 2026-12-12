@@ -426,6 +426,8 @@ export function initSearchDialog(
     { id: 'cmd_excel_split', label: 'Open Live Procedural Graph ⇄ Microsoft Excel Split Mode', extra: '◫ Graph ⇄ Excel', run: () => callbacks.setCenterStageMode('excel_split') },
     { id: 'cmd_html_studio', label: 'Open Dual-Mode HTML5 & Semantic Web Studio (WYSIWYG / Code + CSS3 + WCAG + PDF 1.7 + Lean 4 + OWL)', extra: '🌐 HTML', run: () => callbacks.setCenterStageMode('html') },
     { id: 'cmd_html_split', label: 'Open Live Procedural Graph ⇄ HTML5 Split Mode', extra: '◫ Graph ⇄ HTML', run: () => callbacks.setCenterStageMode('html_split') },
+    { id: 'cmd_visio_studio', label: 'Open Dual-Mode Microsoft Visio Studio (.vsdx OPC + 14 Stencils + Swimlanes + PDF 1.7 + Lean 4 + OWL)', extra: '❖ Visio', run: () => callbacks.setCenterStageMode('visio') },
+    { id: 'cmd_visio_split', label: 'Open Live Procedural Graph ⇄ Microsoft Visio Split Mode', extra: '◫ Graph ⇄ Visio', run: () => callbacks.setCenterStageMode('visio_split') },
     { id: 'cmd_wf', label: 'Open Solution Workflow & Dependency Graph', extra: 'Architecture', run: () => callbacks.openWorkflowTab() },
     {
       id: 'cmd_scale',

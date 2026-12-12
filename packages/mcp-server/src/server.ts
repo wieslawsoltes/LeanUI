@@ -196,6 +196,10 @@ import {
   HTML_STUDIO_MCP_TOOLS,
   handleHtmlStudioMcpTool
 } from './html-studio-tools.js';
+import {
+  VISIO_STUDIO_MCP_TOOLS,
+  handleVisioStudioMcpTool
+} from './visio-studio-tools.js';
 
 export interface LeanUIMcpServerOptions {
   leanProjectDir?: string;
@@ -873,7 +877,8 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   ...PDF_STUDIO_MCP_TOOLS,
   ...MARKDOWN_STUDIO_MCP_TOOLS,
   ...EXCEL_STUDIO_MCP_TOOLS,
-  ...HTML_STUDIO_MCP_TOOLS
+  ...HTML_STUDIO_MCP_TOOLS,
+  ...VISIO_STUDIO_MCP_TOOLS
 ];
 
 export const LEANUI_MCP_RESOURCES: McpResourceDefinition[] = [
@@ -3023,6 +3028,14 @@ export class LeanUIMcpServer {
           }
         });
         if (htmlRes) return htmlRes;
+        const visioRes = await handleVisioStudioMcpTool(name, args, {
+          getActiveGraph: () => this.graph,
+          setActiveGraph: (g) => {
+            this.graph = g;
+            this.syncActiveGraphToSolution();
+          }
+        });
+        if (visioRes) return visioRes;
         return toolJsonResult({ error: `Unknown tool '${name}'` }, true);
       }
     }

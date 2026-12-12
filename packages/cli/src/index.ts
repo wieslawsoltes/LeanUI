@@ -24,6 +24,7 @@ import {
   autoRepairPdfDocument,
   autoRepairRasterDocument,
   autoRepairVectorDocument,
+  autoRepairVisioDocument,
   cadDocumentToSpecGraph,
   captureDotMemorySnapshot,
   clonePreset,
@@ -39,10 +40,12 @@ import {
   createRasterDocumentFromTemplate,
   createSolutionFromTemplate,
   createVectorDocumentFromTemplate,
+  createVisioDocumentFromTemplate,
   discoverAvailableRefactorings,
   encodeExcelWorkbookToXlsxBytes,
   encodePdfDocumentToBytes,
   encodeRgbaToPng,
+  encodeVisioDocumentToVsdxBytes,
   evaluateAtomicRuntime,
   excelWorkbookToPdfDocument,
   excelWorkbookToSpecGraph,
@@ -55,6 +58,7 @@ import {
   htmlDocumentToSpecGraph,
   importDesignFile,
   inspectPdfBinary,
+  inspectVsdxBinary,
   inspectXlsxBinary,
   markdownDocumentToPdfDocument,
   markdownDocumentToSpecGraph,
@@ -65,6 +69,7 @@ import {
   renderMarkdownToHtml,
   renderPdfPageToSvg,
   renderVectorDocumentToSvg,
+  renderVisioPageToSvg,
   resolveModuleGraph,
   runDotTraceProfile,
   sanitizeIdent,
@@ -80,6 +85,9 @@ import {
   verifyPdfDocument,
   verifyRasterDocument,
   verifyVectorDocument,
+  verifyVisioDocument,
+  visioDocumentToPdfDocument,
+  visioDocumentToSpecGraph,
   type CadTemplateId,
   type ExcelTemplateId,
   type HtmlTemplateId,
@@ -92,7 +100,8 @@ import {
   type RasterTemplateId,
   type RefactorKind,
   type SpecGraph,
-  type VectorTemplateId
+  type VectorTemplateId,
+  type VisioTemplateId
 } from '@leanui/core';
 import {
   defaultCodegenRegistry,
@@ -1855,6 +1864,68 @@ async function main() {
       console.log(`  Verification: ${report.summary}`);
       if (htmlOut) console.log(`  → Wrote Standalone HTML5 (${htmlText.length} chars) to ${resolve(htmlOut)}`);
       if (cssOut) console.log(`  → Wrote CSS3 Stylesheet to ${resolve(cssOut)}`);
+      if (pdfOut && pdfBytes) console.log(`  → Wrote Binary PDF 1.7 (${pdfBytes.length} bytes) to ${resolve(pdfOut)}`);
+      if (ttlOut) console.log(`  → Wrote RDF Turtle to ${resolve(ttlOut)}`);
+      if (leanOut) console.log(`  → Wrote Lean 4 spec to ${resolve(leanOut)}`);
+    }
+    if (!report.ok) process.exit(1);
+    return;
+  }
+  if (rawArgv[0] === 'visio' || rawArgv[0] === 'vsdx') {
+    const templateArg = (rawArgv[1] && !rawArgv[1].startsWith('--') ? rawArgv[1] : 'order_fulfillment_bpmn') as VisioTemplateId;
+    const vsdxIdx = rawArgv.indexOf('--vsdx');
+    const vsdxOut = vsdxIdx >= 0 ? rawArgv[vsdxIdx + 1] : undefined;
+    const svgIdx = rawArgv.indexOf('--svg');
+    const svgOut = svgIdx >= 0 ? rawArgv[svgIdx + 1] : undefined;
+    const pdfIdx = rawArgv.indexOf('--pdf');
+    const pdfOut = pdfIdx >= 0 ? rawArgv[pdfIdx + 1] : undefined;
+    const ttlIdx = rawArgv.indexOf('--ttl');
+    const ttlOut = ttlIdx >= 0 ? rawArgv[ttlIdx + 1] : undefined;
+    const leanIdx = rawArgv.indexOf('--lean');
+    const leanOut = leanIdx >= 0 ? rawArgv[leanIdx + 1] : undefined;
+    const doRepair = rawArgv.includes('--repair');
+    const asJson = rawArgv.includes('--json');
+
+    let doc = createVisioDocumentFromTemplate(templateArg);
+    let fixes: string[] = [];
+    if (doRepair) {
+      const res = autoRepairVisioDocument(doc);
+      doc = res.document;
+      fixes = res.fixes;
+    }
+    const report = verifyVisioDocument(doc);
+    const vsdxBytes = encodeVisioDocumentToVsdxBytes(doc);
+    const vsdxInspection = inspectVsdxBinary(vsdxBytes);
+    const svgText = renderVisioPageToSvg(doc, doc.activePageIndex, false);
+    const graph = visioDocumentToSpecGraph(doc);
+    const pdfBytes = pdfOut ? encodePdfDocumentToBytes(visioDocumentToPdfDocument(doc)) : undefined;
+
+    if (vsdxOut) { mkdirSync(dirname(resolve(vsdxOut)), { recursive: true }); writeFileSync(resolve(vsdxOut), vsdxBytes); }
+    if (svgOut) { mkdirSync(dirname(resolve(svgOut)), { recursive: true }); writeFileSync(resolve(svgOut), svgText, 'utf8'); }
+    if (pdfOut && pdfBytes) { mkdirSync(dirname(resolve(pdfOut)), { recursive: true }); writeFileSync(resolve(pdfOut), pdfBytes); }
+    if (ttlOut) { mkdirSync(dirname(resolve(ttlOut)), { recursive: true }); writeFileSync(resolve(ttlOut), report.ontology.rdfTurtle, 'utf8'); }
+    if (leanOut) { mkdirSync(dirname(resolve(leanOut)), { recursive: true }); writeFileSync(resolve(leanOut), report.lean4Spec, 'utf8'); }
+
+    if (asJson) {
+      console.log(JSON.stringify({
+        template: templateArg,
+        title: doc.title,
+        stats: report.stats,
+        vsdxBytes: vsdxBytes.length,
+        vsdxInspection,
+        graphNodes: graph.nodes.length,
+        provedCount: report.provedCount,
+        ok: report.ok,
+        fixes,
+        summary: report.summary
+      }, null, 2));
+    } else {
+      console.log(`\n[LeanUI Dual-Mode Microsoft Visio Studio] ${doc.title} (OPC .vsdx)`);
+      console.log(`  Pages: ${report.stats.pageCount} | Shapes: ${report.stats.shapeCount} | Connectors: ${report.stats.connectorCount} | Decisions: ${report.stats.decisionCount}`);
+      console.log(`  OPC .vsdx Archive: ${vsdxBytes.length} bytes (${vsdxInspection.entryCount} parts · valid=${vsdxInspection.valid})`);
+      console.log(`  Verification: ${report.summary}`);
+      if (vsdxOut) console.log(`  → Wrote Binary OPC .vsdx (${vsdxBytes.length} bytes) to ${resolve(vsdxOut)}`);
+      if (svgOut) console.log(`  → Wrote Active Page SVG to ${resolve(svgOut)}`);
       if (pdfOut && pdfBytes) console.log(`  → Wrote Binary PDF 1.7 (${pdfBytes.length} bytes) to ${resolve(pdfOut)}`);
       if (ttlOut) console.log(`  → Wrote RDF Turtle to ${resolve(ttlOut)}`);
       if (leanOut) console.log(`  → Wrote Lean 4 spec to ${resolve(leanOut)}`);
